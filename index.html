@@ -32,6 +32,7 @@ dialog input,dialog select{background:var(--bg);margin-top:6px}
 
 .chip{width:auto;margin:4px;padding:2px 12px;background:var(--card);color:var(--fg);border:1px solid var(--border)}
 .chip.on{background:var(--ac);color:var(--btn-fg);border-color:var(--ac)}
+.tv-refinements{margin-top:12px;padding:12px}.filter-group{display:flex;flex-wrap:wrap;gap:2px;margin:3px 0 9px}.filter-actions{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}.model-choice.on{border-color:var(--ac);outline:1px solid var(--ac)}
 .item{display:flex;gap:12px;color:var(--fg)} .item>div{flex:1;min-width:0;color:var(--fg);overflow-wrap:anywhere} .item img{width:96px;height:96px;object-fit:contain;background:#fff;border-radius:8px;flex:none}
 .model-choice{display:flex;align-items:center;gap:10px;text-align:right;white-space:normal;min-height:72px;margin:6px 0;padding:7px 10px;background:var(--card);color:var(--fg);border:1px solid var(--border)}.model-choice img{width:62px;height:62px;object-fit:contain;background:#fff;border-radius:8px;flex:none}.model-choice .model-info{display:flex;flex-direction:column;min-width:0}.model-choice small{font-weight:normal;color:var(--mut);font-size:.82em}\n.used-badge{display:inline-block;background:#dc2626;color:#fff;border-radius:6px;padding:1px 9px;margin-top:6px;font-size:.82em;font-weight:bold}
 </style>
@@ -220,25 +221,46 @@ async function runSearch(q, stage=null){
         if(/^https:\/\//.test(item.image||'')){const img=el('img');img.loading='lazy';img.referrerPolicy='no-referrer';img.alt='';img.src=item.image;img.onerror=()=>img.remove();b.append(img)}
         const info=el('span',null,'model-info');info.append(el('b',item.model),el('small',detail));b.append(info);
         b.onclick=()=>{
-          $('q').value=item.query; fitQuery();
+          box.querySelectorAll('.model-choice').forEach(x=>x.classList.remove('on'));
+          b.classList.add('on');
           const old=box.querySelector('.tv-refinements'); if(old) old.remove();
+          $('q').value=item.query; fitQuery();
+          const refine=el('div',null,'tv-refinements card');
+          refine.append(el('b','فیلترهای اختیاری — مرحله آخر'));
+          const chosen={size:'',features:[]};
+          const addGroup=(title,values,single)=>{
+            refine.append(el('div',title,'mut'));
+            const group=el('div',null,'filter-group');
+            values.forEach(value=>{
+              const chip=el('button',value,'chip'); chip.type='button';
+              chip.onclick=()=>{
+                if(single){
+                  chosen.size=chosen.size===value?'':value;
+                  [...group.children].forEach(x=>x.classList.toggle('on',x.textContent===chosen.size));
+                }else{
+                  chosen.features=chosen.features.includes(value)?chosen.features.filter(x=>x!==value):[...chosen.features,value];
+                  chip.classList.toggle('on',chosen.features.includes(value));
+                }
+              };
+              group.append(chip);
+            });
+            refine.append(group);
+          };
           if(d.category==='تلویزیون'){
-            const refine=el('div',null,'tv-refinements');
-            refine.append(el('p','اندازه صفحه را انتخاب کن (بسته به موجودی مدل):','mut'));
-            for(const size of ['۳۲','۴۳','۵۰','۵۵','۶۵','۷۵','۸۵','۹۸']){
-              const chip=el('button',size+' اینچ','chip'); chip.type='button';
-              chip.onclick=()=>{const q=item.query+' '+size+' اینچ'; $('q').value=q; fitQuery(); runSearch(q);};
-              refine.append(chip);
-            }
-            refine.append(el('p','فناوری تصویر و امکانات:','mut'));
-            for(const feature of ['OLED','QLED','Mini LED','4K','8K','120Hz','هوشمند']){
-              const chip=el('button',feature,'chip'); chip.type='button';
-              chip.onclick=()=>{const q=item.query+' '+feature; $('q').value=q; fitQuery(); runSearch(q);};
-              refine.append(chip);
-            }
-            const all=el('button','جستجوی همین مدل بدون فیلتر','chip'); all.type='button';
-            all.onclick=()=>runSearch(item.query); refine.append(all); box.append(refine);
-          } else runSearch(item.query);
+            addGroup('اندازه صفحه (یک مورد)', ['۳۲','۴۳','۵۰','۵۵','۶۵','۷۵','۸۵','۹۸'].map(x=>x+' اینچ'), true);
+            addGroup('کیفیت و فناوری تصویر (اختیاری)', ['4K','8K','OLED','QLED','Mini LED'], false);
+            addGroup('امکانات (اختیاری)', ['هوشمند','120Hz','144Hz','HDR'], false);
+          }else{
+            addGroup('ویژگی‌های دلخواه (اختیاری)', ['هوشمند','کم‌مصرف','بی‌سیم','حرفه‌ای'], false);
+          }
+          const actions=el('div',null,'filter-actions');
+          const search=el('button','جستجوی قیمت با فیلترهای انتخاب‌شده','chip on'); search.type='button';
+          search.onclick=()=>{
+            const parts=[item.query,chosen.size,...chosen.features].filter(Boolean);
+            const q=parts.join(' '); $('q').value=q; fitQuery(); runSearch(q);
+          };
+          const plain=el('button','جستجو بدون فیلتر','chip'); plain.type='button'; plain.onclick=()=>{ $('q').value=item.query; fitQuery(); runSearch(item.query); };
+          actions.append(search,plain); refine.append(actions); box.append(refine);
         };
         box.append(b);
       }
