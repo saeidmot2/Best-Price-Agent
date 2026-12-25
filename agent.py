@@ -191,7 +191,7 @@ def normalize_product_text(value):
     aliases = dict(PRODUCT_ALIASES)
     aliases.update({fa: en for fa, en in BRANDS.items()})
     for source, target in sorted(aliases.items(), key=lambda item: len(item[0]), reverse=True):
-        text = re.sub(rf"(?<![\w]){re.escape(source.lower())}(?![\w])", target.lower(), text)
+        text = re.sub(rf"(?<![A-Za-z\u0600-\u06ff]){re.escape(source.lower())}(?![A-Za-z\u0600-\u06ff])", target.lower(), text)
     text = re.sub(r"(?<=[a-z])-(?=\d)|(?<=\d)-(?=[a-z0-9])", "", text)
     return " ".join(text.split())
 
