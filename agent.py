@@ -425,20 +425,19 @@ def rank(queries, offers, limit=80, by_need=False):
             o["approx"] = True
         return near
 
-    # قیمت هر آگهی را با پیشنهادهای دیگرِ همان مدل دقیق مقایسه می‌کنیم.
-    # برای کشف نسخه‌های طرح/فیکِ بی‌علامت، دو پیشنهاد هم کافی است:
-    # قیمت کمتر از ۵۵٪ میانه پیشنهادهای هم‌مدلِ دیگر، ریسک جدی محسوب می‌شود.
-    # این فقط هشدار ریسک است، نه حکم قطعی تقلب؛ تخفیف متعارف حذف نمی‌شود.
+    # اختلاف قیمت فقط وقتی هشدار می‌گیرد که حداقل سه آگهی مستقلِ هم‌مدل
+    # برای مقایسه وجود داشته باشد؛ دو آگهی برای نتیجه‌گیری کافی نیستند.
+    # این معیار صرفاً «ریسک قیمت» است و نباید به‌عنوان تشخیص قطعی فیک نمایش داده شود.
     if not by_need:
         priced = [o for o in good if isinstance(o.get("price"), (int, float)) and o["price"] > 0]
-        if len(priced) >= 2:
+        if len(priced) >= 4:
             for offer in priced:
                 peer_prices = [other["price"] for other in priced if other is not offer]
                 peer_reference = statistics.median(peer_prices)
                 if peer_reference and offer["price"] < peer_reference * 0.55:
                     offer["suspicious_score"] += 2
                     offer["suspicious_reasons"].append(
-                        "قیمت بیش از ۴۵٪ پایین‌تر از پیشنهادهای دیگر همین مدل است؛ احتمال نسخه طرح/فیک، کالای ناقص یا خطای آگهی"
+                        "ریسک قیمت: بیش از ۴۵٪ پایین‌تر از میانه حداقل سه پیشنهاد دیگرِ همین مدل؛ اصالت باید جداگانه بررسی شود"
                     )
 
     # آگهیِ قطعه/خراب/صرفاً جعبه با کالای کامل قابل مقایسه نیست؛
