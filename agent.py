@@ -140,7 +140,7 @@ BRANDS = {"سامسونگ": "samsung", "اپل": "apple", "شیائومی": "xia
           "آنر": "honor", "نوکیا": "nokia", "موتورولا": "motorola", "ریلمی": "realme", "انکر": "anker",
           "سونی": "sony", "جی بی ال": "jbl", "ایسوس": "asus", "لنوو": "lenovo", "اچ پی": "hp", "دل": "dell",
           "ایسر": "acer", "ال جی": "lg", "اسنوا": "snowa", "دوو": "daewoo", "بوش": "bosch",
-          "فیلیپس": "philips", "پاناسونیک": "panasonic", "هایسنس": "hisense", "تی سی ال": "tcl", "توشیبا": "toshiba", "شارپ": "sharp", "اسکای‌ورث": "skyworth", "ایکس ویژن": "xvision", "جی پلاس": "gplus", "شهاب": "shahab", "سام": "sam", "بست": "beest", "امرسان": "emersun", "پارس": "pars", "پاکشوما": "pakshoma", "ایران شرق": "iranshargh", "تسکو": "tsco", "نایک": "nike", "آدیداس": "adidas", "زیمنس": "siemens", "میله": "miele", "بکو": "beko", "هایر": "haier", "ویرپول": "whirlpool", "ایندزیت": "indesit", "الکترولوکس": "electrolux", "آاگ": "aeg", "کندی": "candy", "هیتاچی": "hitachi"}
+          "فیلیپس": "philips", "پاناسونیک": "panasonic", "هایسنس": "hisense", "تی سی ال": "tcl", "توشیبا": "toshiba", "شارپ": "sharp", "اسکای‌ورث": "skyworth", "ایکس ویژن": "xvision", "جی پلاس": "gplus", "شهاب": "shahab", "سام": "sam", "بست": "beest", "امرسان": "emersun", "پارس": "pars", "پاکشوما": "pakshoma", "ایران شرق": "iranshargh", "تسکو": "tsco", "نایک": "nike", "آدیداس": "adidas", "زیمنس": "siemens", "میله": "miele", "بکو": "beko", "هایر": "haier", "ویرپول": "whirlpool", "ایندزیت": "indesit", "الکترولوکس": "electrolux", "آاگ": "aeg", "کندی": "candy", "هیتاچی": "hitachi", "نایک": "nike", "آدیداس": "adidas", "پوما": "puma", "ریباک": "reebok", "اسکیچرز": "skechers", "نیوبالانس": "new balance", "کانورس": "converse", "ونس": "vans", "کاترپیلار": "caterpillar", "دیوالت": "dewalt", "ماکیتا": "makita", "متابو": "metabo", "هیتاچی": "hitachi", "گری": "gree", "اجنرال": "general", "ایران رادیاتور": "iran radiator", "بوتان": "butane", "آبسال": "absal", "کلور": "clover", "هیمالیا": "himalia", "الکترواستیل": "electrosteel"}
 
 
 NOT_BRAND = set("تنظیم دیواری ایستاده متحرک ثابت تاشو شارژی هوشمند بلوتوثی سیم طرح رنگ تلویزیون میز پایه چرخدار".split())
@@ -285,6 +285,13 @@ BRAND_CATEGORIES = {
     "ویرپول": ["ماشین لباسشویی", "ماشین ظرفشویی", "یخچال"], "ایندزیت": ["ماشین لباسشویی", "ماشین ظرفشویی"],
     "الکترولوکس": ["ماشین لباسشویی", "ماشین ظرفشویی", "جاروبرقی"], "آاگ": ["ماشین لباسشویی", "ماشین ظرفشویی"],
     "کندی": ["ماشین لباسشویی", "ماشین ظرفشویی"], "هیتاچی": ["ماشین لباسشویی", "یخچال"],
+    "نایک": ["کفش", "لباس ورزشی"], "آدیداس": ["کفش", "لباس ورزشی"], "پوما": ["کفش", "لباس ورزشی"],
+    "ریباک": ["کفش", "لباس ورزشی"], "اسکیچرز": ["کفش"], "نیوبالانس": ["کفش"], "کانورس": ["کفش"], "ونس": ["کفش"],
+    "کاترپیلار": ["کفش", "ابزار صنعتی"], "دیوالت": ["دریل", "مینی فرز", "ابزار برقی"],
+    "ماکیتا": ["دریل", "مینی فرز", "ابزار برقی", "اره"], "متابو": ["دریل", "مینی فرز", "ابزار برقی"],
+    "گری": ["کولر گازی", "اسپلیت"], "اجنرال": ["کولر گازی", "اسپلیت"],
+    "ایران رادیاتور": ["پکیج", "رادیاتور"], "بوتان": ["پکیج", "آبگرمکن"], "آبسال": ["کولر آبی", "بخاری"],
+    "کلور": ["یخچال", "فریزر"], "هیمالیا": ["یخچال", "فریزر"], "الکترواستیل": ["یخچال", "فریزر"],
 }
 
 GLOBAL_ANKER_POWERBANKS = [
@@ -356,28 +363,27 @@ def search(description, mode="name", use_ai=True, stage=None):
     # جستجوی دسته‌محور: ابتدا برندهای مطرح آن دسته را به کاربر نشان بده.
     normalized_category = " ".join(description.translate(FA).lower().replace("\\u200c", " ").split()).strip(" ،,.-")
     category_aliases = {
-        "تلویزیون": ("تلویزیون", ["سامسونگ", "ال جی", "سونی", "تی سی ال", "هایسنس", "شیائومی",
-            "فیلیپس", "پاناسونیک", "توشیبا", "شارپ", "اسکای‌ورث", "اسنوا", "دوو",
-            "ایکس ویژن", "جی پلاس", "شهاب", "سام", "بست", "امرسان"]),
-        "ماشین لباسشویی": ("ماشین لباسشویی", ["سامسونگ", "ال جی", "بوش", "زیمنس", "میله", "بکو",
-            "هایر", "ویرپول", "الکترولوکس", "آاگ", "ایندزیت", "کندی", "هایسنس",
-            "اسنوا", "دوو", "پاکشوما", "جی پلاس", "ایکس ویژن", "سام", "بست", "امرسان"]),
-    }
-    category_alias_lookup = {
         "تلویزیون": "تلویزیون", "tv": "تلویزیون", "television": "تلویزیون",
         "لباسشویی": "ماشین لباسشویی", "ماشین لباسشویی": "ماشین لباسشویی",
-        "ماشین رختشویی": "ماشین لباسشویی", "washing machine": "ماشین لباسشویی",
-        "washer": "ماشین لباسشویی",
+        "ماشین رختشویی": "ماشین لباسشویی", "washing machine": "ماشین لباسشویی", "washer": "ماشین لباسشویی",
+        "ظرفشویی": "ماشین ظرفشویی", "ماشین ظرفشویی": "ماشین ظرفشویی", "dishwasher": "ماشین ظرفشویی",
+        "گوشی موبایل": "گوشی", "موبایل": "گوشی", "تلفن همراه": "گوشی",
+        "لپتاپ": "لپ تاپ", "لپ‌تاپ": "لپ تاپ", "نوت بوک": "لپ تاپ",
+        "پاوربانک": "پاور بانک", "پاور بانک": "پاور بانک",
+        "یخچال فریزر": "یخچال", "جاروبرقی": "جاروبرقی", "کولر": "کولر گازی",
+        "اسپلیت": "کولر گازی", "کفش ورزشی": "کفش", "کتانی": "کفش",
+        "مینی‌فرز": "مینی فرز", "فرز انگشتی": "فرز",
     }
-    category_key = category_alias_lookup.get(normalized_category)
+    category_aliases.update({c: c for values in BRAND_CATEGORIES.values() for c in values})
+    category_key = category_aliases.get(normalized_category)
     if stage in ("category", "generic_category") and category_key:
-        category, brands = category_aliases[category_key]
+        brands = [brand for brand, categories in BRAND_CATEGORIES.items() if category_key in categories]
         return {"query": description, "results": [], "ai_note": None, "errors": {}, "links": {},
                 "offline": False, "suggestions": [], "requested_brand": None, "model_suggestions": [],
-                "discovery_type": "category_brands", "category": category,
-                "brand_choices": [{"brand": b, "query": f"{category} {b}"} for b in brands]}
-    if stage == "brand":
-        brand = brand_in_text(description) or brand_only(description)
+                "discovery_type": "category_brands", "category": category_key,
+                "brand_choices": [{"brand": b, "query": f"{category_key} {b}"} for b in brands]}
+    if stage in ("brand", "category"):
+        brand = brand_only(description) if stage == "category" else (brand_in_text(description) or brand_only(description))
         if brand:
             return {"query": description, "results": [], "ai_note": None, "errors": {}, "links": {},
                     "offline": False, "suggestions": [], "requested_brand": brand, "model_suggestions": [],
