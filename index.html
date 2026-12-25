@@ -110,24 +110,36 @@ dialog input,dialog select{background:var(--bg);margin-top:6px}
 </main>
 
 <script>
-/* Native Android bridge: all /api calls execute in-process, without localhost HTTP. */
+/* Native Android bridge: asynchronous in-process API; WebView animations remain responsive. */
 (function(){
-  if(!window.NativeApi || !window.NativeApi.request) return;
+  if(!window.NativeApi || !window.NativeApi.requestAsync) return;
+  let sequence = 0;
+  const pending = new Map();
+  window.__nativeApiResolve = function(id, raw){
+    const done = pending.get(id);
+    if(!done) return;
+    pending.delete(id);
+    try {
+      const packet = JSON.parse(raw);
+      const payload = JSON.stringify(packet.body);
+      done.resolve({
+        ok: packet.status >= 200 && packet.status < 300,
+        status: packet.status,
+        json: function(){ return Promise.resolve(packet.body); },
+        text: function(){ return Promise.resolve(payload); }
+      });
+    } catch(error) { done.reject(error); }
+  };
   window.fetch = function(input, init){
     const url = typeof input === 'string' ? input : input.url;
     if(!url.startsWith('/api/')) return Promise.reject(new Error('درخواست شبکه پشتیبانی نمی‌شود'));
     const method = (init && init.method || 'GET').toUpperCase();
     const body = init && init.body || '';
-    return Promise.resolve().then(function(){
-      const raw = window.NativeApi.request(url, method, body);
-      const packet = JSON.parse(raw);
-      const payload = JSON.stringify(packet.body);
-      return {
-        ok: packet.status >= 200 && packet.status < 300,
-        status: packet.status,
-        json: function(){ return Promise.resolve(packet.body); },
-        text: function(){ return Promise.resolve(payload); }
-      };
+    return new Promise(function(resolve, reject){
+      const id = 'bp_' + (++sequence);
+      pending.set(id, {resolve:resolve, reject:reject});
+      try { window.NativeApi.requestAsync(url, method, body, id); }
+      catch(error) { pending.delete(id); reject(error); }
     });
   };
 })();
@@ -519,6 +531,21 @@ async function runSearch(q, stage=null){
         };
         box.append(b);
       }
+      const manual=el('div',null,'card');
+      manual.append(el('b','مدل دیگری مدنظرت است؟'));
+      manual.append(el('p','اگر مدل موردنظر در فهرست بالا نیست، نام یا شماره مدل را وارد کن تا قیمت همان مدل جستجو شود.','mut'));
+      const manualRow=el('div',null,'row');
+      const manualInput=el('input'); manualInput.type='text'; manualInput.placeholder='مثلاً S26 Ultra یا WH-1000XM6';
+      manualInput.setAttribute('aria-label','نام مدل دلخواه');
+      const manualSearch=el('button','جستجوی این مدل','chip on'); manualSearch.type='button';
+      manualSearch.onclick=()=>{
+        const model=manualInput.value.trim();
+        if(!model){manualInput.focus();return}
+        const customQuery=(d.query+' '+model).trim();
+        $('q').value=customQuery; fitQuery(); runSearch(customQuery);
+      };
+      manualInput.addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();manualSearch.click()}});
+      manualRow.append(manualInput,manualSearch); manual.append(manualRow); box.append(manual);
       const back=el('button','بازگشت به دسته‌بندی‌های برند '+d.brand,'chip');
       back.type='button'; back.onclick=()=>runSearch(d.brand,'brand'); box.append(back);
       out.append(box);
@@ -578,7 +605,9 @@ btn.onclick = () => {
   if(!q) return;
   const normalized=q.trim().toLowerCase().replace(/\s+/g,' ');
   const categoryWords=['تلویزیون','tv','television','لباسشویی','ماشین لباسشویی','ماشین رختشویی','washing machine','washer','ظرفشویی','ماشین ظرفشویی','dishwasher','گوشی','گوشی موبایل','موبایل','تلفن همراه','اسمارت فون','smartphone','تلفن ثابت','تلفن بی سیم','تلفن بی‌سیم','تلفن ویپ','تلفن تحت شبکه','لپتاپ','لپ تاپ','لپ‌تاپ','پاوربانک','پاور بانک','یخچال','یخچال فریزر','جاروبرقی','هدفون','هندزفری','اسپیکر','ساعت هوشمند','تبلت','مانیتور','دوربین','کفش','کتانی','کفش ورزشی','کفش چرم','کفش چرمی','لباس','پوشاک','لباس مردانه','لباس زنانه','پوشاک مردانه','پوشاک زنانه','لباس ورزشی','دریل','مینی فرز','فرز','ابزار برقی','اره','کارواش','کولر','کولر گازی','اسپلیت','پکیج','رادیاتور','آبگرمکن','بخاری','فریزر','مودم','روتر','کیبورد','ماوس','شارژر','تلفن','مایکروویو','قهوه‌ساز','ریش‌تراش','کنسول بازی','پرینتر','اسکنر','وبکم','پردازنده','کارت گرافیک','مادربرد','خودرو','دوچرخه','لوازم خانگی'];
-  const stage=$('mode').checked?'desc':(categoryWords.includes(normalized)||q.split(/\s+/).length===1?'category':null);
+  const hasCategoryWord=categoryWords.some(word=>normalized.includes(word));
+  const hasBrandAndCategory=hasCategoryWord && q.split(/\s+/).length>1;
+  const stage=$('mode').checked?'desc':(categoryWords.includes(normalized)||q.split(/\s+/).length===1||hasBrandAndCategory?'category':null);
   runSearch(q,stage);
 };
 </script>
