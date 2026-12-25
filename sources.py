@@ -19,8 +19,13 @@ def _open(req, timeout=15):
                                          urllib.request.HTTPCookieProcessor(_cookiejar))
     try:
         return proxied.open(req, timeout=timeout)
-    except urllib.error.HTTPError:
-        raise  # پاسخ HTTP واقعی را با تلاش مجدد پنهان نکن
+    except urllib.error.HTTPError as exc:
+        # اگر مسیر پروکسی با خطای دسترسی/درگاه پاسخ داد، مسیر مستقیم را هم بیازمای.
+        if exc.code in (403, 407, 429, 502, 503, 504) and (
+            proxy_url or os.getenv("HTTP_PROXY") or os.getenv("HTTPS_PROXY")
+        ):
+            return direct.open(req, timeout=timeout)
+        raise
     except (OSError, urllib.error.URLError):
         if proxy_url or os.getenv("HTTP_PROXY") or os.getenv("HTTPS_PROXY"):
             return direct.open(req, timeout=timeout)
