@@ -163,17 +163,55 @@ $('save').onclick = async () => {
 for(const id of ['min','max','source','sort','clean']) $(id).oninput = render;
 $('reset').onclick = () => { buildFilters(); render() };
 
-btn.onclick = async () => {
-  const q = $('q').value.trim(); if(!q) return;
+async function runSearch(q, stage=null){
+  if(!q) return;
   btn.disabled = true; results = []; buildFilters(); render(); extra.replaceChildren();
-  out.replaceChildren(el('p','در حال گشتن فروشگاه‌ها…'));
+  out.replaceChildren(el('p','در حال بررسی برند، دسته‌بندی و فروشگاه‌ها…'));
   try{
-    const d = await (await fetch('/api/search?q='+encodeURIComponent(q)+'&mode='+($('mode').checked?'desc':'name')+'&ai='+($('ai').checked?1:0))).json();
-    out.replaceChildren(el('p','عبارت جستجو: '+d.query,'mut'));
-    if(d.suggestions.length){
-      const box = el('div','حدس‌ها (برای جستجوی دقیق‌تر لمس کنید):','mut');
-      for(const s of d.suggestions){ const b = el('button',s,'chip'); b.type='button';
-        b.onclick = () => { $('mode').checked = false; $('mode').onchange(); $('q').value = s; btn.click() }; box.append(b) }
+    const params=new URLSearchParams({q,mode:'name',ai:$('ai').checked?'1':'0'});
+    if(stage) params.set('stage',stage);
+    const response=await fetch('/api/search?'+params.toString());
+    if(!response.ok) throw new Error('خطای سرور: '+response.status);
+    const d=await response.json();
+    out.replaceChildren(el('p','عبارت جستجو: '+(d.query||q),'mut'));
+
+    if(d.discovery_type==='brand'){
+      const box=el('div',null,'card');
+      box.append(el('b','کالاهای شاخص برند '+d.requested_brand));
+      box.append(el('p','دسته‌بندی موردنظرت را انتخاب کن تا مدل‌های پرفروش و اقتصادی آن نمایش داده شوند.','mut'));
+      for(const item of d.brand_categories||[]){
+        const b=el('button',item.category+' '+d.requested_brand,'chip');
+        b.type='button'; b.onclick=()=>runSearch(item.query,'category'); box.append(b);
+      }
+      out.append(box);
+      return;
+    }
+
+    if(d.discovery_type==='category'){
+      const box=el('div',null,'card');
+      box.append(el('b','مدل‌های '+d.category+' برند '+d.brand));
+      box.append(el('p','مدل‌های بازار ایران و پیشنهادهای شناخته‌شده جهانی. برای دیدن قیمت، یک مدل را انتخاب کن.','mut'));
+      const choices=d.model_choices||[];
+      if(!choices.length) box.append(el('p','مدلی از منابع فعلی استخراج نشد. می‌توانی نام مدل را در کادر جستجو وارد کنی.','mut'));
+      for(const item of choices){
+        const detail=[item.region,item.label,item.cheapest_price?('از '+fa(item.cheapest_price)+' تومان'):null].filter(Boolean).join(' · ');
+        const b=el('button',item.model+' — '+detail,'chip');
+        b.type='button'; b.onclick=()=>{ $('q').value=item.query; runSearch(item.query); };
+        box.append(b);
+      }
+      const back=el('button','بازگشت به دسته‌بندی‌های برند '+d.brand,'chip');
+      back.type='button'; back.onclick=()=>runSearch(d.brand,'brand'); box.append(back);
+      out.append(box);
+      return;
+    }
+
+    if(d.suggestions && d.suggestions.length){
+      const box=el('div','حدس‌ها (برای جستجوی دقیق‌تر لمس کنید):','mut');
+      for(const suggestion of d.suggestions){
+        const b=el('button',suggestion,'chip'); b.type='button';
+        b.onclick=()=>{ $('mode').checked=false; $('mode').onchange(); $('q').value=suggestion; runSearch(suggestion); };
+        box.append(b);
+      }
       out.append(box);
     }
     if(d.ai_note) out.append(el('div',d.ai_note,'card'));
@@ -185,23 +223,30 @@ btn.onclick = async () => {
       for(const [label,item] of [['ارزان‌ترین مدل',cheapest],['پرطرفدارترین مدل',popular]]){
         if(!item) continue;
         const b=el('button',label+': '+item.brand+' '+item.model+' — از '+fa(item.cheapest_price)+' تومان','chip');
-        b.type='button'; b.onclick=()=>chooseModel(item); box.append(b);
+        b.type='button'; b.onclick=()=>runSearch(item.brand+' '+item.model); box.append(b);
       }
-      const top=models.slice(0,6), more=el('div','مدل‌های برتر:','mut'); box.append(more);
-      for(const item of top){
+      box.append(el('div','مدل‌های برتر:','mut'));
+      for(const item of models){
         const b=el('button',item.brand+' '+item.model+' ('+fa(item.offer_count)+' پیشنهاد)','chip');
-        b.type='button'; b.onclick=()=>chooseModel(item); box.append(b);
+        b.type='button'; b.onclick=()=>runSearch(item.brand+' '+item.model); box.append(b);
       }
       out.append(box);
     }
     if(!d.results.length) out.append(el('p', d.offline ? 'اتصال به هیچ فروشگاهی برقرار نشد (مشکل شبکه، نه اسم کالا). Termux را از فیلترشکن خارج کنید.' : 'نتیجه‌ای پیدا نشد.'));
-    results = d.results; buildFilters(); render();
-    const more = el('div',null,'card'); more.append(el('div','جستجوی دستی:'));
-    for(const [n,u] of Object.entries(d.links)) more.append(link(n,u), el('br'));
-    extra.append(more);
-    for(const [n,m] of Object.entries(d.errors)) extra.append(el('div',n+': '+m,'mut'));
+    results = d.results||[]; buildFilters(); render();
+    if(d.links && Object.keys(d.links).length){
+      const more=el('div',null,'card'); more.append(el('div','جستجوی دستی:'));
+      for(const [name,url] of Object.entries(d.links)) more.append(link(name,url),el('br'));
+      extra.append(more);
+    }
+    for(const [name,message] of Object.entries(d.errors||{})) extra.append(el('div',name+': '+message,'mut'));
   }catch(e){out.replaceChildren(el('p','خطا: '+e.message))}
-  btn.disabled = false;
+  finally{btn.disabled=false}
+}
+btn.onclick = () => {
+  const q=$('q').value.trim();
+  if(!q) return;
+  runSearch(q, $('mode').checked?'desc':(q.split(/\\s+/).length===1?'brand':null));
 };
 </script>
 </body></html>
