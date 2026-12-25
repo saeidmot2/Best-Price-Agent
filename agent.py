@@ -204,6 +204,8 @@ MODEL_SUFFIXES = {"pro", "max", "plus", "ultra", "fe", "5g", "4g", "mini", "neo"
 def model_of(title):
     """شناسه مدل و پسوندهای تعیین‌کننده را نگه می‌دارد؛ نام سری و عنوان اصلی حذف نمی‌شوند."""
     text = title.translate(FA).lower().replace("\u200c", " ")
+    # علامت + در نام مدل‌هایی مانند S25+ معادل پسوند Plus است.
+    text = re.sub(r"(?<=[a-z0-9])\+(?=\s|$|[^a-z0-9])", " plus ", text)
     brand = brand_of(title)
     if brand:
         for part in (brand, BRANDS.get(brand, "")):
@@ -293,7 +295,10 @@ def _model_signature(model):
     aliases = {"اولترا": "ultra", "پرو": "pro", "پلاس": "plus", "مکس": "max",
                "اف ای": "fe", "فایوجی": "5g", "فایو": "5g"}
     parts = [aliases.get(part, part) for part in parts]
-    return " ".join(parts) or None
+    # فاصله‌گذاری‌های متفاوت یک شناسه را یکسان می‌کند:
+    # S25FE، S25 FE و S 25 FE همگی به s25fe تبدیل می‌شوند.
+    # پسوندها همچنان بخشی از شناسه‌اند؛ s25plus با s25fe یکی نیست.
+    return "".join(parts) or None
 
 
 def _requested_model(queries, by_need=False):
