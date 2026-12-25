@@ -341,6 +341,43 @@ class Test(unittest.TestCase):
                 with self.assertRaises(ValueError):
                     server.save_manual_report({"title": "فیک", "url": "javascript:alert(1)"})
 
+    def test_manual_report_can_hide_exact_ad_without_a_long_title(self):
+        with TemporaryDirectory() as temp:
+            with mock.patch.object(server, "REPORTS_FILE", Path(temp) / "reports.json"):
+                server.save_manual_report({"action": "exact", "title": "فیک", "url": "https://example.com/a"})
+                result = server.filter_manual_suspicious({"results": [
+                    {"title": "عنوان کوتاه", "url": "https://example.com/a"},
+                    {"title": "آگهی دیگر", "url": "https://example.com/b"}]})
+                self.assertEqual([x["url"] for x in result["results"]], ["https://example.com/b"])
+
+    def test_manual_report_can_hide_seller_across_products(self):
+        with TemporaryDirectory() as temp:
+            with mock.patch.object(server, "REPORTS_FILE", Path(temp) / "reports.json"):
+                server.save_manual_report({"action": "seller", "title": "گوشی", "url": "https://example.com/a",
+                                           "seller": "فروشگاه مشکوک"})
+                result = server.filter_manual_suspicious({"results": [
+                    {"title": "گوشی سامسونگ", "url": "https://example.com/a", "seller": "فروشگاه مشکوک"},
+                    {"title": "هدفون انکر", "url": "https://example.com/b", "seller": "فروشگاه مشکوک"},
+                    {"title": "هدفون انکر", "url": "https://example.com/c", "seller": "فروشگاه سالم"}]})
+                self.assertEqual([x["url"] for x in result["results"]], ["https://example.com/c"])
+
+    def test_manual_report_can_hide_similar_product_only_near_same_price(self):
+        with TemporaryDirectory() as temp:
+            with mock.patch.object(server, "REPORTS_FILE", Path(temp) / "reports.json"):
+                server.save_manual_report({"action": "similar_price", "title": "Samsung Galaxy S26 Ultra 256GB",
+                                           "url": "https://example.com/a", "price": 100000000})
+                result = server.filter_manual_suspicious({"results": [
+                    {"title": "Samsung Galaxy S26 Ultra 256GB", "url": "https://example.com/a", "price": 100000000},
+                    {"title": "Samsung Galaxy S26 Ultra 256GB", "url": "https://example.com/b", "price": 110000000},
+                    {"title": "Samsung Galaxy S26 Ultra 256GB", "url": "https://example.com/c", "price": 150000000}]})
+                self.assertEqual([x["url"] for x in result["results"]], ["https://example.com/c"])
+
+    def test_seller_report_requires_seller_identity(self):
+        with TemporaryDirectory() as temp:
+            with mock.patch.object(server, "REPORTS_FILE", Path(temp) / "reports.json"):
+                with self.assertRaisesRegex(ValueError, "نام فروشنده"):
+                    server.save_manual_report({"action": "seller", "title": "آگهی", "url": "https://example.com/a"})
+
     def test_exact_model_filter_separates_phone_variants(self):
         rows = [
             sources.offer("نمونه", "گوشی سامسونگ Galaxy S26 Ultra ظرفیت 256GB", 90000000, "https://example.com/ultra"),
