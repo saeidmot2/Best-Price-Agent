@@ -19,7 +19,8 @@ class Handler(BaseHTTPRequestHandler):
             if not q:
                 return self.send_error(400)
             self.reply(json.dumps(agent.search(q, params.get("mode", ["name"])[0],
-                                                params.get("ai", ["1"])[0] == "1"), ensure_ascii=False).encode(), "application/json")
+                                                params.get("ai", ["1"])[0] == "1",
+                                                params.get("stage", [None])[0]), ensure_ascii=False).encode(), "application/json")
         else:
             self.send_error(404)
 
