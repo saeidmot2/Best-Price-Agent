@@ -8,8 +8,8 @@
 @media(prefers-color-scheme:dark){:root{--bg:#10151b;--card:#1a222c;--fg:#e8edf2;--mut:#9aa6b5;--ac:#2dd4bf}}
 body{margin:0;background:var(--bg);color:var(--fg);font-family:Vazirmatn,Tahoma,sans-serif;line-height:1.8}
 main{max-width:640px;margin:auto;padding:16px}
-textarea,button{width:100%;box-sizing:border-box;font:inherit;border-radius:12px;padding:12px}
-textarea{background:var(--card);color:var(--fg);border:1px solid #8886}
+textarea,button{width:100%;box-sizing:border-box;font:inherit;border-radius:12px;padding:10px}
+textarea{background:var(--card);color:var(--fg);border:1px solid #8886;min-height:44px;max-height:180px;resize:none;overflow-y:hidden;line-height:1.6}
 button{background:var(--ac);color:var(--bg);border:0;margin-top:8px;font-weight:bold}
 .card{background:var(--card);border-radius:12px;padding:12px;margin-top:12px}
 .price{font-size:1.25em;font-weight:bold;color:var(--ac)} .mut{color:var(--mut);font-size:.9em}
@@ -33,14 +33,14 @@ dialog input,dialog select{background:var(--bg);margin-top:6px}
 .chip{width:auto;margin:4px;padding:2px 12px;background:transparent;color:var(--fg);border:1px solid #8886}
 .chip.on{background:var(--ac);color:var(--bg)}
 .item{display:flex;gap:12px} .item img{width:96px;height:96px;object-fit:contain;background:#fff;border-radius:8px;flex:none}
-.used-badge{display:inline-block;background:#dc2626;color:#fff;border-radius:6px;padding:1px 9px;margin-top:6px;font-size:.82em;font-weight:bold}
+.model-choice{display:flex;align-items:center;gap:10px;text-align:right;white-space:normal;min-height:72px;margin:6px 0;padding:7px 10px}.model-choice img{width:62px;height:62px;object-fit:contain;background:#fff;border-radius:8px;flex:none}.model-choice .model-info{display:flex;flex-direction:column;min-width:0}.model-choice small{font-weight:normal;color:var(--mut);font-size:.82em}\n.used-badge{display:inline-block;background:#dc2626;color:#fff;border-radius:6px;padding:1px 9px;margin-top:6px;font-size:.82em;font-weight:bold}
 </style>
 </head>
 <body><main>
 <button type="button" id="gear" aria-label="تنظیمات">⚙️</button>
 <h2>قیمت‌یاب هوشمند</h2>
 <label class="switch"><span>نام کالا</span><input type="checkbox" id="mode" role="switch" aria-label="جستجو با شرح کالا"><i></i><span>شرح کالا</span></label>
-<textarea id="q" rows="3" placeholder="مثلاً: هدفون بلوتوثی انکر Q20i"></textarea>
+<textarea id="q" rows="1" placeholder="مثلاً: هدفون بلوتوثی انکر Q20i"></textarea>
 <button id="go">جستجو کن</button>
 
 <details class="card" id="filters" hidden><summary>🔎 فیلترها</summary>
@@ -73,6 +73,8 @@ const out = document.getElementById('out'), btn = document.getElementById('go');
 function el(tag, text, cls){const e=document.createElement(tag); if(text!=null)e.textContent=text; if(cls)e.className=cls; return e}
 function link(text, url){const a=el('a',text); if(/^https?:\/\//.test(url)){a.href=url;a.target='_blank';a.rel='noopener'} return a}
 const fa = n => n.toLocaleString('fa-IR');
+function fitQuery(){const q=$('q');q.style.height='auto';q.style.height=Math.min(q.scrollHeight,180)+'px';q.style.overflowY=q.scrollHeight>180?'auto':'hidden'}
+$('q').addEventListener('input',fitQuery); fitQuery();
 const $ = id => document.getElementById(id), list = $('list'), extra = $('extra');
 let results = [], picked = new Set(), selectedModel = null;
 try{ $('count').value = localStorage.getItem('count') || 10 }catch(e){}
@@ -200,8 +202,11 @@ async function runSearch(q, stage=null){
       if(!choices.length) box.append(el('p','مدلی از منابع فعلی استخراج نشد. می‌توانی نام مدل را در کادر جستجو وارد کنی.','mut'));
       for(const item of choices){
         const detail=[item.region,item.label,item.cheapest_price?('از '+fa(item.cheapest_price)+' تومان'):null].filter(Boolean).join(' · ');
-        const b=el('button',item.model+' — '+detail,'chip');
-        b.type='button'; b.onclick=()=>{ $('q').value=item.query; runSearch(item.query); };
+        const b=el('button',null,'model-choice');
+        b.type='button';
+        if(/^https:\/\//.test(item.image||'')){const img=el('img');img.loading='lazy';img.referrerPolicy='no-referrer';img.alt='';img.src=item.image;img.onerror=()=>img.remove();b.append(img)}
+        const info=el('span',null,'model-info');info.append(el('b',item.model),el('small',detail));b.append(info);
+        b.onclick=()=>{ $('q').value=item.query; fitQuery(); runSearch(item.query); };
         box.append(b);
       }
       const back=el('button','بازگشت به دسته‌بندی‌های برند '+d.brand,'chip');
