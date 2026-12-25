@@ -62,6 +62,13 @@ class Test(unittest.TestCase):
             r = agent.search(text, "desc")
         self.assertEqual([o["price"] for o in r["results"]], [1500, 900])
 
+    def test_pipe_reducer(self):
+        for text in ("وسیله ای که لوله 2 اینچ را به 3 اینچ وصل کند", "چیزی که لوله دو اینچ رو به سه اینچ وصل کنه"):
+            names = [core for core, _ in describe.guess(text)]
+            self.assertEqual(names, ["تبدیل 3 به 2", "بوشن تبدیلی 3 به 2", "تبدیل 90 به 63"])
+        self.assertGreaterEqual(agent.relevance("تبدیل 3 به 2", "تبدیل گالوانیزه 3 به 2 اینچ"), 0.55)
+        self.assertLess(agent.relevance("تبدیل 3 به 2", "لوله 2 اینچ گالوانیزه"), 0.55)
+
 
 if __name__ == "__main__":
     unittest.main()

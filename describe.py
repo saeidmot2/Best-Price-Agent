@@ -22,9 +22,33 @@ FILLER = set("""چیزی چیز یه یک وسیله وسیله‌ای ای که
 چرخ چرخدار جمع هم خیلی مثلا لطفا کالا""".split())
 
 
+# قطر اسمی لوله: اینچ -> میلی‌متر (لوله پلیمری)
+MM = {1: 32, 2: 63, 3: 90, 4: 110, 6: 160}
+NUMBER_WORDS = {"یک": "1", "دو": "2", "سه": "3", "چهار": "4", "شش": "6"}
+
+
+def reducer(text):
+    """«وصل کردن دو سایز مختلف» یعنی تبدیل؛ عدد بزرگ‌تر اول می‌آید."""
+    if not re.search(r"وصل|متصل|اتصال|تبدیل", text):
+        return None
+    for word, digit in NUMBER_WORDS.items():
+        text = re.sub(rf"\b{word}\b(?= ?(اینچ|به ))", digit, text)
+    found = re.search(r"(\d+)\s*(?:اینچ\S*)?\s*(?:را |رو )?به\s*(?:لوله )?(\d+)\s*(اینچ)?", text)
+    if not found or found[1] == found[2]:
+        return None
+    big, small = sorted((int(found[1]), int(found[2])), reverse=True)
+    names = [(f"تبدیل {big} به {small}", "اینچ" if found[3] else ""), (f"بوشن تبدیلی {big} به {small}", "")]
+    if found[3] and big in MM and small in MM:
+        names.append((f"تبدیل {MM[big]} به {MM[small]}", "لوله"))
+    return names
+
+
 def guess(description):
     """برمی‌گرداند: [(هسته جستجو، ویژگی‌ها), ...]"""
     text = description.replace("ي", "ی").replace("ك", "ک").replace("\u200c", " ")
+    sizes = reducer(text)
+    if sizes:
+        return sizes
     words = [w for w in re.findall(r"[\w]+", text) if w not in FILLER and len(w) > 1]
     thing = " ".join(words[:3])
     features = " ".join(name for pattern, name in FEATURES if re.search(pattern, text))
