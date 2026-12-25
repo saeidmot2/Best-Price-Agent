@@ -21,6 +21,20 @@ class Handler(BaseHTTPRequestHandler):
         else:
             self.send_error(404)
 
+    def do_POST(self):
+        size = int(self.headers.get("Content-Length") or 0)
+        # نوع JSON جلوی ارسال درخواست از سایت‌های دیگر را می‌گیرد
+        if self.path != "/api/identify" or self.headers.get("Content-Type") != "application/json" \
+                or not 0 < size <= 6_000_000:
+            return self.send_error(400)
+        try:
+            image = json.loads(self.rfile.read(size))["image"]
+        except (ValueError, KeyError, TypeError):
+            return self.send_error(400)
+        if not isinstance(image, str) or not image.startswith("data:image/"):
+            return self.send_error(400)
+        self.reply(json.dumps(agent.identify(image), ensure_ascii=False).encode(), "application/json")
+
     def reply(self, body, kind):
         self.send_response(200)
         self.send_header("Content-Type", kind + "; charset=utf-8")

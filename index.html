@@ -20,6 +20,8 @@ a{color:var(--ac)}
 <h2>قیمت‌یاب هوشمند</h2>
 <textarea id="q" rows="3" placeholder="مثلاً: هدفون بلوتوثی انکر Q20i"></textarea>
 <button id="go">جستجو کن</button>
+<button id="cam" type="button">📷 جستجو با عکس</button>
+<input id="photo" type="file" accept="image/*" hidden>
 <div id="out"></div>
 </main>
 <script>
@@ -50,6 +52,25 @@ btn.onclick = async () => {
     for(const [n,m] of Object.entries(d.errors)) out.append(el('div',n+': '+m,'mut'));
   }catch(e){out.replaceChildren(el('p','خطا: '+e.message))}
   btn.disabled = false;
+};
+const photo = document.getElementById('photo'), cam = document.getElementById('cam');
+cam.onclick = () => photo.click();
+photo.onchange = async () => {
+  const file = photo.files[0]; if(!file) return;
+  cam.disabled = true; out.replaceChildren(el('p','در حال شناسایی کالا…'));
+  try{
+    const img = await createImageBitmap(file), k = Math.min(1, 1024/Math.max(img.width, img.height));
+    const cv = document.createElement('canvas'); cv.width = img.width*k; cv.height = img.height*k;
+    cv.getContext('2d').drawImage(img, 0, 0, cv.width, cv.height);
+    const d = await (await fetch('/api/identify', {method:'POST', headers:{'Content-Type':'application/json'},
+      body: JSON.stringify({image: cv.toDataURL('image/jpeg', 0.85)})})).json();
+    if(d.error) out.replaceChildren(el('p', d.error));
+    else{
+      document.getElementById('q').value = d.query;
+      out.replaceChildren(el('p','نام تشخیص‌داده‌شده را بررسی یا اصلاح کنید و «جستجو کن» را بزنید.'));
+    }
+  }catch(e){out.replaceChildren(el('p','خطا: '+e.message))}
+  cam.disabled = false; photo.value = '';
 };
 </script>
 </body></html>

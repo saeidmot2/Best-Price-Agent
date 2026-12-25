@@ -39,6 +39,13 @@ class Test(unittest.TestCase):
         self.assertLess(agent.relevance(q, "گوشی سامسونگ Galaxy S23 FE"), 0.55)
         self.assertLess(agent.relevance(q, "قاب گوشی سامسونگ S24 FE"), 0.55)
 
+    def test_identify(self):
+        with mock.patch.object(agent, "setting", lambda n: None):
+            self.assertIn("error", agent.identify("data:image/jpeg;base64,AA"))
+        with mock.patch.object(agent, "setting", lambda n: "x"), \
+             mock.patch.object(agent, "llm", lambda *a: "«هدفون انکر Q20i»"):
+            self.assertEqual(agent.identify("data:image/jpeg;base64,AA"), {"query": "هدفون انکر Q20i"})
+
 
 if __name__ == "__main__":
     unittest.main()
