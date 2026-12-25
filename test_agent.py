@@ -71,6 +71,38 @@ class Test(unittest.TestCase):
         self.assertEqual(models[0]["cheapest_price"], 230)
         self.assertEqual(models[0]["offer_count"], 2)
 
+    def test_model_extraction_preserves_series_and_variant_names(self):
+        cases = {
+            "گوشی سامسونگ Galaxy S24 Ultra": "GALAXY S24 ULTRA",
+            "گوشی سامسونگ Galaxy S24 FE": "GALAXY S24 FE",
+            "گوشی شیائومی Redmi Note 13 Pro 5G": "REDMI NOTE 13 PRO 5G",
+            "گوشی اپل iPhone 15 Pro Max": "IPHONE 15 PRO MAX",
+            "هدفون سونی WH-1000XM5": "WH1000XM5",
+            "لپ تاپ لنوو ThinkPad T14 Gen 4": "THINKPAD T14",
+        }
+        for title, expected in cases.items():
+            with self.subTest(title=title):
+                self.assertEqual(agent.model_of(title), expected)
+
+    def test_summarize_models_can_return_all_models(self):
+        rows = [
+            {"title": f"گوشی سامسونگ Galaxy S{i}", "brand": "سامسونگ", "price": 1000000+i,
+             "url": f"https://example.com/{i}"} for i in range(1, 13)
+        ]
+        self.assertEqual(len(agent.summarize_models(rows, max_models=None)), 12)
+
+    def test_category_discovery_does_not_limit_models_to_featured_six(self):
+        rows = []
+        for i in range(1, 13):
+            rows.append({"title": f"گوشی سامسونگ Galaxy S{i}", "brand": "سامسونگ",
+                         "model": f" S{i}", "price": 1000000+i, "url": f"https://example.com/{i}",
+                         "image": None, "votes": 0, "rating": None, "key": None})
+        fake = {"results": rows, "links": {}}
+        with mock.patch.object(agent, "search", return_value=fake):
+            result = agent.discover_category("سامسونگ", "گوشی")
+        self.assertEqual(len(result["model_choices"]), 12)
+
+
     def test_search_keeps_only_explicit_brand(self):
         rows = [
             sources.offer("نمونه", "گوشی Samsung Galaxy S24", 1000, "https://example.com/samsung"),
