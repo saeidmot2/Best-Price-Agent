@@ -245,23 +245,21 @@ def divar(q):
         if not title or not token or token in seen:
             continue
         seen.add(token)
-        price = item.get("price") or item.get("amount")
-        if isinstance(price, dict):
-            price = price.get("value") or price.get("amount")
+        details = item.get("data") if isinstance(item.get("data"), dict) else {}
+        price_info = item.get("price") or details.get("price") or item.get("amount")
+        if isinstance(price_info, dict):
+            price_info = price_info.get("value") or price_info.get("amount")
         try:
-            price = int("".join(ch for ch in str(price or "") if ch.isdigit()))
+            price = int("".join(ch for ch in str(price_info or "") if ch.isdigit()))
         except ValueError:
             continue
         if not price:
             continue
-        # Kenar response price is generally Rial; convert only when explicitly identified.
-        currency = str(item.get("currency") or "").upper()
-        if currency in ("IRR", "RIAL") or price >= 100_000_000:
-            price //= 10
+        # Kenar documents this value in Toman; do not apply a rial conversion.
         post_url = item.get("url") or f"https://divar.ir/v/{token}"
         out.append(offer("دیوار", str(title), price, post_url,
-                         description=item.get("description"),
-                         status=item.get("status") or item.get("condition"),
+                         description=details.get("description") or item.get("description"),
+                         status=details.get("status") or item.get("status") or item.get("condition"),
                          location=item.get("city")))
     return out
 
