@@ -260,6 +260,16 @@ class Test(unittest.TestCase):
         self.assertGreaterEqual(agent.relevance("تبدیل 3 به 2", "تبدیل گالوانیزه 3 به 2 اینچ"), 0.55)
         self.assertLess(agent.relevance("تبدیل 3 به 2", "لوله 2 اینچ گالوانیزه"), 0.55)
 
+    def test_ai_review_keeps_unreviewed_candidates_for_replacement(self):
+        rows = [{"title": f"کالای {i}", "ai_reviewed": False} for i in range(1, 24)]
+        with mock.patch.object(agent, "llm", lambda *a: "[1,3]"):
+            kept, note = agent.review("کالا", rows)
+        self.assertEqual([x["title"] for x in kept[:2]], ["کالای 1", "کالای 3"])
+        self.assertEqual(len(kept), 5)
+        self.assertTrue(all(x["ai_reviewed"] for x in kept[:2]))
+        self.assertTrue(all(x.get("ai_reviewed") is False for x in kept[2:]))
+        self.assertIn("جایگزینی", note)
+
     def test_ai_review(self):
         rows = [{"title": "پایه تلویزیون"}, {"title": "کنترل تلویزیون"}]
         with mock.patch.object(agent, "llm", lambda *a: "[۱]"):
@@ -371,6 +381,37 @@ class Test(unittest.TestCase):
                     {"title": "Samsung Galaxy S26 Ultra 256GB", "url": "https://example.com/b", "price": 110000000},
                     {"title": "Samsung Galaxy S26 Ultra 256GB", "url": "https://example.com/c", "price": 150000000}]})
                 self.assertEqual([x["url"] for x in result["results"]], ["https://example.com/c"])
+
+    def test_manual_report_can_be_disabled_and_restored(self):
+        with TemporaryDirectory() as temp:
+            with mock.patch.object(server, "REPORTS_FILE", Path(temp) / "reports.json"):
+                server.save_manual_report({"action": "seller", "title": "گوشی", "url": "https://example.com/a",
+                                           "seller": "فروشنده مشکوک"})
+                rules = server.list_manual_reports()
+                self.assertEqual(len(rules), 1)
+                report_id = rules[0]["id"]
+                self.assertTrue(rules[0]["active"])
+                sample = {"results": [
+                    {"title": "گوشی سامسونگ", "url": "https://example.com/a", "seller": "فروشنده مشکوک"},
+                    {"title": "هدفون انکر", "url": "https://example.com/b", "seller": "فروشنده مشکوک"}]}
+                self.assertEqual(server.filter_manual_suspicious(dict(sample))["results"], [])
+                server.set_manual_report_active(report_id, False)
+                self.assertEqual(len(server.filter_manual_suspicious(dict(sample))["results"]), 2)
+                self.assertFalse(server.list_manual_reports()[0]["active"])
+                server.set_manual_report_active(report_id, True)
+                self.assertEqual(server.filter_manual_suspicious(dict(sample))["results"], [])
+                self.assertTrue(server.list_manual_reports()[0]["active"])
+
+    def test_legacy_manual_reports_are_active_and_receive_stable_ids(self):
+        with TemporaryDirectory() as temp:
+            path = Path(temp) / "reports.json"
+            path.write_text(json.dumps([{"action": "exact", "title": "فیک",
+                                         "url": "https://example.com/a"}]), encoding="utf-8")
+            with mock.patch.object(server, "REPORTS_FILE", path):
+                first = server.list_manual_reports()[0]
+                second = server.list_manual_reports()[0]
+                self.assertTrue(first["active"])
+                self.assertEqual(first["id"], second["id"])
 
     def test_seller_report_requires_seller_identity(self):
         with TemporaryDirectory() as temp:
