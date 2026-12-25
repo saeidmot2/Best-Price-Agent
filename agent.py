@@ -55,7 +55,14 @@ def save_config(base, key, model):
 
 
 def backend():
-    """(آدرس، مدل): تنظیمات کاربر؛ وگرنه Ollama روی همین دستگاه؛ وگرنه None."""
+    """Provider فعال؛ سپس تنظیمات قدیمی؛ وگرنه Ollama محلی."""
+    try:
+        import providers
+        selected = providers.active()
+        if selected:
+            return selected["base_url"], selected["model"]
+    except (ImportError, OSError, ValueError, RuntimeError):
+        pass
     base, model = setting("llm_base_url"), setting("llm_model")
     if base and model:
         return base.rstrip("/"), model
@@ -65,6 +72,17 @@ def backend():
         return (LOCAL_OLLAMA + "/v1", model or names[0]) if names else None
     except (OSError, ValueError, KeyError):
         return None
+
+
+def _active_api_key():
+    try:
+        import providers
+        selected = providers.active()
+        if selected:
+            return selected.get("api_key") or ""
+    except Exception:
+        pass
+    return setting("llm_api_key") or ""
 
 
 last_error = ""
@@ -82,7 +100,7 @@ def llm(system, user):
             {"role": "system", "content": system}, {"role": "user", "content": user}],
             **({"temperature": 0} if base.startswith("http://") else {})}).encode(),
         headers={"Content-Type": "application/json",
-                 "Authorization": "Bearer " + (setting("llm_api_key") or "none")})
+                 "Authorization": "Bearer " + (_active_api_key() or "none")})
     opener = _direct.open if "://127.0.0.1" in base or "://localhost" in base else urllib.request.urlopen
     try:
         with opener(req, timeout=180) as r:
