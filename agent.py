@@ -329,10 +329,10 @@ def search(description, mode="name", use_ai=True, stage=None):
     by_need = mode == "desc"
     if stage == "brand":
         brand = brand_in_text(description) or brand_only(description)
-        return {"query": description, "results": [], "ai_note": None, "errors": {}, "links": {},
-                "offline": False, "suggestions": [], "requested_brand": brand, "model_suggestions": [],
-                "discovery_type": "brand" if brand else "none",
-                "brand_categories": brand_categories(brand) if brand else []}
+        if brand:
+            return {"query": description, "results": [], "ai_note": None, "errors": {}, "links": {},
+                    "offline": False, "suggestions": [], "requested_brand": brand, "model_suggestions": [],
+                    "discovery_type": "brand", "brand_categories": brand_categories(brand)}
     if stage == "category":
         brand = brand_in_text(description)
         category = next((c for c in BRAND_CATEGORIES.get(brand or "", []) if c in description), None)
