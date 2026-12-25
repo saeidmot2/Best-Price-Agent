@@ -4,17 +4,17 @@
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>قیمت‌یاب</title>
 <style>
-:root{--bg:#f6f7f9;--card:#fff;--fg:#17202a;--mut:#687385;--ac:#0f766e}
-@media(prefers-color-scheme:dark){:root{--bg:#10151b;--card:#1a222c;--fg:#e8edf2;--mut:#9aa6b5;--ac:#2dd4bf}}
+:root{--bg:#f4f6f8;--card:#ffffff;--fg:#17202a;--mut:#526071;--ac:#0f766e;--btn-fg:#ffffff;--border:#cbd5e1}
+@media(prefers-color-scheme:dark){:root{--bg:#10151b;--card:#202b38;--fg:#f1f5f9;--mut:#c0cad6;--ac:#2dd4bf;--btn-fg:#062b29;--border:#526173}}
 body{margin:0;background:var(--bg);color:var(--fg);font-family:Vazirmatn,Tahoma,sans-serif;line-height:1.8}
 main{max-width:640px;margin:auto;padding:16px}
 textarea,button{width:100%;box-sizing:border-box;font:inherit;border-radius:12px;padding:10px}
-textarea{background:var(--card);color:var(--fg);border:1px solid #8886;min-height:44px;max-height:180px;resize:none;overflow-y:hidden;line-height:1.6}
-button{background:var(--ac);color:var(--bg);border:0;margin-top:8px;font-weight:bold}
-.card{background:var(--card);border-radius:12px;padding:12px;margin-top:12px}
+textarea{background:var(--card);color:var(--fg);border:1px solid var(--border);min-height:44px;max-height:180px;resize:none;overflow-y:hidden;line-height:1.6}
+button{background:var(--ac);color:var(--btn-fg);border:0;margin-top:8px;font-weight:bold}
+.card{background:var(--card);color:var(--fg);border:1px solid var(--border);border-radius:12px;padding:12px;margin-top:12px}
 .price{font-size:1.25em;font-weight:bold;color:var(--ac)} .mut{color:var(--mut);font-size:.9em}
-a{color:var(--ac)}
-input,select{font:inherit;box-sizing:border-box;width:100%;padding:8px;border-radius:8px;border:1px solid #8886;background:var(--card);color:var(--fg)}
+a{color:var(--ac);font-weight:600}
+input,select{font:inherit;box-sizing:border-box;width:100%;padding:8px;border-radius:8px;border:1px solid var(--border);background:var(--card);color:var(--fg)}
 summary{cursor:pointer;font-weight:bold}
 .row{display:flex;gap:8px;margin-top:8px} .row>*{flex:1;min-width:0}
 .switch{display:flex;align-items:center;gap:8px;margin-bottom:8px;cursor:pointer}
@@ -30,10 +30,10 @@ dialog input,dialog select{background:var(--bg);margin-top:6px}
 .head{display:flex;justify-content:space-between;align-items:center}
 #close{width:36px;height:36px;border-radius:50%;padding:0;margin:0}
 
-.chip{width:auto;margin:4px;padding:2px 12px;background:transparent;color:var(--fg);border:1px solid #8886}
-.chip.on{background:var(--ac);color:var(--bg)}
-.item{display:flex;gap:12px} .item img{width:96px;height:96px;object-fit:contain;background:#fff;border-radius:8px;flex:none}
-.model-choice{display:flex;align-items:center;gap:10px;text-align:right;white-space:normal;min-height:72px;margin:6px 0;padding:7px 10px}.model-choice img{width:62px;height:62px;object-fit:contain;background:#fff;border-radius:8px;flex:none}.model-choice .model-info{display:flex;flex-direction:column;min-width:0}.model-choice small{font-weight:normal;color:var(--mut);font-size:.82em}\n.used-badge{display:inline-block;background:#dc2626;color:#fff;border-radius:6px;padding:1px 9px;margin-top:6px;font-size:.82em;font-weight:bold}
+.chip{width:auto;margin:4px;padding:2px 12px;background:var(--card);color:var(--fg);border:1px solid var(--border)}
+.chip.on{background:var(--ac);color:var(--btn-fg);border-color:var(--ac)}
+.item{display:flex;gap:12px;color:var(--fg)} .item>div{flex:1;min-width:0;color:var(--fg);overflow-wrap:anywhere} .item img{width:96px;height:96px;object-fit:contain;background:#fff;border-radius:8px;flex:none}
+.model-choice{display:flex;align-items:center;gap:10px;text-align:right;white-space:normal;min-height:72px;margin:6px 0;padding:7px 10px;background:var(--card);color:var(--fg);border:1px solid var(--border)}.model-choice img{width:62px;height:62px;object-fit:contain;background:#fff;border-radius:8px;flex:none}.model-choice .model-info{display:flex;flex-direction:column;min-width:0}.model-choice small{font-weight:normal;color:var(--mut);font-size:.82em}\n.used-badge{display:inline-block;background:#dc2626;color:#fff;border-radius:6px;padding:1px 9px;margin-top:6px;font-size:.82em;font-weight:bold}
 </style>
 </head>
 <body><main>
