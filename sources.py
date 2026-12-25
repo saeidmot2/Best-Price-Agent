@@ -111,14 +111,15 @@ def counterfeit_reason(*values):
     text = " ".join(text.split())
     explicit = (
         r"(?<![\w])(?:فیک|fake|replica|replica\s+grade|clone|counterfeit|بدل|کپی|های\s*کپی|high\s*copy|"
+        r"کپی\s*برابر\s*اصل|1\s*[:/：-]\s*1|AAA|grade\s*[abc]|گرید\s*[abc]|"
         r"غیر\s*اصل|غیراصل|غیر\s*اورجینال|non\s*original)(?![\w])"
     )
     match = re.search(explicit, text)
     if match:
         return match.group(0)
     # «طرح/مشابه» فقط در کنار شناسه مدل یا نام برند، نشانه تقلب تلقی می‌شود.
-    model_or_brand = re.search(r"(?<![a-z0-9])(?:s\s*\d{2,}|a\s*\d{2,}|z\s*\d{1,2}|iphone\s*\d+|galaxy|samsung|سامسونگ|اپل|آیفون)(?![a-z0-9])", text)
-    if model_or_brand and re.search(r"(?<![\w])(?:طرح|مشابه|طرح\s*اصل|grade\s*[abc]|گرید\s*[abc]|1\s*[:/]\s*1)(?![\w])", text):
+    model_or_brand = re.search(r"(?<![a-z0-9])(?:[a-z]{1,12}\s*[- ]?\d{1,5}[a-z0-9]*|iphone|ipad|galaxy|redmi|thinkpad|macbook|samsung|apple|anker|jbl|sony|سامسونگ|اپل|آیفون|انکر|سونی|شیائومی)(?![a-z0-9])", text)
+    if model_or_brand and re.search(r"(?<![\w])(?:طرح|مشابه|طرح\s*اصل|های\s*کپی)(?![\w])", text):
         return "طرح/مشابه یا گرید غیراصلی در عنوان"
     return None
 
