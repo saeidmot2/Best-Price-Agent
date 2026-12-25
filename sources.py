@@ -51,11 +51,34 @@ def image_of(node):
     return None
 
 
+USED_TERMS = ("دست دوم", "دست‌دوم", "کارکرده", "کارکرد", "استوک", "استعمال شده", "استعمال‌شده",
+              "used", "pre-owned", "second hand", "second-hand", "refurbished")
+NEW_TERMS = ("نو", "آکبند", "پلمپ", "پلمب", "new", "brand new")
+
+
+def classify_condition(*values):
+    """تشخیص محافظه‌کارانه وضعیت کالا؛ فقط با نشانه صریح آن را دست‌دوم می‌زند."""
+    text = " ".join(str(value or "") for value in values).translate(
+        str.maketrans("يكۀةأإ۰۱۲۳۴۵۶۷۸۹٠١٢٣٤٥٦٧٨٩", "یکههاا01234567890123456789")
+    ).lower().replace("\u200c", " ")
+    compact = " ".join(text.split())
+    if any(term in compact for term in USED_TERMS):
+        return "used"
+    if any(term in compact for term in NEW_TERMS):
+        return "new"
+    return "unknown"
+
+
 def offer(source, title, price, url, **extra):
+    condition = extra.get("condition") or classify_condition(
+        title, extra.get("description"), extra.get("status"), extra.get("attributes")
+    )
     return {"source": source, "title": title, "price": int(price), "url": url,
             "seller": extra.get("seller"), "rating": extra.get("rating"),
             "votes": extra.get("votes"), "old_price": extra.get("old_price"),
-            "image": extra.get("image"), "key": extra.get("key")}
+            "image": extra.get("image"), "key": extra.get("key"),
+            "condition": condition, "used": condition == "used",
+            "description": extra.get("description"), "status": extra.get("status")}
 
 
 def digikala(q):
