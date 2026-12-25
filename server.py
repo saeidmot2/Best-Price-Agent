@@ -10,7 +10,7 @@ REPORTS_FILE = Path(__file__).with_name("state") / "manual_suspicious.json"
 
 
 def _normalized_words(value):
-    text = str(value or "").lower().translate(str.maketrans("۰۱۲۳۴۵۶۷۸۹٠١٢٣٤٥٦٧٨٩", "012345678901234567890123456789"))
+    text = str(value or "").lower().translate(str.maketrans("۰۱۲۳۴۵۶۷۸۹٠١٢٣٤٥٦٧٨٩", "01234567890123456789"))
     text = re.sub(r"[^a-z0-9\u0600-\u06ff]+", " ", text)
     ignored = {"گوشی", "موبایل", "سامسونگ", "samsung", "اصل", "اورجینال", "قیمت", "فروش", "فروشی", "آکبند", "نو"}
     return set(text.split()) - ignored
