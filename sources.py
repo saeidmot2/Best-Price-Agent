@@ -1,6 +1,6 @@
 """اتصال به فروشگاه‌ها. همه قیمت‌ها به «تومان» برگردانده می‌شوند.
 این APIها رسمی و مستند نیستند و ممکن است تغییر کنند؛ با DEBUG=1 پاسخ خام ذخیره می‌شود."""
-import http.cookiejar, json, os, urllib.error, urllib.parse, urllib.request
+import http.cookiejar, json, os, re, urllib.error, urllib.parse, urllib.request
 
 UA = "Mozilla/5.0 (Linux; Android 13) AppleWebKit/537.36 Chrome/124 Mobile Safari/537.36"
 _opener = urllib.request.build_opener(urllib.request.ProxyHandler({}), urllib.request.HTTPCookieProcessor(http.cookiejar.CookieJar()))
@@ -60,14 +60,23 @@ NEW_TERMS = ("نو", "آکبند", "پلمپ", "پلمب", "new", "brand new")
 
 
 def classify_condition(*values):
-    """تشخیص محافظه‌کارانه وضعیت کالا؛ فقط با نشانه صریح آن را دست‌دوم می‌زند."""
+    """تشخیص وضعیت فقط با عبارت مستقل؛ «نو» نباید بخشی از نام برند مثل نوکیا باشد."""
     text = " ".join(str(value or "") for value in values).translate(
         str.maketrans("يكۀةأإ۰۱۲۳۴۵۶۷۸۹٠١٢٣٤٥٦٧٨٩", "یکههاا01234567890123456789")
-    ).lower().replace("\u200c", " ")
-    compact = " ".join(text.split())
-    if any(term in compact for term in USED_TERMS):
+    ).lower().replace("\u200c", " ").replace("‌", " ")
+    text = re.sub(r"[‐‑‒–—-]+", " ", text)
+    text = " ".join(text.split())
+
+    def contains_term(term):
+        term = term.lower().replace("‌", " ")
+        term = re.sub(r"[‐‑‒–—-]+", " ", term)
+        term = " ".join(term.split())
+        # عبارت‌های کوتاه مانند «نو» باید مرزبندی واژه داشته باشند.
+        return re.search(r"(?<![\w])" + re.escape(term) + r"(?![\w])", text) is not None
+
+    if any(contains_term(term) for term in USED_TERMS):
         return "used"
-    if any(term in compact for term in NEW_TERMS):
+    if any(contains_term(term) for term in NEW_TERMS):
         return "new"
     return "unknown"
 
