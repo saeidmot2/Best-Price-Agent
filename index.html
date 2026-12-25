@@ -33,6 +33,7 @@ dialog input,dialog select{background:var(--bg);margin-top:6px}
 .chip{width:auto;margin:4px;padding:2px 12px;background:transparent;color:var(--fg);border:1px solid #8886}
 .chip.on{background:var(--ac);color:var(--bg)}
 .item{display:flex;gap:12px} .item img{width:96px;height:96px;object-fit:contain;background:#fff;border-radius:8px;flex:none}
+.used-badge{display:inline-block;background:#dc2626;color:#fff;border-radius:6px;padding:1px 9px;margin-top:6px;font-size:.82em;font-weight:bold}
 </style>
 </head>
 <body><main>
@@ -87,6 +88,10 @@ function card(o){
   body.append(el('div',o.title), el('div',fa(o.price)+' تومان','price'));
   if(o.old_price) body.append(el('s',fa(o.old_price),'mut'));
   body.append(el('div',[o.source,o.seller,o.brand,o.rating&&('امتیاز '+fa(o.rating))].filter(Boolean).join(' · '),'mut'));
+  const usedText = /(?:دست\s*دوم|کارکرده|کارکرد|استوک|استعمال\s*شده|used|pre[- ]?owned|second[- ]?hand)/i.test([o.title,o.description,o.condition,o.status].filter(Boolean).join(' '));
+  if(o.condition==='used' || o.used===true || usedText){
+    const badge=el('span','دست دوم','used-badge'); body.append(badge);
+  }
   if(o.ai) body.append(el('div','✅ تأیید هوش مصنوعی','mut'));
   if(o.approx) body.append(el('div','نتیجه تقریبی؛ مدل را بررسی کنید.','mut'));
   if(o.suspicious) body.append(el('div','⚠️ قیمت خیلی پایین‌تر از بقیه؛ مشخصات را بررسی کنید.'));
@@ -237,6 +242,10 @@ async function runSearch(q, stage=null){
     if(d.links && Object.keys(d.links).length){
       const more=el('div',null,'card'); more.append(el('div','جستجوی دستی:'));
       for(const [name,url] of Object.entries(d.links)) more.append(link(name,url),el('br'));
+      const encoded=encodeURIComponent(d.query||q);
+      more.append(link('دیوار — آگهی‌های نو و دست‌دوم', 'https://divar.ir/?q='+encoded),el('br'));
+      more.append(link('شیپور — جستجوی آگهی‌ها', 'https://www.google.com/search?q='+encoded+'+site%3Asheypoor.com'),el('br'));
+      more.append(el('p','آگهی‌های این دو سایت فعلاً در صفحهٔ خودشان باز می‌شوند؛ قیمت آن‌ها هنوز وارد مقایسهٔ خودکار فروشگاه‌ها نمی‌شود. وضعیت «دست دوم» فقط وقتی در عنوان یا مشخصات آگهی صریح باشد با برچسب قرمز نمایش داده می‌شود.','mut'));
       extra.append(more);
     }
     for(const [name,message] of Object.entries(d.errors||{})) extra.append(el('div',name+': '+message,'mut'));
