@@ -29,6 +29,11 @@ dialog::backdrop{background:transparent}
 dialog input,dialog select{background:var(--bg);margin-top:6px}
 .head{display:flex;justify-content:space-between;align-items:center}
 #close{width:36px;height:36px;border-radius:50%;padding:0;margin:0}
+#search-loading{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:5px;padding:14px 10px;margin-top:10px;color:var(--ac);font-weight:600;text-align:center}
+#search-loading[hidden]{display:none}
+.search-spinner{width:30px;height:30px;border:4px solid var(--border);border-top-color:var(--ac);border-radius:50%;animation:search-spin .8s linear infinite}
+@keyframes search-spin{to{transform:rotate(360deg)}}
+@media(prefers-reduced-motion:reduce){.search-spinner{animation-duration:2s}}
 
 .chip{width:auto;margin:4px;padding:2px 12px;background:var(--card);color:var(--fg);border:1px solid var(--border)}
 .chip.on{background:var(--ac);color:var(--btn-fg);border-color:var(--ac)}
@@ -45,6 +50,10 @@ dialog input,dialog select{background:var(--bg);margin-top:6px}
 <label class="switch"><span>نام کالا</span><input type="checkbox" id="mode" role="switch" aria-label="جستجو با شرح کالا"><i></i><span>شرح کالا</span></label>
 <textarea id="q" rows="1" placeholder="مثلاً: هدفون بلوتوثی انکر Q20i"></textarea>
 <button id="go">جستجو کن</button>
+<div id="search-loading" role="status" aria-live="polite" hidden>
+  <span class="search-spinner" aria-hidden="true"></span>
+  <span>در حال جستجو...</span>
+</div>
 
 <details class="card" id="filters" hidden><summary>🔎 فیلترها</summary>
 <div>برند</div><div id="brands"></div><div id="models"></div>
@@ -325,7 +334,8 @@ $('reset').onclick = () => { buildFilters(); render() };
 async function runSearch(q, stage=null){
   if(!q) return;
   lastSearchQuery=q; lastSearchStage=stage;
-  btn.disabled = true; results = []; buildFilters(); render(); extra.replaceChildren();
+  btn.disabled = true; $('search-loading').hidden = false;
+  results = []; buildFilters(); render(); extra.replaceChildren();
   out.replaceChildren(el('p','در حال بررسی برند، دسته‌بندی و فروشگاه‌ها…'));
   try{
     const params=new URLSearchParams({q,mode:'name',ai:$('ai').checked?'1':'0'});
@@ -499,7 +509,7 @@ async function runSearch(q, stage=null){
       : 'خطا: '+e.message;
     out.replaceChildren(el('p',message,'error'));
   }
-  finally{btn.disabled=false}
+  finally{ $('search-loading').hidden = true; btn.disabled=false}
 }
 btn.onclick = () => {
   const q=$('q').value.trim();
