@@ -260,11 +260,40 @@ def relevance(query, title):
     return score
 
 
+def _model_signature(model):
+    """شناسه مقایسه مدل؛ نام سری مانند Galaxy/Redmi حذف می‌شود، نسخه دقیق حفظ می‌شود."""
+    if not model:
+        return None
+    parts = model.lower().split()
+    while parts and parts[0] in MODEL_PREFIXES:
+        parts.pop(0)
+    aliases = {"اولترا": "ultra", "پرو": "pro", "پلاس": "plus", "مکس": "max",
+               "اف ای": "fe", "فایوجی": "5g", "فایو": "5g"}
+    parts = [aliases.get(part, part) for part in parts]
+    return " ".join(parts) or None
+
+
+def _requested_model(queries, by_need=False):
+    """فقط در جستجوی نام کالا و برای شناسه‌های دارای حرف+عدد، مدل دقیق را اجباری می‌کند."""
+    if by_need or not queries:
+        return None
+    core = queries[0][0]
+    normalized = core.translate(FA).lower().replace("\\u200c", " ")
+    if not re.search(r"[a-z]{1,}[ -]?\\d|\\d+[a-z]", normalized):
+        return None
+    return _model_signature(model_of(core))
+
+
 def rank(queries, offers, limit=80, by_need=False):
     # کالاهای دارای نشانه صریح تقلب، حتی با تطبیق عنوان یا قیمت پایین، وارد مقایسه نمی‌شوند.
     offers = [o for o in offers if not (
         o.get("counterfeit") or sources.counterfeit_reason(o.get("title"), o.get("description"), o.get("status"))
     )]
+    requested_model = _requested_model(queries, by_need=by_need)
+    if requested_model:
+        # مدل‌های نزدیک، نسخه‌های پایه/Ultra/FE و عناوین فاقد شناسه مدل مخلوط نمی‌شوند.
+        offers = [o for o in offers
+                  if _model_signature(model_of(o.get("title", ""))) == requested_model]
     for o in offers:
         # امتیاز = بهترین تطبیق با یکی از نام‌ها + کمی امتیاز برای ویژگی‌ها
         best, features = max((relevance(core, o["title"]), feats) for core, feats in queries)
