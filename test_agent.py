@@ -86,6 +86,13 @@ class Test(unittest.TestCase):
             result = agent.search("هندزفری", stage="brand", use_ai=False)
         self.assertEqual(result["discovery_type"], "results")
 
+    def test_generic_television_category_suggests_global_brands(self):
+        result = agent.search("تلویزیون", stage="category", use_ai=False)
+        self.assertEqual(result["discovery_type"], "category_brands")
+        brands = [item["brand"] for item in result["brand_choices"]]
+        for brand in ("سامسونگ", "ال جی", "سونی", "تی سی ال", "هایسنس", "شیائومی"):
+            self.assertIn(brand, brands)
+
     def test_brand_discovery_stage(self):
         result = agent.search("انکر", stage="brand")
         self.assertEqual(result["discovery_type"], "brand")
