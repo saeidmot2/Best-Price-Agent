@@ -18,9 +18,7 @@ ACCESSORY = ["کاور", "قاب", "گلس", "محافظ", "برچسب", "کیف
 
 
 def tokens(text):
-    text = text.translate(FA).lower().replace("\u200c", " ")
-    for fa_name, en_name in SYNONYMS.items():
-        text = text.replace(fa_name, en_name)
+    text = normalize_product_text(text)
     return [t for t in re.findall(r"[a-z]+|\d+|[آ-ی]+", text) if t not in STOP]
 
 
@@ -165,18 +163,51 @@ BRANDS = {"سامسونگ": "samsung", "اپل": "apple", "شیائومی": "xia
           "فیلیپس": "philips", "پاناسونیک": "panasonic", "هایسنس": "hisense", "تی سی ال": "tcl", "توشیبا": "toshiba", "شارپ": "sharp", "اسکای‌ورث": "skyworth", "ایکس ویژن": "xvision", "جی پلاس": "gplus", "شهاب": "shahab", "سام": "sam", "بست": "beest", "امرسان": "emersun", "پارس": "pars", "پاکشوما": "pakshoma", "ایران شرق": "iranshargh", "تسکو": "tsco", "نایک": "nike", "آدیداس": "adidas", "زیمنس": "siemens", "میله": "miele", "بکو": "beko", "هایر": "haier", "ویرپول": "whirlpool", "ایندزیت": "indesit", "الکترولوکس": "electrolux", "آاگ": "aeg", "کندی": "candy", "هیتاچی": "hitachi", "نایک": "nike", "آدیداس": "adidas", "پوما": "puma", "ریباک": "reebok", "اسکیچرز": "skechers", "نیوبالانس": "new balance", "کانورس": "converse", "ونس": "vans", "کاترپیلار": "caterpillar", "دیوالت": "dewalt", "ماکیتا": "makita", "متابو": "metabo", "هیتاچی": "hitachi", "گری": "gree", "اجنرال": "general", "ایران رادیاتور": "iran radiator", "بوتان": "butane", "آبسال": "absal", "کلور": "clover", "هیمالیا": "himalia", "الکترواستیل": "electrosteel", "کفش ملی": "melli", "شیفر": "shifer", "پاما": "pama", "تن تاک": "tan tak", "تن‌تاک": "tan tak", "آرتمن": "artman", "ارسی": "orsi", "اورسی": "orsi", "ویزلند": "vizland", "چرم مشهد": "mashhad leather", "نوین چرم": "novin leather", "مارال چرم": "maral leather", "چرم مارال": "maral leather", "چرم درسا": "dorsa leather", "درسا": "dorsa", "چرم آرا": "ara leather", "چرم وحید": "vahid leather", "چرم پاندورا": "pandora leather", "هاکوپیان": "hakopian", "بادی اسپینر": "body spinner", "گراد": "grad", "سله بن": "salleh ban", "سارک": "sarak", "تولیکا": "toolika", "هالیدی": "holiday", "آر ان اس": "rns", "پاتن جامه": "paten jameh", "تن درست": "tan dorost", "تن‌درست": "tan dorost", "برنس": "bernes", "مانتو ولیعصر": "valiasr"}
 
 
+# املای جایگزین فارسی/انگلیسی نام برندها و خانواده‌های شناخته‌شده محصولات.
+PRODUCT_ALIASES = {
+    "گالاکسی": "galaxy", "گلکسی": "galaxy", "گالکسی": "galaxy",
+    "ردمی": "redmi", "نوت": "note", "آیفون": "iphone", "ایفون": "iphone",
+    "آیپد": "ipad", "ایپد": "ipad", "مک بوک": "macbook", "مک‌بوک": "macbook",
+    "تینک پد": "thinkpad", "تینک‌پد": "thinkpad", "ویوو بوک": "vivobook",
+    "ویووبوک": "vivobook", "زنبوک": "zenbook", "پلی استیشن": "playstation",
+    "پلی‌استیشن": "playstation", "ایرپاد": "airpods", "ایر پاد": "airpods",
+    "ایر مکس": "air max", "ایرماکس": "airmax", "ایر فورس": "air force",
+    "اولترا": "ultra", "پرو": "pro", "پلاس": "plus", "مکس": "max",
+    "اف ای": "fe", "فایوجی": "5g",
+}
+SERIES_BRANDS = {
+    "galaxy": "سامسونگ", "iphone": "اپل", "ipad": "اپل", "macbook": "اپل",
+    "airpods": "اپل", "redmi": "شیائومی", "thinkpad": "لنوو",
+    "ideapad": "لنوو", "vivobook": "ایسوس", "zenbook": "ایسوس",
+    "playstation": "سونی", "xperia": "سونی", "bravia": "سونی",
+    "soundcore": "انکر",
+}
+
+
+def normalize_product_text(value):
+    """یکسان‌سازی املای فارسی/انگلیسی، فاصله، نیم‌فاصله و جداکننده‌ها بدون حذف مدل."""
+    text = str(value or "").translate(FA).lower().replace("\u200c", " ")
+    text = re.sub(r"[‐‑‒–—−]", "-", text)
+    aliases = dict(PRODUCT_ALIASES)
+    aliases.update({fa: en for fa, en in BRANDS.items()})
+    for source, target in sorted(aliases.items(), key=lambda item: len(item[0]), reverse=True):
+        text = re.sub(rf"(?<![\w]){re.escape(source.lower())}(?![\w])", target.lower(), text)
+    text = re.sub(r"(?<=[a-z])-(?=\d)|(?<=\d)-(?=[a-z0-9])", "", text)
+    return " ".join(text.split())
+
+
 NOT_BRAND = set("تنظیم دیواری ایستاده متحرک ثابت تاشو شارژی هوشمند بلوتوثی سیم طرح رنگ تلویزیون میز پایه چرخدار".split())
 
 
 def brand_of(title):
     """نام برند از فهرست؛ وگرنه کلمه قبل از «مدل» که در عنوان‌های فارسی معمولاً برند است."""
-    text = " " + " ".join(title.translate(FA).lower().replace("\u200c", " ").split()) + " "
+    text = " " + normalize_product_text(title) + " "
     for fa_name, en_name in BRANDS.items():
-        if f" {fa_name} " in text or f" {en_name} " in text:
+        if f" {en_name.lower()} " in text:
             return fa_name
-    # Galaxy/گلکسی/گالاکسی نام سری گوشی‌های سامسونگ است، نه یک برند مستقل.
-    if any(alias in text for alias in (" galaxy ", " گلکسی ", " گالاکسی ")):
-        return "سامسونگ"
+    for series, brand in SERIES_BRANDS.items():
+        if f" {series} " in text:
+            return brand
     words = text.split()
     if "مدل" in words[1:]:
         word = words[words.index("مدل", 1) - 1]
@@ -196,17 +227,23 @@ def brand_in_text(text):
 
 
 MODEL_STOP = set("گوشی موبایل تلفن همراه هدفون هندزفری ساعت هوشمند تلویزیون لپتاپ لپ تاپ تبلت شارژر اسپیکر بلندگو دوربین ماشین لباسشویی یخچال جاروبرقی مدل ظرفیت رنگ مشکی سفید گارانتی اصلی جدید اصل نسخه".split())
-MODEL_PREFIXES = {"galaxy", "redmi", "note", "iphone", "ipad", "thinkpad", "ideapad", "vivobook",
-                  "zenbook", "pavilion", "latitude", "inspiron", "macbook", "matebook", "legion",
-                  "rog", "tuf", "playstation", "xperia", "pixel", "realme", "reno", "find",
-                  "moto", "edge", "oneplus", "nord", "surface", "aspire", "swift", "predator"}
+MODEL_PREFIXES = {
+    "galaxy", "redmi", "note", "iphone", "ipad", "thinkpad", "ideapad", "vivobook",
+    "zenbook", "pavilion", "latitude", "inspiron", "macbook", "matebook", "legion",
+    "rog", "tuf", "playstation", "xperia", "pixel", "realme", "reno", "find",
+    "moto", "edge", "oneplus", "nord", "surface", "aspire", "swift", "predator",
+    "series", "watch", "air", "max", "force", "dunk", "ultraboost", "superstar",
+    "samba", "gazelle", "gel", "bravia", "oled", "qled", "nano", "tune",
+    "soundcore", "liberty", "quietcomfort", "wh", "wf", "airpods", "magicbook",
+    "gram", "omen", "victus", "elitebook", "probook", "yoga", "nitro",
+}
 MODEL_SUFFIXES = {"pro", "max", "plus", "ultra", "fe", "5g", "4g", "mini", "neo", "air", "fold",
-                  "flip", "lite", "se", "gt", "note", "prime", "gaming", "classic", "sport"}
+                  "flip", "lite", "se", "gt", "note", "prime", "gaming", "classic", "sport", "i", "x", "s"}
 
 
 def model_of(title):
     """شناسه مدل و پسوندهای تعیین‌کننده را نگه می‌دارد؛ نام سری و عنوان اصلی حذف نمی‌شوند."""
-    text = title.translate(FA).lower().replace("\u200c", " ")
+    text = normalize_product_text(title)
     # علامت + در نام مدل‌هایی مانند S25+ معادل پسوند Plus است.
     text = re.sub(r"(?<=[a-z0-9])\+(?=\s|$|[^a-z0-9])", " plus ", text)
     brand = brand_of(title)
@@ -236,9 +273,17 @@ def model_of(title):
         parts = prefixes + parts
     # پسوندهایی که نسخه دقیق دستگاه را مشخص می‌کنند، نباید از مدل حذف شوند.
     j = i + 1
-    while j < len(words) and words[j] in MODEL_SUFFIXES:
-        parts.append(words[j])
-        j += 1
+    while j < len(words):
+        if words[j] in MODEL_SUFFIXES:
+            parts.append(words[j])
+            j += 1
+            continue
+        # بخش‌های جداشده یک شناسه مانند WH 1000 XM5 را دوباره به همان مدل پیوند می‌دهد.
+        if re.fullmatch(r"[a-z]{1,5}\d+[a-z0-9]*", words[j]):
+            parts.append(words[j])
+            j += 1
+            continue
+        break
     return " ".join(parts).upper()
 
 
@@ -332,10 +377,13 @@ def rank(queries, offers, limit=80, by_need=False):
         o.get("counterfeit") or sources.counterfeit_reason(o.get("title"), o.get("description"), o.get("status"))
     )]
     requested_model = _requested_model(queries, by_need=by_need)
+    requested_brand = brand_of(queries[0][0]) if queries and not by_need else None
     if requested_model:
-        # مدل‌های نزدیک، نسخه‌های پایه/Ultra/FE و عناوین فاقد شناسه مدل مخلوط نمی‌شوند.
+        # علاوه بر شناسه، برند نیز بررسی می‌شود تا دو کالای هم‌شماره از دو برند ادغام نشوند.
         offers = [o for o in offers
-                  if _model_signature(model_of(o.get("title", ""))) == requested_model]
+                  if _model_signature(model_of(o.get("title", ""))) == requested_model
+                  and (not requested_brand or not (brand_of(o.get("title", "")) or brand_of(o.get("brand", "")))
+                       or (brand_of(o.get("title", "")) or brand_of(o.get("brand", ""))) == requested_brand)]
     for o in offers:
         best, features = max((relevance(core, o["title"]), feats) for core, feats in queries)
         want = set(tokens(features))
