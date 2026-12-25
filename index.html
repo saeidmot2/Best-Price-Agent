@@ -97,7 +97,7 @@ function card(o){
     const badge=el('span','دست دوم','used-badge'); body.append(badge);
   }
   if(o.approx) body.append(el('div','نتیجه تقریبی؛ مدل را بررسی کنید.','mut'));
-  if(o.suspicious) body.append(el('div','⚠️ قیمت خیلی پایین‌تر از بقیه؛ مشخصات را بررسی کنید.'));
+  if(o.suspicious) body.append(el('div','⚠️ نیازمند بررسی: '+(o.suspicious_reason||'نشانه غیرعادی در آگهی یا قیمت')));
   body.append(link('مشاهده و خرید ←',o.url)); c.append(body); return c;
 }
 
