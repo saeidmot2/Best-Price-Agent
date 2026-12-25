@@ -291,7 +291,9 @@ async function runSearch(q, stage=null){
 btn.onclick = () => {
   const q=$('q').value.trim();
   if(!q) return;
-  runSearch(q, $('mode').checked?'desc':(q.split(/\s+/).length===1?'brand':null));
+  const normalized=q.trim().toLowerCase();
+  const stage=$('mode').checked?'desc':(['تلویزیون','tv','television'].includes(normalized)?'category':(q.split(/\\s+/).length===1?'brand':null));
+  runSearch(q,stage);
 };
 </script>
 </body></html>
