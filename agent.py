@@ -309,21 +309,21 @@ def rank(queries, offers, limit=80, by_need=False):
             o["approx"] = True
         return near
 
-    # قیمت فقط در میان همان مدلِ دقیق و نتایج مرتبط سنجیده می‌شود.
-    # تخفیف معمولی یا پایین‌بودن قیمت به‌تنهایی دلیل حذف نیست.
-    prices = [o["price"] for o in good if isinstance(o.get("price"), (int, float)) and o["price"] > 0]
-    median = statistics.median(prices) if prices else 0
-    deviations = [abs(price - median) for price in prices]
-    mad = statistics.median(deviations) if deviations else 0
-    if not by_need and len(prices) >= 3 and median:
-        # برای سه یا چند فروشنده، قیمت بسیار پایین نسبت به میانه همان مدل ریسک است؛
-        # این علامت به‌تنهایی اثبات فیک بودن نیست، اما نباید ارزان‌ترین نتیجه را جلو بیندازد.
-        floor = min(median * 0.40, median - (3.5 * 1.4826 * mad)) if mad else median * 0.40
-        floor = max(0, floor)
-        for o in good:
-            if o["price"] < floor:
-                o["suspicious_score"] += 2
-                o["suspicious_reasons"].append("قیمت بیش از حد پایین‌تر از میانه همین مدل است؛ احتمال نسخه تقلبی، ناقص یا خطای آگهی")
+    # قیمت هر آگهی را با پیشنهادهای دیگرِ همان مدل دقیق مقایسه می‌کنیم.
+    # برای کشف نسخه‌های طرح/فیکِ بی‌علامت، دو پیشنهاد هم کافی است:
+    # قیمت کمتر از ۵۵٪ میانه پیشنهادهای هم‌مدلِ دیگر، ریسک جدی محسوب می‌شود.
+    # این فقط هشدار ریسک است، نه حکم قطعی تقلب؛ تخفیف متعارف حذف نمی‌شود.
+    if not by_need:
+        priced = [o for o in good if isinstance(o.get("price"), (int, float)) and o["price"] > 0]
+        if len(priced) >= 2:
+            for offer in priced:
+                peer_prices = [other["price"] for other in priced if other is not offer]
+                peer_reference = statistics.median(peer_prices)
+                if peer_reference and offer["price"] < peer_reference * 0.55:
+                    offer["suspicious_score"] += 2
+                    offer["suspicious_reasons"].append(
+                        "قیمت بیش از ۴۵٪ پایین‌تر از پیشنهادهای دیگر همین مدل است؛ احتمال نسخه طرح/فیک، کالای ناقص یا خطای آگهی"
+                    )
 
     # آگهیِ قطعه/خراب/صرفاً جعبه با کالای کامل قابل مقایسه نیست؛
     # آن را حذف قطعی نمی‌کنیم تا کاربر بتواند با خاموش‌کردن فیلتر پاک ببیند.
