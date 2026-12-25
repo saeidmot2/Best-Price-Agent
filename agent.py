@@ -1,5 +1,5 @@
 """مغز ایجنت: شرح کالا -> عبارت جستجو -> جستجوی همزمان -> فیلتر و رتبه‌بندی -> خلاصه."""
-import json, os, re, statistics, sys, urllib.parse, urllib.request
+import json, os, re, statistics, sys, urllib.error, urllib.parse, urllib.request
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
@@ -52,7 +52,7 @@ def save_config(base, key, model):
                                ensure_ascii=False), encoding="utf-8")
     path.chmod(0o600)
     ok = llm("فقط بنویس: OK", "تست")
-    return "ذخیره شد و اتصال برقرار است ✅" if ok else "ذخیره شد، ولی سرویس پاسخ نداد. متن خطا در Termux چاپ شده است."
+    return "ذخیره شد و اتصال برقرار است ✅" if ok else f"ذخیره شد، ولی سرویس پاسخ نداد: {last_error}"
 
 
 def backend():
@@ -66,6 +66,9 @@ def backend():
         return (LOCAL_OLLAMA + "/v1", model or names[0]) if names else None
     except (OSError, ValueError, KeyError):
         return None
+
+
+last_error = ""
 
 
 def llm(system, user):
@@ -86,7 +89,11 @@ def llm(system, user):
         with opener(req, timeout=180) as r:
             return json.load(r)["choices"][0]["message"]["content"].strip()
     except Exception as e:
-        print("LLM error:", e, file=sys.stderr)
+        global last_error
+        last_error = str(e)
+        if isinstance(e, urllib.error.HTTPError):  # دلیل رد شدن در متن پاسخ است
+            last_error += " — " + " ".join(e.read(600).decode("utf-8", "replace").split())
+        print("LLM error:", last_error, file=sys.stderr)
         return None
 
 
