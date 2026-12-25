@@ -314,6 +314,27 @@ class Test(unittest.TestCase):
             with self.assertRaisesRegex(RuntimeError, "DIVAR_API_KEY"):
                 sources.divar("گوشی سامسونگ")
 
+    def test_exact_model_filter_separates_phone_variants(self):
+        rows = [
+            sources.offer("نمونه", "گوشی سامسونگ Galaxy S26 Ultra ظرفیت 256", 90000000, "https://example.com/ultra"),
+            sources.offer("نمونه", "گوشی سامسونگ Galaxy S26 ظرفیت 256", 70000000, "https://example.com/base"),
+            sources.offer("نمونه", "گوشی سامسونگ Galaxy S26 FE ظرفیت 256", 60000000, "https://example.com/fe"),
+            sources.offer("نمونه", "گوشی سامسونگ Galaxy S25 Ultra ظرفیت 256", 50000000, "https://example.com/older"),
+            sources.offer("نمونه", "گوشی سامسونگ طرح S26 Ultra", 1000000, "https://example.com/replica"),
+        ]
+        ultra = agent.rank([("گوشی سامسونگ Galaxy S26 Ultra", "")], rows)
+        self.assertEqual([item["url"] for item in ultra], ["https://example.com/ultra"])
+        base = agent.rank([("گوشی سامسونگ Galaxy S26", "")], rows)
+        self.assertEqual([item["url"] for item in base], ["https://example.com/base"])
+
+    def test_exact_model_search_does_not_fall_back_to_other_models(self):
+        rows = [
+            sources.offer("نمونه", "گوشی سامسونگ Galaxy S26 FE", 60000000, "https://example.com/fe"),
+            sources.offer("نمونه", "گوشی سامسونگ Galaxy S25 Ultra", 50000000, "https://example.com/older"),
+        ]
+        result = agent.rank([("گوشی سامسونگ Galaxy S26 Ultra", "")], rows)
+        self.assertEqual(result, [])
+
     def test_counterfeit_phone_offers_are_excluded_from_price_comparison(self):
         rows = [
             sources.offer("نمونه", "گوشی سامسونگ Galaxy S26 Ultra فیک", 5000000, "https://example.com/fake"),
