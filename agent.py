@@ -9,7 +9,7 @@ import sources
 FA = str.maketrans("يكۀةأإ۰۱۲۳۴۵۶۷۸۹٠١٢٣٤٥٦٧٨٩", "یکههاا01234567890123456789")
 STOP = set("یک یه برای با و از در که را رو می خوام میخوام خرید قیمت مدل بهترین ارزان ارزون دنبال هستم لطفا".split())
 # نام فارسی و انگلیسی یکی حساب می‌شود
-SYNONYMS = {"سامسونگ": "samsung", "گالاکسی": "galaxy", "اپل": "apple", "شیائومی": "xiaomi", "انکر": "anker",
+SYNONYMS = {"سامسونگ": "samsung", "مینی سنگ": "mini angle grinder", "مینی‌سنگ": "mini angle grinder", "مینی فرز": "mini angle grinder", "مینی‌فرز": "mini angle grinder", "دی سی ای": "dca", "گالاکسی": "galaxy", "اپل": "apple", "شیائومی": "xiaomi", "انکر": "anker",
             "آیفون": "iphone", "گلکسی": "galaxy", "هواوی": "huawei", "آنر": "honor", "نوکیا": "nokia",
             "ایسوس": "asus", "لنوو": "lenovo", "سونی": "sony", "ال جی": "lg", "پوکو": "poco"}
 # نبودن این کلمات در عنوان مهم نیست
@@ -150,6 +150,24 @@ def make_query(description):
     return " ".join(words[:8]) or description
 
 
+def search_query_variants(description):
+    """عبارت اصلی و شکل استاندارد فارسی/انگلیسی را برای جستجوی چندمسیره می‌سازد."""
+    original = make_query(description)
+    normalized = normalize_product_text(original)
+    variants = [original]
+    if normalized and normalized.casefold() != original.casefold():
+        variants.append(normalized)
+    # بعضی فروشگاه‌ها شماره مدل را با خط تیره و بعضی بدون جداکننده ثبت می‌کنند.
+    hyphenated = re.sub(r"\b([a-z]{1,5})(\d{1,5})\b", r"\1-\2", normalized)
+    if hyphenated and hyphenated.casefold() not in {v.casefold() for v in variants}:
+        variants.append(hyphenated)
+    if "mini angle grinder" in normalized:
+        short = normalized.replace("mini angle grinder", "mini grinder")
+        if short.casefold() not in {v.casefold() for v in variants}:
+            variants.append(short)
+    return [(value, "") for value in variants[:4]]
+
+
 def guess_queries(description):
     """حالت «شرح کالا»: تا سه نام احتمالی به‌صورت (هسته، ویژگی‌ها)."""
     answer = llm("کاربر کاربرد یا شرح یک کالا را می‌گوید. حداکثر ۳ نام فروشگاهی کوتاه فارسی (۲ تا ۴ کلمه) "
@@ -164,7 +182,7 @@ BRANDS = {"سامسونگ": "samsung", "اپل": "apple", "شیائومی": "xia
           "آنر": "honor", "نوکیا": "nokia", "موتورولا": "motorola", "ریلمی": "realme", "انکر": "anker",
           "سونی": "sony", "جی بی ال": "jbl", "ایسوس": "asus", "لنوو": "lenovo", "اچ پی": "hp", "دل": "dell",
           "ایسر": "acer", "ال جی": "lg", "اسنوا": "snowa", "دوو": "daewoo", "بوش": "bosch",
-          "فیلیپس": "philips", "پاناسونیک": "panasonic", "هایسنس": "hisense", "تی سی ال": "tcl", "توشیبا": "toshiba", "شارپ": "sharp", "اسکای‌ورث": "skyworth", "ایکس ویژن": "xvision", "جی پلاس": "gplus", "شهاب": "shahab", "سام": "sam", "بست": "beest", "امرسان": "emersun", "پارس": "pars", "پاکشوما": "pakshoma", "ایران شرق": "iranshargh", "تسکو": "tsco", "نایک": "nike", "آدیداس": "adidas", "زیمنس": "siemens", "میله": "miele", "بکو": "beko", "هایر": "haier", "ویرپول": "whirlpool", "ایندزیت": "indesit", "الکترولوکس": "electrolux", "آاگ": "aeg", "کندی": "candy", "هیتاچی": "hitachi", "نایک": "nike", "آدیداس": "adidas", "پوما": "puma", "ریباک": "reebok", "اسکیچرز": "skechers", "نیوبالانس": "new balance", "کانورس": "converse", "ونس": "vans", "کاترپیلار": "caterpillar", "دیوالت": "dewalt", "ماکیتا": "makita", "متابو": "metabo", "هیتاچی": "hitachi", "گری": "gree", "اجنرال": "general", "ایران رادیاتور": "iran radiator", "بوتان": "butane", "آبسال": "absal", "کلور": "clover", "هیمالیا": "himalia", "الکترواستیل": "electrosteel", "کفش ملی": "melli", "شیفر": "shifer", "پاما": "pama", "تن تاک": "tan tak", "تن‌تاک": "tan tak", "آرتمن": "artman", "ارسی": "orsi", "اورسی": "orsi", "ویزلند": "vizland", "چرم مشهد": "mashhad leather", "نوین چرم": "novin leather", "مارال چرم": "maral leather", "چرم مارال": "maral leather", "چرم درسا": "dorsa leather", "درسا": "dorsa", "چرم آرا": "ara leather", "چرم وحید": "vahid leather", "چرم پاندورا": "pandora leather", "هاکوپیان": "hakopian", "بادی اسپینر": "body spinner", "گراد": "grad", "سله بن": "salleh ban", "سارک": "sarak", "تولیکا": "toolika", "هالیدی": "holiday", "آر ان اس": "rns", "پاتن جامه": "paten jameh", "تن درست": "tan dorost", "تن‌درست": "tan dorost", "برنس": "bernes", "مانتو ولیعصر": "valiasr"}
+          "فیلیپس": "philips", "پاناسونیک": "panasonic", "هایسنس": "hisense", "تی سی ال": "tcl", "توشیبا": "toshiba", "شارپ": "sharp", "اسکای‌ورث": "skyworth", "ایکس ویژن": "xvision", "جی پلاس": "gplus", "شهاب": "shahab", "سام": "sam", "بست": "beest", "امرسان": "emersun", "پارس": "pars", "پاکشوما": "pakshoma", "ایران شرق": "iranshargh", "تسکو": "tsco", "نایک": "nike", "آدیداس": "adidas", "زیمنس": "siemens", "میله": "miele", "بکو": "beko", "هایر": "haier", "ویرپول": "whirlpool", "ایندزیت": "indesit", "الکترولوکس": "electrolux", "آاگ": "aeg", "کندی": "candy", "هیتاچی": "hitachi", "نایک": "nike", "آدیداس": "adidas", "پوما": "puma", "ریباک": "reebok", "اسکیچرز": "skechers", "نیوبالانس": "new balance", "کانورس": "converse", "ونس": "vans", "کاترپیلار": "caterpillar", "دیوالت": "dewalt", "دی سی ای": "dca", "ماکیتا": "makita", "متابو": "metabo", "هیتاچی": "hitachi", "گری": "gree", "اجنرال": "general", "ایران رادیاتور": "iran radiator", "بوتان": "butane", "آبسال": "absal", "کلور": "clover", "هیمالیا": "himalia", "الکترواستیل": "electrosteel", "کفش ملی": "melli", "شیفر": "shifer", "پاما": "pama", "تن تاک": "tan tak", "تن‌تاک": "tan tak", "آرتمن": "artman", "ارسی": "orsi", "اورسی": "orsi", "ویزلند": "vizland", "چرم مشهد": "mashhad leather", "نوین چرم": "novin leather", "مارال چرم": "maral leather", "چرم مارال": "maral leather", "چرم درسا": "dorsa leather", "درسا": "dorsa", "چرم آرا": "ara leather", "چرم وحید": "vahid leather", "چرم پاندورا": "pandora leather", "هاکوپیان": "hakopian", "بادی اسپینر": "body spinner", "گراد": "grad", "سله بن": "salleh ban", "سارک": "sarak", "تولیکا": "toolika", "هالیدی": "holiday", "آر ان اس": "rns", "پاتن جامه": "paten jameh", "تن درست": "tan dorost", "تن‌درست": "tan dorost", "برنس": "bernes", "مانتو ولیعصر": "valiasr"}
 
 
 # املای جایگزین فارسی/انگلیسی نام برندها و خانواده‌های شناخته‌شده محصولات.
@@ -197,6 +215,7 @@ def normalize_product_text(value):
     for source, target in sorted(aliases.items(), key=lambda item: len(item[0]), reverse=True):
         text = re.sub(rf"(?<![A-Za-zآ-ی]){re.escape(source.lower())}(?![A-Za-zآ-ی])", target.lower(), text)
     text = re.sub(r"(?<=[a-z])-(?=\d)|(?<=\d)-(?=[a-z0-9])", "", text)
+    text = re.sub(r"\b([a-z]{1,5})\s+(\d{1,5}[a-z0-9]*)\b", r"\1\2", text)
     return " ".join(text.split())
 
 
@@ -737,7 +756,7 @@ def search(description, mode="name", use_ai=True, stage=None, include_divar=Fals
             return {**discover_category(brand, category, include_divar, include_sheypoor), "ai_note": None, "errors": {},
                     "offline": False, "suggestions": [], "requested_brand": brand,
                     "model_suggestions": [], "discovery_type": "category", "brand_categories": []}
-    queries = guess_queries(description) if by_need else [(make_query(description), "")]
+    queries = guess_queries(description) if by_need else search_query_variants(description)
     phrases = [f"{core} {feats}".strip() for core, feats in queries]
     query = phrases[0]
     active_sources = {name: fn for name, fn in sources.SOURCES.items()
