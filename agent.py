@@ -219,10 +219,13 @@ def brand_of(title):
 
 def brand_in_text(text):
     """برندی که کاربر صریحاً در عبارت جستجو آورده است."""
-    normalized = " " + " ".join(text.translate(FA).lower().replace("\u200c", " ").split()) + " "
+    normalized = " " + normalize_product_text(text) + " "
     for fa_name, en_name in BRANDS.items():
-        if f" {fa_name} " in normalized or f" {en_name} " in normalized:
+        if f" {en_name.lower()} " in normalized:
             return fa_name
+    for series, brand in SERIES_BRANDS.items():
+        if f" {series} " in normalized:
+            return brand
     return None
 
 
@@ -337,12 +340,12 @@ def relevance(query, title):
 
 
 def _model_signature(model):
-    """شناسه مقایسه مدل؛ نام سری مانند Galaxy/Redmi حذف می‌شود، نسخه دقیق حفظ می‌شود."""
+    """شناسه مقایسه؛ فاصله‌ها حذف می‌شوند اما سری‌های معنادار و پسوند مدل حفظ می‌شوند."""
     if not model:
         return None
     parts = model.lower().split()
-    while parts and parts[0] in MODEL_PREFIXES:
-        parts.pop(0)
+    # پیشوندهای سریِ معنادار مثل Redmi Note، ThinkPad و Air Max حفظ می‌شوند؛
+    # فقط نام برند و aliasهای اختیاری در normalize_product_text/model_of حذف شده‌اند.
     aliases = {"اولترا": "ultra", "پرو": "pro", "پلاس": "plus", "مکس": "max",
                "اف ای": "fe", "فایوجی": "5g", "فایو": "5g"}
     parts = [aliases.get(part, part) for part in parts]
