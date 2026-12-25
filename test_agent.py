@@ -455,6 +455,42 @@ class Test(unittest.TestCase):
         self.assertEqual({item["url"] for item in ranked},
                          {"https://example.com/a", "https://example.com/b", "https://example.com/c"})
 
+    def test_product_name_normalization_is_shared_across_brands_and_categories(self):
+        cases = (
+            ("Samsung Galaxy S 26", "Samsung S26", "s26"),
+            ("شیائومی Redmi Note 13 Pro 5G", "Xiaomi RedmiNote13Pro5G", "redminote13pro5g"),
+            ("هدفون Sony WH-1000XM5", "سونی WH 1000 XM5", "wh1000xm5"),
+            ("لپ تاپ Lenovo ThinkPad T 14", "لنوو ThinkPad-T14", "thinkpadt14"),
+            ("کفش Nike Air Max 90", "نایک ایر مکس ۹۰", "airmax90"),
+            ("Bosch WAX 32", "بوش WAX32", "wax32"),
+        )
+        for first, second, expected in cases:
+            with self.subTest(first=first, second=second):
+                left = agent.model_of(first)
+                right = agent.model_of(second)
+                self.assertEqual(agent._model_signature(left), agent._model_signature(right))
+                self.assertEqual(agent._model_signature(left), expected)
+
+    def test_series_names_can_identify_parent_brand_without_brand_word(self):
+        for title, expected in (
+            ("Galaxy S26", "سامسونگ"),
+            ("iPhone 15 Pro", "اپل"),
+            ("Redmi Note 13", "شیائومی"),
+            ("ThinkPad T14", "لنوو"),
+            ("PlayStation 5", "سونی"),
+            ("Soundcore Q20i", "انکر"),
+        ):
+            with self.subTest(title=title):
+                self.assertEqual(agent.brand_of(title), expected)
+
+    def test_same_model_number_from_different_brands_is_not_merged(self):
+        rows = [
+            sources.offer("نمونه", "Xiaomi Redmi Note 13 Pro", 50000000, "https://example.com/xiaomi"),
+            sources.offer("نمونه", "Samsung Galaxy 13 Pro", 60000000, "https://example.com/samsung"),
+        ]
+        ranked = agent.rank([("Xiaomi Redmi Note 13 Pro", "")], rows)
+        self.assertEqual([item["url"] for item in ranked], ["https://example.com/xiaomi"])
+
     def test_samsung_s26_name_aliases_resolve_to_one_model(self):
         names = (
             "سامسونگ s 26", "Samsung s26", "S26", "Galaxy s26",
