@@ -1,0 +1,45 @@
+plugins {
+    id 'com.android.application'
+    id 'com.chaquo.python'
+}
+
+android {
+    namespace 'ir.bestprice.agent'
+    compileSdk 36
+
+    defaultConfig {
+        applicationId 'ir.bestprice.agent'
+        minSdk 24
+        targetSdk 36
+        versionCode 1
+        versionName '1.0.0'
+        ndk {
+            abiFilters 'arm64-v8a'
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+}
+
+chaquopy {
+    defaultConfig {
+        version = '3.13'
+        pip {
+            install 'cryptography>=42.0.0'
+        }
+    }
+}
+
+def backendFiles = ['agent.py', 'describe.py', 'providers.py', 'server.py', 'sources.py', 'index.html']
+tasks.register('copyBackendAssets', Copy) {
+    from(rootProject.projectDir.parentFile) {
+        include backendFiles
+    }
+    into(layout.projectDirectory.dir('src/main/assets/appdata'))
+}
+tasks.named('preBuild').configure {
+    dependsOn tasks.named('copyBackendAssets')
+}
