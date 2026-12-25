@@ -368,6 +368,11 @@ class Test(unittest.TestCase):
                 self.assertEqual(filtered["manual_hidden_count"], 3)
 
 
+
+    def test_capacity_tokens_normalize_persian_digits(self):
+        self.assertEqual(server._capacity_tokens("آیفون۱۸ ظرفیت ۲۵۶ گیگ"),
+                         server._capacity_tokens("Apple iPhone 18 256GB"))
+
     def test_persian_iphone_alias_attached_to_digits_is_normalized(self):
         self.assertEqual(agent._model_signature(agent.model_of("آیفون۱۸ ظرفیت ۲۵۶ گیگ")),
                          agent._model_signature(agent.model_of("Apple iPhone 18 256GB")))
