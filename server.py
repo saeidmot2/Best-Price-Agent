@@ -5,8 +5,9 @@ from pathlib import Path
 
 import agent, providers
 
-PAGE = Path(__file__).with_name("index.html")
-REPORTS_FILE = Path(__file__).with_name("state") / "manual_suspicious.json"
+DATA_DIR = Path(os.getenv("BESTPRICE_DATA_DIR", str(Path(__file__).resolve().parent)))
+PAGE = DATA_DIR / "index.html"
+REPORTS_FILE = DATA_DIR / "state" / "manual_suspicious.json"
 
 
 def _normalized_words(value):
