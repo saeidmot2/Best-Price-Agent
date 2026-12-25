@@ -173,6 +173,19 @@ def filter_manual_suspicious(result):
             # اما گزینه «همین مدل» عمداً همه ظرفیت‌های آن مدل را پوشش می‌دهد.
             if action != "model" and current_capacity and flagged_capacity and current_capacity.isdisjoint(flagged_capacity):
                 continue
+            current_model = agent.model_of(title)
+            flagged_model = agent.model_of(flagged_title)
+            current_signature = agent._model_signature(current_model)
+            flagged_signature = agent._model_signature(flagged_model)
+            current_brand = agent.brand_of(title)
+            flagged_brand = agent.brand_of(flagged_title)
+            # وقتی هر دو آگهی مدل مشخص دارند، شباهت متنی نباید نسخه متفاوت
+            # (مثلاً iPhone 18 Pro) یا برند متفاوت را به‌عنوان همان کالای فیک حذف کند.
+            if action == "similar":
+                if current_signature and flagged_signature and current_signature != flagged_signature:
+                    continue
+                if current_brand and flagged_brand and current_brand != flagged_brand:
+                    continue
             same_model = _same_reported_model(title, flagged_title)
             if action == "model" and same_model:
                 blocked = True
