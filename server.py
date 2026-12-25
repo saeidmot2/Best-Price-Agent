@@ -1,5 +1,5 @@
 """رابط وب: python server.py (برای دسترسی از گوشی در همان وای‌فای: python server.py --lan)"""
-import difflib, errno, json, os, re, sys, traceback, urllib.parse
+import difflib, errno, hashlib, json, os, re, sys, traceback, urllib.parse
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
@@ -27,9 +27,42 @@ def _capacity_tokens(value):
 def load_manual_reports():
     try:
         data = json.loads(REPORTS_FILE.read_text(encoding="utf-8"))
-        return data if isinstance(data, list) else []
+        if not isinstance(data, list):
+            return []
+        for report in data:
+            if not isinstance(report, dict):
+                continue
+            identity = "|".join(str(report.get(key) or "") for key in ("action", "url", "seller", "source", "title"))
+            report.setdefault("id", hashlib.sha256(identity.encode("utf-8")).hexdigest()[:16])
+            report.setdefault("active", True)
+        return [report for report in data if isinstance(report, dict)]
     except (OSError, ValueError):
         return []
+
+
+def _write_manual_reports(reports):
+    REPORTS_FILE.parent.mkdir(parents=True, exist_ok=True)
+    temp = REPORTS_FILE.with_suffix(".tmp")
+    temp.write_text(json.dumps(reports[-1000:], ensure_ascii=False, indent=2), encoding="utf-8")
+    temp.replace(REPORTS_FILE)
+
+
+def list_manual_reports():
+    return [{"id": item["id"], "action": item.get("action", "similar"),
+             "title": item.get("title") or item.get("url") or "آگهی بدون عنوان",
+             "url": item.get("url", ""), "seller": item.get("seller", ""),
+             "source": item.get("source", ""), "price": item.get("price", 0),
+             "active": item.get("active", True)} for item in load_manual_reports()]
+
+
+def set_manual_report_active(report_id, active):
+    reports = load_manual_reports()
+    for report in reports:
+        if report.get("id") == str(report_id):
+            report["active"] = bool(active)
+            _write_manual_reports(reports)
+            return True
+    raise ValueError("قانون حذف موردنظر پیدا نشد")
 
 
 def save_manual_report(payload):
@@ -48,21 +81,24 @@ def save_manual_report(payload):
     if action == "source" and not source:
         raise ValueError("منبع آگهی مشخص نیست.")
     words = sorted(_normalized_words(title))
-    report = {"title": title, "url": url, "words": words, "action": action,
-              "seller": seller, "source": source}
+    identity = "|".join((action, url, seller, source, title))
+    report = {"id": hashlib.sha256(identity.encode("utf-8")).hexdigest()[:16],
+              "title": title, "url": url, "words": words, "action": action,
+              "seller": seller, "source": source, "active": True}
     try:
         report["price"] = int(payload.get("price") or 0)
     except (TypeError, ValueError):
         report["price"] = 0
     reports = load_manual_reports()
     key = (action, url, seller.casefold(), source.casefold())
-    if not any((x.get("action", "similar"), x.get("url"), str(x.get("seller") or "").casefold(),
-                str(x.get("source") or "").casefold()) == key for x in reports):
+    existing = next((x for x in reports
+                     if (x.get("action", "similar"), x.get("url"), str(x.get("seller") or "").casefold(),
+                         str(x.get("source") or "").casefold()) == key), None)
+    if existing:
+        existing["active"] = True
+    else:
         reports.append(report)
-    REPORTS_FILE.parent.mkdir(parents=True, exist_ok=True)
-    temp = REPORTS_FILE.with_suffix(".tmp")
-    temp.write_text(json.dumps(reports[-1000:], ensure_ascii=False, indent=2), encoding="utf-8")
-    temp.replace(REPORTS_FILE)
+    _write_manual_reports(reports)
     return len(reports)
 
 
@@ -80,6 +116,8 @@ def filter_manual_suspicious(result):
         words = _normalized_words(title)
         blocked = False
         for report in reports:
+            if not report.get("active", True):
+                continue
             if url and url == report.get("url"):
                 blocked = True
                 break
@@ -146,7 +184,12 @@ class Handler(BaseHTTPRequestHandler):
             except OSError:
                 self.json_reply({"error": "فایل index.html پیدا نشد"}, 500)
         elif url.path == "/api/health":
-            self.json_reply({"ok": True, "service": "Best-Price-Agent"})
+            self.json_reply({"ok": True, "service": "Best-Price-Agent", "port": 8001})
+        elif url.path == "/api/reports":
+            host = (self.headers.get("Host") or "").split(":")[0]
+            if self.client_address[0] != "127.0.0.1" or host not in ("127.0.0.1", "localhost"):
+                return self.send_error(403)
+            self.json_reply({"reports": list_manual_reports()})
         elif url.path == "/api/search":
             params = urllib.parse.parse_qs(url.query)
             q = params.get("q", [""])[0].strip()
@@ -167,7 +210,7 @@ class Handler(BaseHTTPRequestHandler):
     def do_POST(self):
         size = int(self.headers.get("Content-Length") or 0)
         host = (self.headers.get("Host") or "").split(":")[0]
-        if (self.path != "/api/config" and self.path != "/api/report") or self.client_address[0] != "127.0.0.1" \
+        if self.path not in ("/api/config", "/api/report", "/api/report-status") or self.client_address[0] != "127.0.0.1" \
                 or host not in ("127.0.0.1", "localhost") \
                 or self.headers.get("Content-Type", "").split(";")[0] != "application/json" or not 0 < size <= 8000:
             return self.send_error(403)
@@ -175,7 +218,10 @@ class Handler(BaseHTTPRequestHandler):
             data = json.loads(self.rfile.read(size))
             if self.path == "/api/report":
                 count = save_manual_report(data)
-                return self.json_reply({"ok": True, "reports": count, "message": "این آگهی و آگهی‌های مشابه در جستجوهای بعدی پنهان می‌شوند."})
+                return self.json_reply({"ok": True, "reports": count, "message": "قانون حذف ذخیره شد؛ نتایج دوباره از منابع جستجو می‌شوند."})
+            if self.path == "/api/report-status":
+                changed = set_manual_report_active(data.get("id"), data.get("active"))
+                return self.json_reply({"ok": changed, "reports": list_manual_reports()})
             message = agent.save_config(str(data["base"]), str(data.get("key", "")), str(data["model"]))
         except (ValueError, KeyError, TypeError) as exc:
             return self.json_reply({"error": str(exc)}, 400)
@@ -195,15 +241,12 @@ class Handler(BaseHTTPRequestHandler):
 
 if __name__ == "__main__":
     host = "0.0.0.0" if "--lan" in sys.argv else "127.0.0.1"
-    requested_port = int(os.getenv("PORT", "8765"))
-    for port in range(requested_port, 65536):
-        try:
-            server = ThreadingHTTPServer((host, port), Handler)
-            break
-        except OSError as e:
-            if e.errno != errno.EADDRINUSE:
-                raise
-    else:
-        sys.exit("پورت آزادی پیدا نشد")
-    print(f"آماده: http://127.0.0.1:{port} (پورت درخواستی: {requested_port})", flush=True)
+    requested_port = 8001
+    try:
+        server = ThreadingHTTPServer((host, requested_port), Handler)
+    except OSError as e:
+        if e.errno == errno.EADDRINUSE:
+            sys.exit("پورت 8001 اشغال است؛ سرور قبلی را متوقف کنید. برنامه پورت دیگری انتخاب نمی‌کند.")
+        raise
+    print(f"آماده: http://127.0.0.1:{requested_port}", flush=True)
     server.serve_forever()
