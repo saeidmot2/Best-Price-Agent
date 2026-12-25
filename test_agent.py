@@ -56,6 +56,16 @@ class Test(unittest.TestCase):
         self.assertEqual(agent.normalize_product_text("DCA ASM 04 مینی‌سنگ"), "dca asm 04 mini angle grinder")
         self.assertEqual(agent.brand_in_text("ASM 04 مینی سنگ dca"), "دی سی ای")
 
+    def test_explicit_brand_keeps_listings_without_brand_in_title(self):
+        rows = [
+            sources.offer("نمونه", "مینی سنگ ASM04", 1000, "https://example.com/model-only"),
+            sources.offer("نمونه", "مینی سنگ Bosch GWS", 900, "https://example.com/bosch"),
+        ]
+        with mock.patch.dict(sources.SOURCES, {"نمونه": lambda q: rows}, clear=True):
+            result = agent.search("ASM 04 مینی سنگ dca", use_ai=False)
+        self.assertIn("https://example.com/model-only", [o["url"] for o in result["results"]])
+        self.assertNotIn("https://example.com/bosch", [o["url"] for o in result["results"]])
+
     def test_search_runs_original_and_normalized_queries(self):
         seen = []
         def fake(url, params=None, tag=""):
