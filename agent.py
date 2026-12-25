@@ -202,12 +202,12 @@ NOT_BRAND = set("تنظیم دیواری ایستاده متحرک ثابت تا
 def brand_of(title):
     """نام برند از فهرست؛ وگرنه کلمه قبل از «مدل» که در عنوان‌های فارسی معمولاً برند است."""
     text = " " + normalize_product_text(title) + " "
-    for fa_name, en_name in BRANDS.items():
-        if f" {en_name.lower()} " in text:
-            return fa_name
     for series, brand in SERIES_BRANDS.items():
         if f" {series} " in text:
             return brand
+    for fa_name, en_name in BRANDS.items():
+        if f" {en_name.lower()} " in text:
+            return fa_name
     words = text.split()
     if "مدل" in words[1:]:
         word = words[words.index("مدل", 1) - 1]
@@ -220,12 +220,12 @@ def brand_of(title):
 def brand_in_text(text):
     """برندی که کاربر صریحاً در عبارت جستجو آورده است."""
     normalized = " " + normalize_product_text(text) + " "
-    for fa_name, en_name in BRANDS.items():
-        if f" {en_name.lower()} " in normalized:
-            return fa_name
     for series, brand in SERIES_BRANDS.items():
         if f" {series} " in normalized:
             return brand
+    for fa_name, en_name in BRANDS.items():
+        if f" {en_name.lower()} " in normalized:
+            return fa_name
     return None
 
 
@@ -265,13 +265,17 @@ def model_of(title):
     i = indexes[0]
     parts = [words[i]]
     # حروف سری که جدا از عدد نوشته شده‌اند: S 24، A 55 و مانند آن.
-    if i > 0 and len(words[i - 1]) <= 3 and words[i - 1].isalpha() and words[i - 1] not in MODEL_STOP:
+    short_prefix = (i > 0 and len(words[i - 1]) <= 3 and words[i - 1].isalpha()
+                    and words[i - 1] not in MODEL_STOP and words[i - 1] not in MODEL_PREFIXES)
+    if short_prefix:
         parts.insert(0, words[i - 1])
+        # حروف و عدد جداشده مانند S 26 یا T 14 یک شناسه واحد هستند.
+        parts = [parts[0] + parts[1]] + parts[2:]
     # نام سری‌های شناخته‌شده پیش از شماره مدل، مانند Redmi Note 13 یا ThinkPad T14.
-    prefix_start = i - 1
+    prefix_start = i - 2 if short_prefix else i - 1
     while prefix_start >= 0 and words[prefix_start] in MODEL_PREFIXES:
         prefix_start -= 1
-    prefixes = words[prefix_start + 1:i]
+    prefixes = words[prefix_start + 1:(i - 1 if short_prefix else i)]
     if prefixes:
         parts = prefixes + parts
     # پسوندهایی که نسخه دقیق دستگاه را مشخص می‌کنند، نباید از مدل حذف شوند.
