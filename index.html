@@ -222,6 +222,8 @@ function render(){
               rate:(a,b)=>safe(a,b) || (b.rating||0)-(a.rating||0)};
   const n = Math.max(1, Math.min(50, Number($('count').value)||10));
   list.replaceChildren(...found.sort(by[sort]).slice(0,n).map(card));
+  const hidden = $('clean').checked ? results.filter(o=>o.suspicious||o.approx).length : 0;
+  if(hidden) list.prepend(el('p', fa(hidden)+' آگهی مشکوک یا تقریبی پنهان شده است؛ برای دیدن، در فیلترها تیک حذف آن‌ها را بردارید.','mut'));
   if(results.length) list.prepend(el('p', fa(Math.min(n,found.length))+' مورد از '+fa(found.length),'mut'));
   if(found.some(o=>o.ai_reviewed!==true)) list.prepend(el('p','⚠️ بررسی هوش مصنوعی برای برخی نتایج انجام نشده؛ عنوان، مشخصات، قیمت و موجودی را در سایت فروشنده کنترل کنید.','mut'));
 }

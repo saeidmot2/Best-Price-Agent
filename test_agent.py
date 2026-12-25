@@ -152,6 +152,25 @@ class Test(unittest.TestCase):
                 result = agent.search(query, stage="category", use_ai=False)
             self.assertEqual(result["discovery_type"], "results")
 
+    def test_base_model_search_includes_pro_variants_and_hides_absurd_prices(self):
+        def row(title, price, n):
+            return sources.offer("نمونه", title, price, f"https://example.com/{n}")
+        rows = [row("گوشی آیفون 18", 9000000, 1), row("iPhone 18 256GB", 11000000, 2),
+                row("Apple iPhone 18", 12000000, 3), row("گوشی اپل آیفون ۱۸ پرومکس 256", 320000000, 4),
+                row("iPhone 18 Pro 256GB", 260000000, 5), row("iPhone18ProMax 512GB", 380000000, 6),
+                row("iPhone 17 Pro Max", 200000000, 7)]
+        ranked = agent.rank(agent.search_query_variants("iphone 18"), rows)
+        clean = {o["url"][-1] for o in ranked if not o["suspicious"]}
+        self.assertEqual(clean, {"4", "5", "6"})
+        self.assertNotIn("7", {o["url"][-1] for o in ranked})
+        exact = agent.rank(agent.search_query_variants("iphone 18 pro max"), rows)
+        self.assertEqual({o["url"][-1] for o in exact}, {"4", "6"})
+
+    def test_base_iphone_search_also_asks_stores_for_pro_models(self):
+        variants = [q for q, _ in agent.search_query_variants("آیفون 18")]
+        self.assertIn("iphone 18 pro max", variants)
+        self.assertIn("iphone 18 pro", variants)
+
     def test_ambiguous_brand_names_need_context(self):
         for text in ("میله پرده", "کیف دل آرا", "ساعت دیواری بست فلزی"):
             self.assertIsNone(agent.brand_in_text(text), text)

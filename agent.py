@@ -172,7 +172,15 @@ def search_query_variants(description):
         short = normalized.replace("mini angle grinder", "mini grinder")
         if short.casefold() not in {v.casefold() for v in variants}:
             variants.append(short)
-    return [(value, "") for value in variants[:4]]
+    iphone = re.search(r"(?<![a-z])iphone ?(\d{2})(?![a-z0-9])(?! ?(?:pro|max|plus|mini|air))", normalized)
+    galaxy = re.search(r"(?<![a-z0-9])s ?(2\d)(?![a-z0-9])(?! ?(?:ultra|plus|fe|\+))", normalized)
+    extra = []
+    if iphone:
+        extra = [f"iphone {iphone.group(1)} pro max", f"iphone {iphone.group(1)} pro"]
+    elif galaxy and re.search(r"samsung|galaxy", normalized):
+        extra = [f"samsung s{galaxy.group(1)} ultra"]
+    variants = variants[:4 - len(extra)] + extra
+    return [(value, "") for value in variants]
 
 
 def guess_queries(description):
@@ -205,6 +213,7 @@ PRODUCT_ALIASES = {
     "ایر مکس": "air max", "ایرماکس": "airmax", "ایر فورس": "air force",
     "اولترا": "ultra", "پرو": "pro", "پلاس": "plus", "مکس": "max",
     "اف ای": "fe", "فایوجی": "5g",
+    "پرومکس": "pro max", "promax": "pro max",
 }
 SERIES_BRANDS = {
     "galaxy": "سامسونگ", "iphone": "اپل", "ipad": "اپل", "macbook": "اپل",
@@ -241,6 +250,8 @@ def normalize_product_text(value):
             continue
         text = re.sub(rf"(?<![A-Za-zآ-ی]){re.escape(source.lower())}(?![A-Za-zآ-ی])", target.lower(), text)
     text = re.sub(r"(?<=[a-z])-(?=\d)|(?<=\d)-(?=[a-z0-9])", "", text)
+    # «18pro max» و «18 pro max» یکی هستند.
+    text = re.sub(r"(?<=\d)(?=(?:pro|ultra|plus)(?![a-z]))", " ", text)
     return " ".join(text.split())
 
 
@@ -427,6 +438,16 @@ def _model_signature(model):
     return "".join(parts) or None
 
 
+def _family_signature(model):
+    """شناسه خانواده: مدل بدون پسوند نسخه (Pro، Max، Ultra و ...)."""
+    words = (model or "").lower().split()
+    while words and words[-1] in MODEL_SUFFIXES:
+        words.pop()
+    if words:
+        words[-1] = re.sub(r"(?<=\d)(?:promax|pro|max|plus|ultra|fe)$", "", words[-1])
+    return "".join(words) or None
+
+
 def _requested_model(queries, by_need=False):
     """زیرمدل صریح را دقیق فیلتر می‌کند؛ مدل مادر مانند S26 خانواده نسخه‌ها را نشان می‌دهد."""
     if by_need or not queries:
@@ -439,10 +460,7 @@ def _requested_model(queries, by_need=False):
     signature = _model_signature(model)
     if not signature:
         return None
-    # S26، S24 و مدل‌های پایه بدون پسوند، خانواده محسوب می‌شوند.
-    # S26 Ultra / S26 FE / S26+ همچنان مدل دقیق هستند.
-    if re.fullmatch(r"[a-z]{1,4}\s*\d{1,4}", signature):
-        return None
+    # مدل پایه (S26، iPhone 18) کل خانواده را نشان می‌دهد؛ مدل پسونددار فقط همان نسخه را.
     return signature
 
 
@@ -455,8 +473,10 @@ def rank(queries, offers, limit=80, by_need=False):
     requested_brand = brand_of(queries[0][0]) if queries and not by_need else None
     if requested_model:
         # علاوه بر شناسه، برند نیز بررسی می‌شود تا دو کالای هم‌شماره از دو برند ادغام نشوند.
+        family = _family_signature(model_of(queries[0][0])) == requested_model
+        signature_of = _family_signature if family else _model_signature
         offers = [o for o in offers
-                  if _model_signature(model_of(o.get("title", ""))) == requested_model
+                  if signature_of(model_of(o.get("title", ""))) == requested_model
                   and (not requested_brand or not (brand_of(o.get("title", "")) or brand_of(o.get("brand", "")))
                        or (brand_of(o.get("title", "")) or brand_of(o.get("brand", ""))) == requested_brand)]
     for o in offers:
@@ -479,14 +499,27 @@ def rank(queries, offers, limit=80, by_need=False):
     if not by_need:
         priced = [o for o in good if isinstance(o.get("price"), (int, float)) and o["price"] > 0]
         if len(priced) >= 2:
-            for offer in priced:
-                peer_prices = [other["price"] for other in priced if other is not offer]
+            signatures = [_model_signature(model_of(o["title"])) for o in priced]
+            for offer, signature in zip(priced, signatures):
+                peer_prices = [other["price"] for other, theirs in zip(priced, signatures)
+                               if other is not offer and theirs == signature]
+                if not peer_prices:
+                    continue
                 peer_reference = statistics.median(peer_prices)
                 if peer_reference and offer["price"] < peer_reference * 0.5:
                     offer["suspicious_score"] += 2
                     offer["suspicious_reasons"].append(
                         "ریسک شدید قیمت: بیش از ۵۰٪ ارزان‌تر از پیشنهادهای دیگرِ همین مدل؛ قیمت و اصالت فروشنده را بررسی کنید"
                     )
+
+    # وقتی بیشتر آگهی‌ها فیک‌اند میانه هم فیک است؛ مرجع، دومین قیمت بالای همان خانواده است
+    # (دومی، تا یک قیمت اشتباه و خیلی بالا بقیه را مشکوک نکند).
+    if requested_model and len(good) >= 3:
+        reference = sorted((o["price"] for o in good), reverse=True)[1]
+        for o in good:
+            if o["price"] < reference * 0.3:
+                o["suspicious_score"] += 2
+                o["suspicious_reasons"].append("قیمت کمتر از ۳۰٪ قیمت این مدل در آگهی‌های دیگر است؛ احتمالاً فیک، لوازم جانبی یا قیمت نادرست")
 
     # آگهیِ قطعه/خراب/صرفاً جعبه با کالای کامل قابل مقایسه نیست؛
     # آن را حذف قطعی نمی‌کنیم تا کاربر بتواند با خاموش‌کردن فیلتر پاک ببیند.
