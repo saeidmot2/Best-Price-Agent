@@ -4,7 +4,7 @@ import unittest
 from unittest import mock
 from pathlib import Path
 from tempfile import TemporaryDirectory
-import agent, describe, sources, server
+import agent, describe, sources, server, providers
 
 FAKE = {
     "digikala": {"data": {"widgets": [{"data": {"widgets": [{"type": "product", "data": {
@@ -590,6 +590,23 @@ class Test(unittest.TestCase):
                 self.assertEqual(server.list_manual_reports(),[])
                 with self.assertRaisesRegex(ValueError,"پیدا نشد"):
                     server.delete_manual_report(report["id"])
+
+
+
+    def test_provider_credentials_are_encrypted_and_never_returned(self):
+        with TemporaryDirectory() as temp:
+            with mock.patch.object(providers, "DATA", Path(temp) / "providers.enc"), \
+                 mock.patch.object(providers, "KEY", Path(temp) / "providers.key"):
+                saved=providers.save({"name":"Example","base_url":"https://api.example.com/v1",
+                    "model":"example-model","api_key":"secret-token-123","activate":True})
+                self.assertTrue(saved["has_key"])
+                self.assertNotIn("api_key",saved)
+                raw=providers.DATA.read_bytes()
+                self.assertNotIn(b"secret-token-123",raw)
+                self.assertEqual(providers.active()["api_key"],"secret-token-123")
+                self.assertEqual(providers.list_all()["active_id"],saved["id"])
+                providers.delete(saved["id"])
+                self.assertIsNone(providers.active())
 
 
 if __name__ == "__main__":
