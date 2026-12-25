@@ -17,7 +17,8 @@ def _normalized_words(value):
 
 
 def _capacity_tokens(value):
-    text = str(value or "").lower().replace("‌", " ")
+    # ارقام فارسی/عربی و نیم‌فاصله را پیش از استخراج ظرفیت استاندارد کن.
+    text = agent.normalize_product_text(value).lower().replace("‌", " ")
     found = set()
     for amount, unit in re.findall(r"(?<!\d)(\d{2,5})\s*(gb|گیگ(?:ابایت)?|tb|ترابایت)", text, re.I):
         found.add(("tb:" if unit.lower() in ("tb", "ترابایت") else "gb:") + amount)
