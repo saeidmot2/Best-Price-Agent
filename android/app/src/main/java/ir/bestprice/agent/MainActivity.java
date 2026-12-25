@@ -98,7 +98,7 @@ public class MainActivity extends Activity {
                         JSONObject bodyJson = new JSONObject().put("error", message);
                         packet = new JSONObject().put("status", 500).put("body", bodyJson).toString();
                     } catch (Exception ignored) {
-                        packet = "{\\"status\\":500,\\"body\\":{\\"error\\":\\"خطای داخلی موتور برنامه\\"}}";
+                        packet = "{\"status\":500,\"body\":{\"error\":\"خطای داخلی موتور برنامه\"}}";
                     }
                 }
                 final String result = packet;
