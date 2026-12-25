@@ -22,12 +22,15 @@ def tokens(text):
     return [t for t in re.findall(r"[a-z]+|\d+|[آ-ی]+", text) if t not in STOP]
 
 
+CONFIG_FILE = Path(os.getenv("BESTPRICE_DATA_DIR", str(Path(__file__).resolve().parent))) / "config.json"
+
+
 def setting(name):
-    """اول متغیر محیطی، بعد فایل config.json کنار برنامه."""
+    """اول متغیر محیطی، بعد فایل config.json در فضای داده خصوصی برنامه."""
     if os.getenv(name.upper()):
         return os.getenv(name.upper())
     try:
-        return json.loads(Path(__file__).with_name("config.json").read_text(encoding="utf-8")).get(name)
+        return json.loads(CONFIG_FILE.read_text(encoding="utf-8")).get(name)
     except (OSError, ValueError):
         return None
 
@@ -44,7 +47,8 @@ def save_config(base, key, model):
         return "آدرس باید با https شروع شود و نام مدل لازم است."
     if not key and base == (setting("llm_base_url") or "").rstrip("/"):
         key = setting("llm_api_key")
-    path = Path(__file__).with_name("config.json")
+    path = CONFIG_FILE
+    path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(json.dumps({"llm_base_url": base, "llm_api_key": key or "", "llm_model": model},
                                ensure_ascii=False), encoding="utf-8")
     path.chmod(0o600)
