@@ -19,7 +19,7 @@ def _normalized_words(value):
 def _capacity_tokens(value):
     text = str(value or "").lower().replace("‌", " ")
     found = set()
-    for amount, unit in re.findall(r"(?<!\\d)(\\d{2,5})\\s*(gb|گیگ(?:ابایت)?|tb|ترابایت)", text, re.I):
+    for amount, unit in re.findall(r"(?<!\d)(\d{2,5})\s*(gb|گیگ(?:ابایت)?|tb|ترابایت)", text, re.I):
         found.add(("tb:" if unit.lower() in ("tb", "ترابایت") else "gb:") + amount)
     return found
 
