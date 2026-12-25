@@ -81,15 +81,37 @@ def classify_condition(*values):
     return "unknown"
 
 
+def counterfeit_reason(*values):
+    """تشخیص نشانه‌های صریح کالای تقلبی/طرح؛ ادعای «اصل» به‌تنهایی اصالت را ثابت نمی‌کند."""
+    text = " ".join(str(value or "") for value in values).lower().replace("\u200c", " ")
+    text = re.sub(r"[‐‑‒–—-]+", " ", text)
+    text = " ".join(text.split())
+    explicit = (
+        r"(?<![\w])(?:فیک|fake|replica|replica\s+grade|clone|counterfeit|بدل|کپی|های\s*کپی|high\s*copy|"
+        r"غیر\s*اصل|غیراصل|غیر\s*اورجینال|non\s*original)(?![\w])"
+    )
+    match = re.search(explicit, text)
+    if match:
+        return match.group(0)
+    # «طرح/مشابه» فقط در کنار شناسه مدل یا نام برند، نشانه تقلب تلقی می‌شود.
+    model_or_brand = re.search(r"(?<![a-z0-9])(?:s\s*\d{2,}|a\s*\d{2,}|z\s*\d{1,2}|iphone\s*\d+|galaxy|samsung|سامسونگ|اپل|آیفون)(?![a-z0-9])", text)
+    if model_or_brand and re.search(r"(?<![\w])(?:طرح|مشابه|طرح\s*اصل|grade\s*[abc]|گرید\s*[abc]|1\s*[:/]\s*1)(?![\w])", text):
+        return "طرح/مشابه یا گرید غیراصلی در عنوان"
+    return None
+
+
 def offer(source, title, price, url, **extra):
     condition = extra.get("condition") or classify_condition(
         title, extra.get("description"), extra.get("status"), extra.get("attributes")
     )
+    counterfeit = counterfeit_reason(title, extra.get("description"), extra.get("status"))
     return {"source": source, "title": title, "price": int(price), "url": url,
             "seller": extra.get("seller"), "rating": extra.get("rating"),
             "votes": extra.get("votes"), "old_price": extra.get("old_price"),
             "image": extra.get("image"), "key": extra.get("key"),
             "condition": condition, "used": condition == "used",
+            "counterfeit": bool(counterfeit), "counterfeit_reason": counterfeit,
+            "authenticity": "suspected_counterfeit" if counterfeit else "unverified",
             "description": extra.get("description"), "status": extra.get("status")}
 
 
