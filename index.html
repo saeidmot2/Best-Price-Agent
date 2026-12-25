@@ -195,6 +195,18 @@ async function runSearch(q, stage=null){
       return;
     }
 
+    if(d.discovery_type==='category_brands'){
+      const box=el('div',null,'card');
+      box.append(el('b','برندهای مطرح '+d.category));
+      box.append(el('p','یک برند را انتخاب کن تا مدل‌های شاخص و مدل‌های موجود در بازار ایران نمایش داده شوند.','mut'));
+      for(const item of d.brand_choices||[]){
+        const b=el('button',item.brand,'chip');
+        b.type='button'; b.onclick=()=>runSearch(item.query,'category'); box.append(b);
+      }
+      out.append(box);
+      return;
+    }
+
     if(d.discovery_type==='category'){
       const box=el('div',null,'card');
       box.append(el('b','مدل‌های '+d.category+' برند '+d.brand));
@@ -207,7 +219,27 @@ async function runSearch(q, stage=null){
         b.type='button';
         if(/^https:\/\//.test(item.image||'')){const img=el('img');img.loading='lazy';img.referrerPolicy='no-referrer';img.alt='';img.src=item.image;img.onerror=()=>img.remove();b.append(img)}
         const info=el('span',null,'model-info');info.append(el('b',item.model),el('small',detail));b.append(info);
-        b.onclick=()=>{ $('q').value=item.query; fitQuery(); runSearch(item.query); };
+        b.onclick=()=>{
+          $('q').value=item.query; fitQuery();
+          const old=box.querySelector('.tv-refinements'); if(old) old.remove();
+          if(d.category==='تلویزیون'){
+            const refine=el('div',null,'tv-refinements');
+            refine.append(el('p','اندازه صفحه را انتخاب کن (بسته به موجودی مدل):','mut'));
+            for(const size of ['۳۲','۴۳','۵۰','۵۵','۶۵','۷۵','۸۵','۹۸']){
+              const chip=el('button',size+' اینچ','chip'); chip.type='button';
+              chip.onclick=()=>{const q=item.query+' '+size+' اینچ'; $('q').value=q; fitQuery(); runSearch(q);};
+              refine.append(chip);
+            }
+            refine.append(el('p','فناوری تصویر و امکانات:','mut'));
+            for(const feature of ['OLED','QLED','Mini LED','4K','8K','120Hz','هوشمند']){
+              const chip=el('button',feature,'chip'); chip.type='button';
+              chip.onclick=()=>{const q=item.query+' '+feature; $('q').value=q; fitQuery(); runSearch(q);};
+              refine.append(chip);
+            }
+            const all=el('button','جستجوی همین مدل بدون فیلتر','chip'); all.type='button';
+            all.onclick=()=>runSearch(item.query); refine.append(all); box.append(refine);
+          } else runSearch(item.query);
+        };
         box.append(b);
       }
       const back=el('button','بازگشت به دسته‌بندی‌های برند '+d.brand,'chip');
