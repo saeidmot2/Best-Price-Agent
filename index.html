@@ -90,6 +90,31 @@ dialog input,dialog select{background:var(--bg);margin-top:6px}
 </details>
 </dialog>
 </main>
+
+<script>
+/* Native Android bridge: all /api calls execute in-process, without localhost HTTP. */
+(function(){
+  if(!window.NativeApi || !window.NativeApi.request) return;
+  window.fetch = function(input, init){
+    const url = typeof input === 'string' ? input : input.url;
+    if(!url.startsWith('/api/')) return Promise.reject(new Error('درخواست شبکه پشتیبانی نمی‌شود'));
+    const method = (init && init.method || 'GET').toUpperCase();
+    const body = init && init.body || '';
+    return Promise.resolve().then(function(){
+      const raw = window.NativeApi.request(url, method, body);
+      const packet = JSON.parse(raw);
+      const payload = JSON.stringify(packet.body);
+      return {
+        ok: packet.status >= 200 && packet.status < 300,
+        status: packet.status,
+        json: function(){ return Promise.resolve(packet.body); },
+        text: function(){ return Promise.resolve(payload); }
+      };
+    });
+  };
+})();
+</script>
+
 <script>
 const out = document.getElementById('out'), btn = document.getElementById('go');
 function el(tag, text, cls){const e=document.createElement(tag); if(text!=null)e.textContent=text; if(cls)e.className=cls; return e}
@@ -505,7 +530,7 @@ async function runSearch(q, stage=null){
   }catch(e){
     const failed = e instanceof TypeError || /failed to fetch|networkerror|load failed/i.test(String(e.message||e));
     const message = failed
-      ? 'ارتباط مرورگر با سرور محلی برقرار نشد. آدرس صفحه باید دقیقاً با آدرس «آماده» در Termux یکسان باشد؛ معمولاً http://127.0.0.1:8001 . سرور را نبندید. اگر VPN یا فیلترشکن روشن است، یک بار آن را خاموش کنید و صفحه را دوباره باز کنید. برای آزمون، همین آدرس را باز کنید: '+location.origin+'/api/health'
+      ? 'ارتباط داخلی برنامه برقرار نشد. برنامه را ببندید و دوباره باز کنید؛ برای استفاده از امکانات آنلاین اتصال اینترنت لازم است.'
       : 'خطا: '+e.message;
     out.replaceChildren(el('p',message,'error'));
   }
