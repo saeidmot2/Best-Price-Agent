@@ -9,7 +9,7 @@ import sources
 FA = str.maketrans("يكۀةأإ۰۱۲۳۴۵۶۷۸۹٠١٢٣٤٥٦٧٨٩", "یکههاا01234567890123456789")
 STOP = set("یک یه برای با و از در که را رو می خوام میخوام خرید قیمت مدل بهترین ارزان ارزون دنبال هستم لطفا".split())
 # نام فارسی و انگلیسی یکی حساب می‌شود
-SYNONYMS = {"سامسونگ": "samsung", "اپل": "apple", "شیائومی": "xiaomi", "انکر": "anker",
+SYNONYMS = {"سامسونگ": "samsung", "گالاکسی": "galaxy", "اپل": "apple", "شیائومی": "xiaomi", "انکر": "anker",
             "آیفون": "iphone", "گلکسی": "galaxy", "هواوی": "huawei", "آنر": "honor", "نوکیا": "nokia",
             "ایسوس": "asus", "لنوو": "lenovo", "سونی": "sony", "ال جی": "lg", "پوکو": "poco"}
 # نبودن این کلمات در عنوان مهم نیست
@@ -174,6 +174,9 @@ def brand_of(title):
     for fa_name, en_name in BRANDS.items():
         if f" {fa_name} " in text or f" {en_name} " in text:
             return fa_name
+    # Galaxy/گلکسی/گالاکسی نام سری گوشی‌های سامسونگ است، نه یک برند مستقل.
+    if any(alias in text for alias in (" galaxy ", " گلکسی ", " گالاکسی ")):
+        return "سامسونگ"
     words = text.split()
     if "مدل" in words[1:]:
         word = words[words.index("مدل", 1) - 1]
@@ -211,6 +214,9 @@ def model_of(title):
         for part in (brand, BRANDS.get(brand, "")):
             if part:
                 text = re.sub(rf"(?<![a-z0-9]){re.escape(part.lower())}(?![a-z0-9])", " ", text)
+    # Galaxy/گلکسی فقط نام سری سامسونگ است؛ شناسه مدل در همه شکل‌های نوشتاری یکسان می‌ماند.
+    if brand == "سامسونگ":
+        text = re.sub(r"(?<![a-z0-9])galaxy(?![a-z0-9])", " ", text)
     text = re.sub(r"(?<=[a-z])-(?=\d)|(?<=\d)-(?=[a-z0-9])", "", text)
     words = re.findall(r"[a-z]+\d+[a-z0-9]*|\d+[a-z]+|[a-z]+|\d+", text)
     indexes = [i for i, word in enumerate(words) if re.search(r"\d", word) and word not in MODEL_STOP]
