@@ -97,6 +97,27 @@ class Test(unittest.TestCase):
         self.assertEqual(agent.brand_of("تلویزیون ایکس ویژن مدل 55XYU745"), "ایکس ویژن")
         self.assertEqual(agent.brand_of("تلویزیون جی پلاس مدل GTV-55"), "جی پلاس")
 
+    def test_generic_washing_machine_category_suggests_global_and_iranian_brands(self):
+        result = agent.search("لباسشویی", stage="category", use_ai=False)
+        self.assertEqual(result["discovery_type"], "category_brands")
+        self.assertEqual(result["category"], "ماشین لباسشویی")
+        brands = [item["brand"] for item in result["brand_choices"]]
+        for brand in ("سامسونگ", "ال جی", "بوش", "زیمنس", "بکو", "هایر",
+                      "پاکشوما", "اسنوا", "دوو", "جی پلاس", "ایکس ویژن"):
+            self.assertIn(brand, brands)
+
+    def test_washing_machine_brand_categories(self):
+        for brand in ("سامسونگ", "ال جی", "بوش", "پاکشوما", "اسنوا", "دوو", "زیمنس", "بکو"):
+            self.assertIn("ماشین لباسشویی", agent.BRAND_CATEGORIES[brand])
+
+    def test_ai_review_failure_marks_results_unreviewed(self):
+        rows = [{"title": "ماشین لباسشویی سامسونگ"}, {"title": "قطعه لباسشویی"}]
+        with mock.patch.object(agent, "llm", lambda *a: "پاسخ نامعتبر"):
+            kept, note = agent.review("ماشین لباسشویی", rows)
+        self.assertEqual(len(kept), 2)
+        self.assertTrue(all(item.get("ai_reviewed") is False for item in kept))
+        self.assertIn("تأیید", note)
+
     def test_generic_television_category_suggests_global_brands(self):
         result = agent.search("تلویزیون", stage="category", use_ai=False)
         self.assertEqual(result["discovery_type"], "category_brands")
