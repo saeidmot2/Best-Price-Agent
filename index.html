@@ -49,7 +49,7 @@ dialog input,dialog select{background:var(--bg);margin-top:6px}
 <div class="row"><input id="min" inputmode="numeric" placeholder="از (تومان)"><input id="max" inputmode="numeric" placeholder="تا (تومان)"></div>
 <div class="row"><select id="source"></select>
 <select id="sort"><option value="cheap">ارزان‌ترین</option><option value="dear">گران‌ترین</option><option value="match">مرتبط‌ترین</option><option value="rate">بیشترین امتیاز</option></select></div>
-<label><input type="checkbox" id="clean" style="width:auto"> حذف نتایج تقریبی و قیمت‌های غیرعادی</label>
+<label><input type="checkbox" id="clean" checked style="width:auto"> پنهان‌کردن نتایج تقریبی و قیمت‌های مشکوک</label>
 <button type="button" id="reset">پاک کردن فیلترها</button></details>
 <div id="out"></div><div id="list"></div><div id="extra"></div>
 <dialog id="settings" aria-label="تنظیمات">
@@ -105,8 +105,11 @@ function render(){
   const min = num('min'), max = num('max'), src = $('source').value, sort = $('sort').value;
   const found = results.filter(o => (!picked.size || picked.has(o.brand||'سایر')) && (!selectedModel || selectedModel === ( (o.brand||'سایر')+'|'+(o.model||'') )) && (!min || o.price>=min)
     && (!max || o.price<=max) && (!src || o.source===src) && (!$('clean').checked || (!o.approx && !o.suspicious)));
-  const by = {cheap:(a,b)=>a.suspicious-b.suspicious || a.price-b.price, dear:(a,b)=>b.price-a.price,
-              match:(a,b)=>b.score-a.score || a.price-b.price, rate:(a,b)=>(b.rating||0)-(a.rating||0)};
+  const safe = (a,b) => Number(!!a.suspicious)-Number(!!b.suspicious);
+  const by = {cheap:(a,b)=>safe(a,b) || a.price-b.price,
+              dear:(a,b)=>safe(a,b) || b.price-a.price,
+              match:(a,b)=>safe(a,b) || b.score-a.score || a.price-b.price,
+              rate:(a,b)=>safe(a,b) || (b.rating||0)-(a.rating||0)};
   const n = Math.max(1, Math.min(50, Number($('count').value)||10));
   list.replaceChildren(...found.sort(by[sort]).slice(0,n).map(card));
   if(results.length) list.prepend(el('p', fa(Math.min(n,found.length))+' مورد از '+fa(found.length),'mut'));
