@@ -37,6 +37,12 @@ summary{cursor:pointer;font-weight:bold}
 <label>تعداد پیشنهادها<input id="count" type="number" min="1" max="50" value="10"></label>
 <label><input type="checkbox" id="ai" checked style="width:auto"> بررسی نتایج با هوش مصنوعی (کندتر)</label>
 <p class="mut">سرویس هوش مصنوعی آنلاین (سازگار با OpenAI)</p>
+<select id="preset">
+<option value="">سرویس دلخواه</option>
+<option data-base="https://generativelanguage.googleapis.com/v1beta/openai" data-model="gemini-3.8-flash" value="gemini">Gemini</option>
+<option data-base="https://api.anthropic.com/v1" data-model="claude-haiku-5-5" value="claude">Claude</option>
+<option data-base="https://api.openai.com/v1" data-model="" value="openai">OpenAI</option>
+<option data-base="http://127.0.0.1:11434/v1" data-model="qwen2.5:3b" value="ollama">Ollama روی همین دستگاه (رایگان، بدون کلید)</option></select>
 <input id="base" dir="ltr" placeholder="https://.../v1" autocapitalize="off">
 <input id="key" dir="ltr" type="password" placeholder="API key" autocomplete="off">
 <input id="model" dir="ltr" placeholder="model" autocapitalize="off">
@@ -101,6 +107,8 @@ function buildFilters(){
 $('mode').onchange = () => { $('q').placeholder = $('mode').checked
   ? 'مثلاً: چیزی که تلویزیون را رویش بگذارم و ارتفاعش قابل تنظیم باشد'
   : 'مثلاً: هدفون بلوتوثی انکر Q20i' };
+$('preset').onchange = () => { const o = $('preset').selectedOptions[0];
+  $('base').value = o.dataset.base||''; $('model').value = o.dataset.model||''; $('key').value = '' };
 $('save').onclick = async () => {
   $('save').disabled = true; $('msg').textContent = 'در حال تست…';
   try{

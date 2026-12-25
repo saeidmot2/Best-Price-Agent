@@ -76,8 +76,9 @@ def llm(system, user):
     base, model = found
     req = urllib.request.Request(
         base + "/chat/completions",
-        data=json.dumps({"model": model, "temperature": 0, "messages": [
-            {"role": "system", "content": system}, {"role": "user", "content": user}]}).encode(),
+        data=json.dumps({"model": model, "messages": [
+            {"role": "system", "content": system}, {"role": "user", "content": user}],
+            **({"temperature": 0} if base.startswith("http://") else {})}).encode(),
         headers={"Content-Type": "application/json",
                  "Authorization": "Bearer " + (setting("llm_api_key") or "none")})
     opener = _direct.open if "://127.0.0.1" in base or "://localhost" in base else urllib.request.urlopen
