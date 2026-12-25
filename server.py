@@ -16,6 +16,14 @@ def _normalized_words(value):
     return set(text.split()) - ignored
 
 
+def _capacity_tokens(value):
+    text = str(value or "").lower().replace("‌", " ")
+    found = set()
+    for amount, unit in re.findall(r"(?<!\\d)(\\d{2,5})\\s*(gb|گیگ(?:ابایت)?|tb|ترابایت)", text, re.I):
+        found.add(("tb:" if unit.lower() in ("tb", "ترابایت") else "gb:") + amount)
+    return found
+
+
 def load_manual_reports():
     try:
         data = json.loads(REPORTS_FILE.read_text(encoding="utf-8"))
@@ -60,7 +68,12 @@ def filter_manual_suspicious(result):
             if url and url == report.get("url"):
                 blocked = True
                 break
-            flagged = set(report.get("words") or _normalized_words(report.get("title")))
+            flagged_title = report.get("title") or ""
+            flagged = set(report.get("words") or _normalized_words(flagged_title))
+            current_capacity = _capacity_tokens(title)
+            flagged_capacity = _capacity_tokens(flagged_title)
+            if current_capacity and flagged_capacity and current_capacity.isdisjoint(flagged_capacity):
+                continue
             if not words or not flagged:
                 continue
             overlap = len(words & flagged) / max(1, min(len(words), len(flagged)))
