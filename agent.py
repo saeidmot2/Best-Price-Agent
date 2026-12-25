@@ -709,6 +709,11 @@ def search(description, mode="name", use_ai=True, stage=None):
         "earbuds": "هندزفری", "smartwatch": "ساعت هوشمند",
     })
     category_key = category_aliases.get(normalized_category)
+    if not category_key:
+        # مترادف نوع کالا ممکن است کنار نام برند آمده باشد، نه به‌تنهایی.
+        category_key = next((value for alias, value in sorted(
+            category_aliases.items(), key=lambda item: len(item[0]), reverse=True)
+            if re.search(rf"(?<![\\w]){re.escape(alias)}(?![\\w])", normalized_category)), None)
     if stage in ("category", "generic_category") and category_key:
         brands = [brand for brand, categories in BRAND_CATEGORIES.items() if category_key in categories]
         return {"query": description, "results": [], "ai_note": None, "errors": {}, "links": {},
