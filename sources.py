@@ -6,10 +6,13 @@ UA = "Mozilla/5.0 (Linux; Android 13) AppleWebKit/537.36 Chrome/124 Mobile Safar
 _opener = urllib.request.build_opener(urllib.request.ProxyHandler({}), urllib.request.HTTPCookieProcessor(http.cookiejar.CookieJar()))
 
 
-def get_json(url, params=None, tag="raw"):
+def get_json(url, params=None, tag="raw", headers=None):
     if params:
         url += "?" + urllib.parse.urlencode(params)
-    req = urllib.request.Request(url, headers={"User-Agent": UA, "Accept": "application/json"})
+    request_headers = {"User-Agent": UA, "Accept": "application/json"}
+    if headers:
+        request_headers.update(headers)
+    req = urllib.request.Request(url, headers=request_headers)
     for attempt in (1, 2):
         try:
             with _opener.open(req, timeout=15) as r:
@@ -177,7 +180,12 @@ def _money_from_listing(prices):
 def sheypoor(q):
     """Search public Sheypoor listings through its current public JSON search endpoint."""
     data = get_json("https://www.sheypoor.com/api/v10.0.0/search/iran",
-                    {"p": 1, "q": q}, "sheypoor")
+                    {"p": 1, "q": q}, "sheypoor",
+                    headers={"Accept": "application/vnd.api+json",
+                             "Content-Type": "application/vnd.api+json",
+                             "Origin": "https://www.sheypoor.com",
+                             "Referer": "https://www.sheypoor.com/",
+                             "Accept-Language": "fa-IR,fa;q=0.9,en;q=0.8"})
     out = []
     groups = data.get("data", []) if isinstance(data, dict) else []
     for group in groups:
