@@ -99,6 +99,15 @@ def filter_manual_suspicious(result):
                         break
                 continue
             flagged_title = report.get("title") or ""
+            if action == "model":
+                current_model = agent.model_of(title)
+                flagged_model = agent.model_of(flagged_title)
+                current_brand = agent.brand_of(title)
+                flagged_brand = agent.brand_of(flagged_title)
+                if current_model and flagged_model and current_model == flagged_model and current_brand == flagged_brand:
+                    blocked = True
+                    break
+                continue
             flagged = set(report.get("words") or _normalized_words(flagged_title))
             current_capacity = _capacity_tokens(title)
             flagged_capacity = _capacity_tokens(flagged_title)
