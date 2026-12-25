@@ -13,7 +13,7 @@ body.theme-dark{--bg:#10151b;--card:#202b38;--fg:#f1f5f9;--mut:#c0cad6;--ac:#2dd
 body.theme-light{--bg:#f4f6f8;--card:#ffffff;--fg:#17202a;--mut:#526071;--ac:#0f766e;--btn-fg:#ffffff;--border:#cbd5e1}
 main{max-width:640px;margin:auto;padding:16px}
 textarea,button{width:100%;box-sizing:border-box;font:inherit;border-radius:12px;padding:10px}
-textarea{background:var(--card);color:var(--fg);border:1px solid var(--border);min-height:44px;max-height:180px;resize:none;overflow-y:hidden;line-height:1.6}
+textarea{background:var(--card);color:var(--fg);border:1px solid var(--border);min-height:44px;max-height:180px;resize:none;overflow-y:hidden;line-height:1.6;text-align:start;unicode-bidi:plaintext}
 button{background:var(--ac);color:var(--btn-fg);border:0;margin-top:8px;font-weight:bold}
 .card{background:var(--card);color:var(--fg);border:1px solid var(--border);border-radius:12px;padding:12px;margin-top:12px}
 .price{font-size:1.25em;font-weight:bold;color:var(--ac)} .mut{color:var(--mut);font-size:.9em}
@@ -61,7 +61,7 @@ dialog input,dialog select{background:var(--bg);margin-top:6px}
 <h2>قیمت‌یاب هوشمند</h2>
 <div class="mode-row"><button type="button" id="gear" aria-label="تنظیمات" title="تنظیمات">⚙️</button>
 <label class="switch"><span>نام کالا</span><input type="checkbox" id="mode" role="switch" aria-label="جستجو با شرح کالا"><i></i><span>شرح کالا</span></label></div>
-<textarea id="q" rows="1" placeholder="مثلاً: هدفون بلوتوثی انکر Q20i"></textarea>
+<textarea id="q" dir="auto" rows="1" placeholder="مثلاً: هدفون بلوتوثی انکر Q20i"></textarea>
 <div class="search-source-options" aria-label="منابع جستجوی آگهی">
 <label><input type="checkbox" id="search-divar" style="width:auto"> جستجو در دیوار</label>
 <label><input type="checkbox" id="search-sheypoor" style="width:auto"> جستجو در شیپور</label>
