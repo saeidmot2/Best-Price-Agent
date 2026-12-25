@@ -676,7 +676,7 @@ def discover_category(brand, category):
     return {"query": query, "category": category, "brand": brand, "model_choices": picks,
             "results": [], "links": market.get("links", {})}
 
-def search(description, mode="name", use_ai=True, stage=None):
+def search(description, mode="name", use_ai=True, stage=None, include_divar=False, include_sheypoor=False):
     description = description.strip()[:500]
     by_need = mode == "desc"
     # جستجوی دسته‌محور: ابتدا برندهای مطرح آن دسته را به کاربر نشان بده.
@@ -739,10 +739,14 @@ def search(description, mode="name", use_ai=True, stage=None):
     queries = guess_queries(description) if by_need else [(make_query(description), "")]
     phrases = [f"{core} {feats}".strip() for core, feats in queries]
     query = phrases[0]
+    active_sources = {name: fn for name, fn in sources.SOURCES.items()
+                      if name not in ("دیوار", "شیپور") or
+                      (name == "دیوار" and include_divar) or
+                      (name == "شیپور" and include_sheypoor)}
     offers, errors, offline, failed, found_in = [], {}, set(), {}, set()
-    with ThreadPoolExecutor(9) as pool:
+    with ThreadPoolExecutor(max_workers=max(1, min(9, len(active_sources) * len(queries)))) as pool:
         # با هسته نام جستجو می‌شود تا ویژگی‌ها نتیجه را صفر نکنند
-        jobs = [(name, pool.submit(fn, core)) for core, _ in queries for name, fn in sources.SOURCES.items()]
+        jobs = [(name, pool.submit(fn, core)) for core, _ in queries for name, fn in active_sources.items()]
         for name, job in jobs:
             try:
                 found = job.result()
@@ -753,7 +757,7 @@ def search(description, mode="name", use_ai=True, stage=None):
                 if isinstance(e, OSError) and not hasattr(e, "code"):
                     offline.add(name)
                 failed[name] = f"{type(e).__name__}: {e}"[:150]
-    for name in sources.SOURCES:
+    for name in active_sources:
         if name not in found_in:
             errors[name] = failed.get(name, "نتیجه‌ای برنگشت")
     offers = list({o["url"]: o for o in offers}.values())  # حذف تکراری‌ها
@@ -798,7 +802,7 @@ def search(description, mode="name", use_ai=True, stage=None):
              "دیوار": f"https://divar.ir/?q={q}",
              "اسنپ‌شاپ (از گوگل)": f"https://www.google.com/search?q={q}+site%3Asnappshop.ir"}
     return {"query": query, "results": results, "ai_note": ai_note, "errors": errors, "links": links,
-            "offline": len(offline) == len(sources.SOURCES),
+            "offline": len(offline) == len(active_sources),
             "suggestions": phrases if by_need else [],
             "requested_brand": requested_brand,
             "model_suggestions": model_suggestions,
