@@ -138,6 +138,7 @@ function buildFiltersBrandState(){
   for(const chip of $('brands').children){
     const brand=chip.textContent.replace(/ \(.*\)$/,'');
     chip.classList.toggle('on',picked.has(brand));
+    chip.hidden = picked.size > 0 && !picked.has(brand);
   }
   buildModelFilters();
 }
