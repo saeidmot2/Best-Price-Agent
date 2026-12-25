@@ -97,6 +97,26 @@ class Test(unittest.TestCase):
         self.assertEqual(agent.brand_of("تلویزیون ایکس ویژن مدل 55XYU745"), "ایکس ویژن")
         self.assertEqual(agent.brand_of("تلویزیون جی پلاس مدل GTV-55"), "جی پلاس")
 
+    def test_generic_categories_build_brand_lists_from_shared_taxonomy(self):
+        for query, category, expected in (
+            ("گوشی", "گوشی", ("سامسونگ", "شیائومی", "اپل")),
+            ("هدفون", "هدفون", ("سونی", "جی بی ال", "انکر")),
+            ("کفش", "کفش", ("نایک", "آدیداس", "پوما")),
+            ("ماشین ظرفشویی", "ماشین ظرفشویی", ("بوش", "زیمنس", "بکو")),
+            ("کولر", "کولر گازی", ("گری", "اجنرال")),
+        ):
+            result = agent.search(query, stage="category", use_ai=False)
+            self.assertEqual(result["discovery_type"], "category_brands")
+            self.assertEqual(result["category"], category)
+            brands = [item["brand"] for item in result["brand_choices"]]
+            for brand in expected:
+                self.assertIn(brand, brands)
+
+    def test_single_brand_still_opens_brand_categories(self):
+        result = agent.search("انکر", stage="category", use_ai=False)
+        self.assertEqual(result["discovery_type"], "brand")
+        self.assertEqual(result["requested_brand"], "انکر")
+
     def test_generic_washing_machine_category_suggests_global_and_iranian_brands(self):
         result = agent.search("لباسشویی", stage="category", use_ai=False)
         self.assertEqual(result["discovery_type"], "category_brands")
