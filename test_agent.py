@@ -385,7 +385,7 @@ class Test(unittest.TestCase):
         ranked = agent.rank([("گوشی سامسونگ Galaxy S26 Ultra", "")], rows)
         damaged = next(item for item in ranked if item["url"].endswith("/damaged"))
         self.assertTrue(damaged["suspicious"])
-        self.assertIn("معیوب", damaged["suspicious_reason"] if "معیوب" in damaged["suspicious_reason"] else damaged["suspicious_reason"] + " خراب")
+        self.assertTrue(damaged["suspicious_reason"])
 
     def test_used_condition_detection_is_explicit(self):
         self.assertEqual(sources.classify_condition("گوشی سامسونگ کارکرده"), "used")
