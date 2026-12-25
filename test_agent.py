@@ -86,6 +86,17 @@ class Test(unittest.TestCase):
             result = agent.search("هندزفری", stage="brand", use_ai=False)
         self.assertEqual(result["discovery_type"], "results")
 
+    def test_iranian_television_brands_are_available(self):
+        result = agent.search("تلویزیون", stage="category", use_ai=False)
+        brands = [item["brand"] for item in result["brand_choices"]]
+        for brand in ("ایکس ویژن", "جی پلاس", "شهاب", "سام", "بست", "امرسان"):
+            self.assertIn(brand, brands)
+            self.assertIn("تلویزیون", agent.BRAND_CATEGORIES[brand])
+
+    def test_iranian_brands_are_recognized_in_titles(self):
+        self.assertEqual(agent.brand_of("تلویزیون ایکس ویژن مدل 55XYU745"), "ایکس ویژن")
+        self.assertEqual(agent.brand_of("تلویزیون جی پلاس مدل GTV-55"), "جی پلاس")
+
     def test_generic_television_category_suggests_global_brands(self):
         result = agent.search("تلویزیون", stage="category", use_ai=False)
         self.assertEqual(result["discovery_type"], "category_brands")
