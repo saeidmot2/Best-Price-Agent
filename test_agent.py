@@ -434,6 +434,27 @@ class Test(unittest.TestCase):
         self.assertEqual({item["url"] for item in base},
                          {"https://example.com/base", "https://example.com/ultra", "https://example.com/fe"})
 
+    def test_model_signature_normalizes_spacing_without_merging_variants(self):
+        self.assertEqual(agent._model_signature("S25FE"), "s25fe")
+        self.assertEqual(agent._model_signature("S 25 FE"), "s25fe")
+        self.assertEqual(agent._model_signature("S25 FE"), "s25fe")
+        self.assertEqual(agent._model_signature("S25 Plus"), "s25plus")
+        self.assertNotEqual(agent._model_signature("S25 FE"),
+                            agent._model_signature("S25 Plus"))
+        self.assertEqual(agent._model_signature(agent.model_of("Samsung Galaxy S25+")),
+                         "s25plus")
+
+    def test_spacing_variants_are_grouped_as_same_exact_model(self):
+        rows = [
+            sources.offer("نمونه", "Samsung Galaxy S25FE", 60000000, "https://example.com/a"),
+            sources.offer("نمونه", "Samsung Galaxy S 25 FE", 61000000, "https://example.com/b"),
+            sources.offer("نمونه", "Samsung Galaxy S25 FE", 62000000, "https://example.com/c"),
+            sources.offer("نمونه", "Samsung Galaxy S25 Plus", 70000000, "https://example.com/plus"),
+        ]
+        ranked = agent.rank([("Samsung Galaxy S25 FE", "")], rows)
+        self.assertEqual({item["url"] for item in ranked},
+                         {"https://example.com/a", "https://example.com/b", "https://example.com/c"})
+
     def test_parent_model_search_keeps_all_discovered_variants(self):
         rows = [
             sources.offer("نمونه", "Samsung Galaxy S26", 70000000, "https://example.com/base"),
