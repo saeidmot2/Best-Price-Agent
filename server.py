@@ -246,7 +246,9 @@ class Handler(BaseHTTPRequestHandler):
             try:
                 result = agent.search(q, params.get("mode", ["name"])[0],
                                       params.get("ai", ["1"])[0] == "1",
-                                      params.get("stage", [None])[0])
+                                      params.get("stage", [None])[0],
+                                      params.get("divar", ["0"])[0] == "1",
+                                      params.get("sheypoor", ["0"])[0] == "1")
                 self.json_reply(filter_manual_suspicious(result))
             except Exception as exc:
                 traceback.print_exc()
@@ -330,7 +332,9 @@ def api_call(method, request_path, body=""):
                 return {"error": "عبارت جستجو خالی است"}, 400
             result = agent.search(q, params.get("mode", ["name"])[0],
                                  params.get("ai", ["1"])[0] == "1",
-                                 params.get("stage", [None])[0])
+                                 params.get("stage", [None])[0],
+                                 params.get("divar", ["0"])[0] == "1",
+                                 params.get("sheypoor", ["0"])[0] == "1")
             return filter_manual_suspicious(result), 200
         if method == "POST":
             data = json.loads(body or "{}")
