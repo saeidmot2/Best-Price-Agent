@@ -66,27 +66,14 @@ dialog input,dialog select{background:var(--bg);margin-top:6px}
 <div class="head"><b>تنظیمات</b><button type="button" id="close" aria-label="بستن">✕</button></div>
 <label>تعداد پیشنهادها<input id="count" type="number" min="1" max="50" value="10"></label>
 <label><input type="checkbox" id="ai" checked style="width:auto"> بررسی نتایج با هوش مصنوعی (کندتر)</label>
-<p class="mut">سرویس هوش مصنوعی آنلاین (سازگار با OpenAI)</p>
-<select id="preset">
-<option value="">سرویس دلخواه</option>
-
-<option data-base="https://generativelanguage.googleapis.com/v1beta/openai" data-model="gemini-3.8-flash" value="gemini">Gemini</option>
-<option data-base="https://api.anthropic.com/v1" data-model="claude-haiku-5-5" value="claude">Claude</option>
-<option data-base="https://api.openai.com/v1" data-model="" value="openai">OpenAI</option>
-<option data-base="http://127.0.0.1:11434/v1" data-model="qwen2.5:3b" value="ollama">Ollama روی همین دستگاه (رایگان، بدون کلید)</option></select>
-<input id="base" dir="ltr" placeholder="https://.../v1" autocapitalize="off">
-<input id="key" dir="ltr" type="password" placeholder="API key" autocomplete="off">
-<input id="model" dir="ltr" placeholder="model" autocapitalize="off">
-<button type="button" id="save">ذخیره و تست اتصال (تنظیم قدیمی)</button><div id="msg" class="mut"></div>
-<details class="card" open>
-<summary>مدیریت سرویس‌های API هوش مصنوعی</summary>
-<p class="mut">کلیدها رمزگذاری‌شده و فقط در سرور ذخیره می‌شوند؛ مقدار کلید ذخیره‌شده دوباره نمایش داده نمی‌شود.</p><p class="mut">توجه: GitHub Models در ۳۰ ژوئیه ۲۰۲۶ بازنشسته شده و API آن غیرفعال است؛ از این سرویس استفاده نکنید. سرویس‌های سازگار با OpenAI را از طریق فرم زیر اضافه کنید.</p>
-<label>نام سرویس<input id="provider-name" placeholder="مثلاً GitHub Models"></label>
-<label>آدرس API<input id="provider-base" dir="ltr" value="https://models.github.ai/inference"></label>
-<label>کلید API<input id="provider-key" type="password" dir="ltr" autocomplete="new-password" placeholder="توکن GitHub با دسترسی models:read"></label>
-<label>نام مدل<input id="provider-model" dir="ltr" value="openai/gpt-4.1-mini"></label>
-<div class="row"><button type="button" id="provider-save">ثبت سرویس</button><button type="button" id="provider-refresh">به‌روزرسانی فهرست مدل‌ها</button></div>
-<div id="provider-msg" class="mut"></div><div id="provider-list"></div>
+<details class="card" id="provider-settings">
+<summary>سرویس‌های هوش مصنوعی</summary>
+<label>نام سرویس<input id="provider-name" placeholder="مثلاً OpenAI"></label>
+<label>آدرس API<input id="provider-base" dir="ltr" placeholder="https://api.example.com/v1" autocapitalize="off"></label>
+<label>کلید API<input id="provider-key" type="password" dir="ltr" autocomplete="new-password" placeholder="API key"></label>
+<label>نام مدل<input id="provider-model" dir="ltr" placeholder="مثلاً gpt-4.1-mini" autocapitalize="off"></label>
+<div class="row"><button type="button" id="provider-save">ثبت سرویس</button><button type="button" id="provider-refresh">دریافت مدل‌ها</button></div>
+<div id="provider-msg" class="mut" role="status" aria-live="polite"></div><div id="provider-list"></div>
 </details>
 <details class="card" id="manual-rules"><summary>مدیریت معیارهای حذف و بازگردانی آگهی‌ها</summary>
 <p class="mut">با غیرفعال‌کردن هر قانون، آگهی‌هایی که فقط به‌دلیل همان قانون حذف شده‌اند دوباره قابل نمایش می‌شوند.</p>
@@ -280,8 +267,6 @@ $('mode').onchange = () => { $('q').placeholder = $('mode').checked
 $('gear').onclick = () => { $('settings').showModal(); loadManualReports(); loadProviders(); };
 $('close').onclick = () => $('settings').close();
 $('settings').onclick = e => { if(e.target === $('settings')) $('settings').close() };
-$('preset').onchange = () => { const o = $('preset').selectedOptions[0];
-  $('base').value = o.dataset.base||''; $('model').value = o.dataset.model||''; $('key').value = '' };
 let editingProviderId=null;
 async function loadProviders(){
   const target=$('provider-list'); if(!target)return;
@@ -294,20 +279,31 @@ async function loadProviders(){
       const box=el('div',null,'card');
       box.append(el('b',p.name+(p.id===d.active_id?' · سرویس فعال':'')));
       box.append(el('div',p.base_url,'mut'),el('div','مدل: '+p.model+' · کلید: '+(p.has_key?'ثبت شده':'ثبت نشده'),'mut'));
-      const edit=el('button','ویرایش مشخصات'); edit.onclick=()=>{editingProviderId=p.id;$('provider-name').value=p.name;$('provider-base').value=p.base_url;$('provider-model').value=p.model;$('provider-key').value='';$('provider-msg').textContent='مشخصات برای ویرایش بارگذاری شد؛ برای حفظ کلید قبلی، فیلد کلید را خالی بگذارید.';$('provider-save').textContent='ذخیره تغییرات'};
-      const activate=el('button',p.id===d.active_id?'سرویس فعال':'فعال‌سازی');
+      const edit=el('button','ویرایش'); edit.onclick=()=>{editingProviderId=p.id;$('provider-name').value=p.name;$('provider-base').value=p.base_url;$('provider-model').value=p.model;$('provider-key').value='';$('provider-msg').textContent='';$('provider-save').textContent='ذخیره تغییرات';$('provider-settings').open=true;$('provider-name').focus()};
+      const activate=el('button',p.id===d.active_id?'فعال':'فعال‌سازی');
       activate.disabled=p.id===d.active_id; activate.onclick=()=>providerAction('/api/providers/activate',p.id);
-      const test=el('button','آزمایش اتصال'); test.onclick=()=>providerAction('/api/providers/test',p.id);
-      const models=el('button','دریافت مدل‌ها'); models.onclick=async()=>{try{const x=await providerAction('/api/providers/models',p.id,true);if(x.models?.length){$('provider-model').value=x.models[0];$('provider-msg').textContent='مدل‌ها: '+x.models.join('، ')}else $('provider-msg').textContent='فهرست مدل خالی بود'}catch(e){}};
-      const del=el('button','حذف سرویس'); del.style.background='#b91c1c'; del.onclick=async()=>{if(confirm('این سرویس حذف شود؟'))await providerAction('/api/providers/delete',p.id)};
+      const test=el('button','آزمایش اتصال'); test.onclick=async()=>{
+        test.disabled=true; test.textContent='در حال آزمایش…'; $('provider-msg').textContent='در حال اتصال به '+p.name+' و دریافت پاسخ از مدل…';
+        try{await providerAction('/api/providers/test',p.id);}
+        catch(e){$('provider-msg').textContent='آزمایش اتصال ناموفق بود: '+e.message;}
+        finally{test.disabled=false;test.textContent='آزمایش اتصال'}
+      };
+      const models=el('button','دریافت مدل‌ها'); models.onclick=async()=>{
+        models.disabled=true; $('provider-msg').textContent='در حال دریافت فهرست مدل‌ها…';
+        try{const x=await providerAction('/api/providers/models',p.id,true);if(x.models?.length){$('provider-model').value=x.models[0];$('provider-msg').textContent='مدل‌ها: '+x.models.join('، ')}else $('provider-msg').textContent='این سرویس فهرست مدل قابل دریافت ارائه نکرد.'}
+        catch(e){$('provider-msg').textContent='دریافت مدل‌ها ناموفق بود: '+e.message}
+        finally{models.disabled=false}
+      };
+      const del=el('button','حذف'); del.style.background='#b91c1c'; del.onclick=async()=>{if(confirm('این سرویس حذف شود؟'))await providerAction('/api/providers/delete',p.id)};
       box.append(edit,activate,test,models,del); return box;
     }));
   }catch(e){target.replaceChildren(el('p','خطا: '+e.message,'mut'))}
 }
 async function providerAction(path,id,returnData=false){
   const r=await fetch(path,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({id})});
-  const d=await r.json(); if(!r.ok)throw new Error(d.error||'عملیات ناموفق بود');
-  if(path.endsWith('/test'))$('provider-msg').textContent=d.message;
+  let d; try{d=await r.json()}catch(e){throw new Error('پاسخ سرور قابل خواندن نیست؛ وضعیت HTTP '+r.status)}
+  if(!r.ok)throw new Error(d.error||d.message||('خطای HTTP '+r.status));
+  if(path.endsWith('/test'))$('provider-msg').textContent=d.message||'اتصال موفق بود.';
   else if(path.endsWith('/activate'))$('provider-msg').textContent='سرویس فعال شد.';
   await loadProviders(); return d;
 }
@@ -323,16 +319,6 @@ $('provider-save').onclick=async()=>{
   b.disabled=false;
 };
 $('provider-refresh').onclick=async()=>{try{const r=await fetch('/api/providers');const d=await r.json();if(!d.active_id)throw new Error('ابتدا یک سرویس را فعال کنید');const x=await providerAction('/api/providers/models',d.active_id,true);$('provider-msg').textContent=x.models?.length?'مدل‌های موجود: '+x.models.join('، '):'فهرست مدل خالی بود'}catch(e){$('provider-msg').textContent='خطا: '+e.message}};
-$('save').onclick = async () => {
-  $('save').disabled = true; $('msg').textContent = 'در حال تست…';
-  try{
-    const r = await fetch('/api/config', {method:'POST', headers:{'Content-Type':'application/json'},
-      body: JSON.stringify({base:$('base').value, key:$('key').value, model:$('model').value})});
-    if(!r.ok) throw new Error('فقط از خود همین دستگاه قابل تنظیم است');
-    $('msg').textContent = (await r.json()).message; $('key').value = '';
-  }catch(e){ $('msg').textContent = 'خطا: '+e.message }
-  $('save').disabled = false;
-};
 for(const id of ['min','max','source','sort','clean']) $(id).oninput = render;
 $('reset').onclick = () => { buildFilters(); render() };
 
