@@ -1,7 +1,9 @@
 """تست آفلاین با پاسخ‌های ساختگی: python test_agent.py"""
 import unittest
 from unittest import mock
-import agent, describe, sources
+from pathlib import Path
+from tempfile import TemporaryDirectory
+import agent, describe, sources, server
 
 FAKE = {
     "digikala": {"data": {"widgets": [{"data": {"widgets": [{"type": "product", "data": {
@@ -313,6 +315,31 @@ class Test(unittest.TestCase):
         with mock.patch.dict("os.environ", {}, clear=True):
             with self.assertRaisesRegex(RuntimeError, "DIVAR_API_KEY"):
                 sources.divar("گوشی سامسونگ")
+
+    def test_manual_suspicious_report_hides_matching_similar_ads(self):
+        with TemporaryDirectory() as temp:
+            with mock.patch.object(server, "REPORTS_FILE", Path(temp) / "manual_suspicious.json"):
+                count = server.save_manual_report({
+                    "title": "گوشی سامسونگ Galaxy S26 Ultra ظرفیت 256 طرح",
+                    "url": "https://example.com/fake"
+                })
+                self.assertEqual(count, 1)
+                result = {"results": [
+                    {"title": "گوشی سامسونگ Galaxy S26 Ultra ظرفیت 256 طرح", "url": "https://example.com/fake"},
+                    {"title": "Samsung Galaxy S26 Ultra 256GB طرح", "url": "https://example.com/copy"},
+                    {"title": "گوشی سامسونگ Galaxy S26 Ultra ظرفیت 512", "url": "https://example.com/legit"},
+                    {"title": "هدفون انکر Q20i", "url": "https://example.com/headphone"}
+                ]}
+                filtered = server.filter_manual_suspicious(result)
+                self.assertEqual([x["url"] for x in filtered["results"]],
+                                 ["https://example.com/legit", "https://example.com/headphone"])
+                self.assertEqual(filtered["manual_hidden_count"], 2)
+
+    def test_manual_suspicious_report_requires_valid_title_and_url(self):
+        with TemporaryDirectory() as temp:
+            with mock.patch.object(server, "REPORTS_FILE", Path(temp) / "manual_suspicious.json"):
+                with self.assertRaises(ValueError):
+                    server.save_manual_report({"title": "فیک", "url": "javascript:alert(1)"})
 
     def test_exact_model_filter_separates_phone_variants(self):
         rows = [
