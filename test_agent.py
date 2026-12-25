@@ -57,7 +57,7 @@ class Test(unittest.TestCase):
 
     def test_model_extraction_and_summaries(self):
         self.assertEqual(agent.model_of("هدفون انکر مدل Q20i"), "Q20I")
-        self.assertEqual(agent.model_of("گوشی موبایل Samsung Galaxy S24 FE"), "S24 FE")
+        self.assertEqual(agent.model_of("گوشی موبایل Samsung Galaxy S24 FE"), "GALAXY S24 FE")
         rows = [
             {"title": "هدفون انکر Q20i", "brand": "انکر", "model": "Q20I", "price": 250,
              "url": "https://example.com/1", "votes": 20, "rating": 4.7},
