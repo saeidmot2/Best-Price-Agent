@@ -243,9 +243,7 @@ async function runSearch(q, stage=null){
       const more=el('div',null,'card'); more.append(el('div','جستجوی دستی:'));
       for(const [name,url] of Object.entries(d.links)) more.append(link(name,url),el('br'));
       const encoded=encodeURIComponent(d.query||q);
-      more.append(link('دیوار — آگهی‌های نو و دست‌دوم', 'https://divar.ir/?q='+encoded),el('br'));
-      more.append(link('شیپور — جستجوی آگهی‌ها', 'https://www.google.com/search?q='+encoded+'+site%3Asheypoor.com'),el('br'));
-      more.append(el('p','آگهی‌های این دو سایت فعلاً در صفحهٔ خودشان باز می‌شوند؛ قیمت آن‌ها هنوز وارد مقایسهٔ خودکار فروشگاه‌ها نمی‌شود. وضعیت «دست دوم» فقط وقتی در عنوان یا مشخصات آگهی صریح باشد با برچسب قرمز نمایش داده می‌شود.','mut'));
+      more.append(el('p','آگهی‌های دیوار و شیپور نیز در صورت دسترسی منبع، در همین فهرست قیمت نمایش داده می‌شوند. آگهی‌هایی که وضعیت کارکرده بودنشان در عنوان یا مشخصات صریح باشد، برچسب قرمز «دست دوم» می‌گیرند.','mut'));
       extra.append(more);
     }
     for(const [name,message] of Object.entries(d.errors||{})) extra.append(el('div',name+': '+message,'mut'));
