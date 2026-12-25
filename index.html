@@ -148,7 +148,10 @@ $('mark-suspicious').onclick=async()=>{
       const a=new Set((o.title||'').toLowerCase().split(/[^a-z0-9\\u0600-\\u06ff]+/).filter(Boolean));
       const b=new Set((item.title||'').toLowerCase().split(/[^a-z0-9\\u0600-\\u06ff]+/).filter(Boolean));
       const common=[...a].filter(x=>b.has(x)).length;
-      return o.url!==item.url && !(common/Math.max(1,Math.min(a.size,b.size))>=0.72);
+      const capacity=title=>new Set([...title.toLowerCase().matchAll(/(?:^|\\D)(\\d{2,5})\\s*(gb|گیگ(?:ابایت)?|tb|ترابایت)/g)].map(m=>(m[2].startsWith('t')||m[2].startsWith('تر')?'tb:':'gb:')+m[1]));
+      const ca=capacity(o.title||''), cb=capacity(item.title||'');
+      const differentCapacity=ca.size&&cb.size&&![...ca].some(x=>cb.has(x));
+      return o.url!==item.url && !differentCapacity && !(common/Math.max(1,Math.min(a.size,b.size))>=0.72);
     });
     $('report-menu').style.display='none'; render();
     out.append(el('p','✓ آگهی مشکوک ثبت شد؛ آگهی‌های مشابه نیز از نتایج حذف می‌شوند.','mut'));
