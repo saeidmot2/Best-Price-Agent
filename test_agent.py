@@ -81,6 +81,23 @@ class Test(unittest.TestCase):
         self.assertEqual(result["requested_brand"], "سامسونگ")
         self.assertTrue(all(o["brand"] == "سامسونگ" for o in result["results"]))
 
+    def test_brand_discovery_stage(self):
+        result = agent.search("انکر", stage="brand")
+        self.assertEqual(result["discovery_type"], "brand")
+        self.assertEqual(result["requested_brand"], "انکر")
+        self.assertIn("پاور بانک", [x["category"] for x in result["brand_categories"]])
+        self.assertIn("هندزفری", [x["category"] for x in result["brand_categories"]])
+
+    def test_anker_powerbank_model_discovery(self):
+        fake_market = {"results": [], "links": {}}
+        with mock.patch.object(agent, "search", return_value=fake_market):
+            result = agent.discover_category("انکر", "پاور بانک")
+        names = [x["model"] for x in result["model_choices"]]
+        self.assertIn("A110D", names)
+        self.assertIn("Nano Power Bank 10K 30W", names)
+        self.assertTrue(any(x["region"] == "جهانی" for x in result["model_choices"]))
+        self.assertTrue(any(x["region"] == "ایران" for x in result["model_choices"]))
+
     def test_explicit_brand_is_reported(self):
         self.assertEqual(agent.brand_in_text("قیمت گوشی سامسونگ"), "سامسونگ")
         self.assertEqual(agent.brand_in_text("هدفون anker"), "انکر")
