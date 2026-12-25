@@ -35,7 +35,12 @@ summary{cursor:pointer;font-weight:bold}
 <button id="go">جستجو کن</button>
 <details class="card"><summary>⚙️ تنظیمات</summary>
 <label>تعداد پیشنهادها<input id="count" type="number" min="1" max="50" value="10"></label>
-<label><input type="checkbox" id="ai" checked style="width:auto"> بررسی نتایج با هوش مصنوعی (کندتر)</label></details>
+<label><input type="checkbox" id="ai" checked style="width:auto"> بررسی نتایج با هوش مصنوعی (کندتر)</label>
+<p class="mut">سرویس هوش مصنوعی آنلاین (سازگار با OpenAI)</p>
+<input id="base" dir="ltr" placeholder="https://.../v1" autocapitalize="off">
+<input id="key" dir="ltr" type="password" placeholder="API key" autocomplete="off">
+<input id="model" dir="ltr" placeholder="model" autocapitalize="off">
+<button type="button" id="save">ذخیره و تست اتصال</button><div id="msg" class="mut"></div></details>
 <details class="card" id="filters" hidden><summary>🔎 فیلترها</summary>
 <div>برند</div><div id="brands"></div>
 <div class="row"><input id="min" inputmode="numeric" placeholder="از (تومان)"><input id="max" inputmode="numeric" placeholder="تا (تومان)"></div>
@@ -96,6 +101,16 @@ function buildFilters(){
 $('mode').onchange = () => { $('q').placeholder = $('mode').checked
   ? 'مثلاً: چیزی که تلویزیون را رویش بگذارم و ارتفاعش قابل تنظیم باشد'
   : 'مثلاً: هدفون بلوتوثی انکر Q20i' };
+$('save').onclick = async () => {
+  $('save').disabled = true; $('msg').textContent = 'در حال تست…';
+  try{
+    const r = await fetch('/api/config', {method:'POST', headers:{'Content-Type':'application/json'},
+      body: JSON.stringify({base:$('base').value, key:$('key').value, model:$('model').value})});
+    if(!r.ok) throw new Error('فقط از خود همین دستگاه قابل تنظیم است');
+    $('msg').textContent = (await r.json()).message; $('key').value = '';
+  }catch(e){ $('msg').textContent = 'خطا: '+e.message }
+  $('save').disabled = false;
+};
 for(const id of ['min','max','source','sort','clean']) $(id).oninput = render;
 $('reset').onclick = () => { buildFilters(); render() };
 

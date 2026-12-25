@@ -39,6 +39,22 @@ LOCAL_OLLAMA = "http://127.0.0.1:11434"
 _direct = urllib.request.build_opener(urllib.request.ProxyHandler({}))
 
 
+def save_config(base, key, model):
+    """ذخیره سرویس آنلاین و آزمایش آن. کلید خالی یعنی کلید قبلی بماند (فقط برای همان آدرس)."""
+    base, model = base.strip().rstrip("/"), model.strip()
+    local = re.match(r"http://(127\.0\.0\.1|localhost|192\.168\.|10\.)", base)
+    if not model or not (base.startswith("https://") or local):
+        return "آدرس باید با https شروع شود و نام مدل لازم است."
+    if not key and base == (setting("llm_base_url") or "").rstrip("/"):
+        key = setting("llm_api_key")
+    path = Path(__file__).with_name("config.json")
+    path.write_text(json.dumps({"llm_base_url": base, "llm_api_key": key or "", "llm_model": model},
+                               ensure_ascii=False), encoding="utf-8")
+    path.chmod(0o600)
+    ok = llm("فقط بنویس: OK", "تست")
+    return "ذخیره شد و اتصال برقرار است ✅" if ok else "ذخیره شد، ولی سرویس پاسخ نداد. متن خطا در Termux چاپ شده است."
+
+
 def backend():
     """(آدرس، مدل): تنظیمات کاربر؛ وگرنه Ollama روی همین دستگاه؛ وگرنه None."""
     base, model = setting("llm_base_url"), setting("llm_model")

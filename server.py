@@ -23,6 +23,21 @@ class Handler(BaseHTTPRequestHandler):
         else:
             self.send_error(404)
 
+    def do_POST(self):
+        # فقط از خود گوشی؛ نوع JSON و بررسی Host جلوی درخواست سایت‌های دیگر را می‌گیرد
+        size = int(self.headers.get("Content-Length") or 0)
+        host = (self.headers.get("Host") or "").split(":")[0]
+        if (self.path != "/api/config" or self.client_address[0] != "127.0.0.1"
+                or host not in ("127.0.0.1", "localhost")
+                or self.headers.get("Content-Type") != "application/json" or not 0 < size <= 4000):
+            return self.send_error(403)
+        try:
+            data = json.loads(self.rfile.read(size))
+            message = agent.save_config(str(data["base"]), str(data.get("key", "")), str(data["model"]))
+        except (ValueError, KeyError, TypeError):
+            return self.send_error(400)
+        self.reply(json.dumps({"message": message}, ensure_ascii=False).encode(), "application/json")
+
     def reply(self, body, kind):
         self.send_response(200)
         self.send_header("Content-Type", kind + "; charset=utf-8")
