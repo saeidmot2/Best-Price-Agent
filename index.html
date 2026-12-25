@@ -32,9 +32,9 @@ dialog input,dialog select{background:var(--bg);margin-top:6px}
 #close{width:36px;height:36px;border-radius:50%;padding:0;margin:0}
 #search-loading{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:5px;padding:14px 10px;margin-top:10px;color:var(--ac);font-weight:600;text-align:center}
 #search-loading[hidden]{display:none}
-.search-spinner{width:30px;height:30px;border:4px solid var(--border);border-top-color:var(--ac);border-radius:50%;animation:search-spin .8s linear infinite}
-@keyframes search-spin{to{transform:rotate(360deg)}}
-@media(prefers-reduced-motion:reduce){.search-spinner{animation-duration:2s}}
+.search-spinner{display:block;width:30px;height:30px;flex:none;border:4px solid var(--border);border-top-color:var(--ac);border-radius:50%;-webkit-transform:translateZ(0);transform:translateZ(0);-webkit-animation:search-spin .8s linear infinite!important;animation:search-spin .8s linear infinite!important;-webkit-animation-play-state:running!important;animation-play-state:running!important;will-change:transform}
+@-webkit-keyframes search-spin{from{-webkit-transform:rotate(0deg)}to{-webkit-transform:rotate(360deg)}}
+@keyframes search-spin{from{transform:rotate(0deg)}to{transform:rotate(360deg)}}
 
 .chip{width:auto;margin:4px;padding:2px 12px;background:var(--card);color:var(--fg);border:1px solid var(--border)}
 .chip.on{background:var(--ac);color:var(--btn-fg);border-color:var(--ac)}
