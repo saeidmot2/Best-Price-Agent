@@ -14,26 +14,13 @@ class Handler(BaseHTTPRequestHandler):
         if url.path == "/":
             self.reply(PAGE.read_bytes(), "text/html")
         elif url.path == "/api/search":
-            q = urllib.parse.parse_qs(url.query).get("q", [""])[0].strip()
+            params = urllib.parse.parse_qs(url.query)
+            q = params.get("q", [""])[0].strip()
             if not q:
                 return self.send_error(400)
-            self.reply(json.dumps(agent.search(q), ensure_ascii=False).encode(), "application/json")
+            self.reply(json.dumps(agent.search(q, params.get("mode", ["name"])[0]), ensure_ascii=False).encode(), "application/json")
         else:
             self.send_error(404)
-
-    def do_POST(self):
-        size = int(self.headers.get("Content-Length") or 0)
-        # نوع JSON جلوی ارسال درخواست از سایت‌های دیگر را می‌گیرد
-        if self.path != "/api/identify" or self.headers.get("Content-Type") != "application/json" \
-                or not 0 < size <= 6_000_000:
-            return self.send_error(400)
-        try:
-            image = json.loads(self.rfile.read(size))["image"]
-        except (ValueError, KeyError, TypeError):
-            return self.send_error(400)
-        if not isinstance(image, str) or not image.startswith("data:image/"):
-            return self.send_error(400)
-        self.reply(json.dumps(agent.identify(image), ensure_ascii=False).encode(), "application/json")
 
     def reply(self, body, kind):
         self.send_response(200)

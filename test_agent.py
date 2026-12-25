@@ -1,7 +1,7 @@
 """تست آفلاین با پاسخ‌های ساختگی: python test_agent.py"""
 import unittest
 from unittest import mock
-import agent, sources
+import agent, describe, sources
 
 FAKE = {
     "digikala": {"data": {"widgets": [{"data": {"widgets": [{"type": "product", "data": {
@@ -39,13 +39,6 @@ class Test(unittest.TestCase):
         self.assertLess(agent.relevance(q, "گوشی سامسونگ Galaxy S23 FE"), 0.55)
         self.assertLess(agent.relevance(q, "قاب گوشی سامسونگ S24 FE"), 0.55)
 
-    def test_identify(self):
-        with mock.patch.object(agent, "setting", lambda n: None):
-            self.assertIn("error", agent.identify("data:image/jpeg;base64,AA"))
-        with mock.patch.object(agent, "setting", lambda n: "x"), \
-             mock.patch.object(agent, "llm", lambda *a: "«هدفون انکر Q20i»"):
-            self.assertEqual(agent.identify("data:image/jpeg;base64,AA"), {"query": "هدفون انکر Q20i"})
-
     def test_query_keeps_model_name(self):
         with mock.patch.object(agent, "setting", lambda n: None):
             self.assertEqual(agent.make_query("هدفون انکر Q20i"), "هدفون انکر Q20i")
@@ -56,6 +49,18 @@ class Test(unittest.TestCase):
         self.assertEqual(agent.brand_of("کفش ورزشی ملی مدل آرین"), "ملی")
         self.assertIsNone(agent.brand_of("دلستر خانواده"))
         self.assertEqual(sources.image_of({"main": {"url": ["https://a/b.jpg"]}}), "https://a/b.jpg")
+
+    def test_description_mode(self):
+        text = "چیزی می خواهم که بتوان تلویزیون را روی آن قرار دهم و ارتفاع آن قابل تنظیم باشد."
+        self.assertEqual(describe.guess(text), [("پایه تلویزیون", "قابل تنظیم"), ("میز تلویزیون", "قابل تنظیم")])
+        rows = {"results": [
+            {"name1": "پایه تلویزیون ایستاده مدل A", "price": 900, "web_client_absolute_url": "/p/1/"},
+            {"name1": "پایه تلویزیون قابل تنظیم مدل B", "price": 1500, "web_client_absolute_url": "/p/2/"},
+            {"name1": "تلویزیون سامسونگ", "price": 100, "web_client_absolute_url": "/p/3/"}]}
+        fake = lambda url, params=None, tag="": rows if tag == "torob" else {}
+        with mock.patch.object(sources, "get_json", fake), mock.patch.object(agent, "setting", lambda n: None):
+            r = agent.search(text, "desc")
+        self.assertEqual([o["price"] for o in r["results"]], [1500, 900])
 
 
 if __name__ == "__main__":

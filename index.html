@@ -17,6 +17,12 @@ a{color:var(--ac)}
 input,select{font:inherit;box-sizing:border-box;width:100%;padding:8px;border-radius:8px;border:1px solid #8886;background:var(--card);color:var(--fg)}
 summary{cursor:pointer;font-weight:bold}
 .row{display:flex;gap:8px;margin-top:8px} .row>*{flex:1;min-width:0}
+.switch{display:flex;align-items:center;gap:8px;margin-bottom:8px;cursor:pointer}
+.switch input{position:absolute;opacity:0;width:1px}
+.switch i{width:48px;height:26px;border-radius:26px;background:#8886;position:relative;flex:none}
+.switch i::after{content:"";position:absolute;top:3px;right:3px;width:20px;height:20px;border-radius:50%;background:#fff;transition:.2s}
+.switch input:checked+i{background:var(--ac)} .switch input:checked+i::after{right:25px}
+.switch input:focus-visible+i{outline:2px solid var(--ac)}
 .chip{width:auto;margin:4px;padding:2px 12px;background:transparent;color:var(--fg);border:1px solid #8886}
 .chip.on{background:var(--ac);color:var(--bg)}
 .item{display:flex;gap:12px} .item img{width:96px;height:96px;object-fit:contain;background:#fff;border-radius:8px;flex:none}
@@ -24,10 +30,9 @@ summary{cursor:pointer;font-weight:bold}
 </head>
 <body><main>
 <h2>قیمت‌یاب هوشمند</h2>
+<label class="switch"><span>نام کالا</span><input type="checkbox" id="mode" role="switch" aria-label="جستجو با شرح کالا"><i></i><span>شرح کالا</span></label>
 <textarea id="q" rows="3" placeholder="مثلاً: هدفون بلوتوثی انکر Q20i"></textarea>
 <button id="go">جستجو کن</button>
-<button id="cam" type="button">📷 جستجو با عکس</button>
-<input id="photo" type="file" accept="image/*" hidden>
 <details class="card"><summary>⚙️ تنظیمات</summary>
 <label>تعداد پیشنهادها<input id="count" type="number" min="1" max="50" value="10"></label></details>
 <details class="card" id="filters" hidden><summary>🔎 فیلترها</summary>
@@ -76,7 +81,7 @@ function render(){
 }
 
 function buildFilters(){
-  picked = new Set(); $('min').value = $('max').value = ''; $('clean').checked = false; $('sort').value = 'cheap';
+  picked = new Set(); $('min').value = $('max').value = ''; $('clean').checked = false; $('sort').value = $('mode').checked ? 'match' : 'cheap';
   const counts = {}; for(const o of results){ const b = o.brand||'سایر'; counts[b] = (counts[b]||0)+1 }
   $('brands').replaceChildren(...Object.entries(counts).sort((a,b)=>b[1]-a[1]).map(([b,c])=>{
     const chip = el('button', b+' ('+fa(c)+')', 'chip'); chip.type='button';
@@ -86,6 +91,9 @@ function buildFilters(){
   $('source').replaceChildren(new Option('همه فروشگاه‌ها',''), ...[...new Set(results.map(o=>o.source))].map(s=>new Option(s,s)));
   $('filters').hidden = !results.length;
 }
+$('mode').onchange = () => { $('q').placeholder = $('mode').checked
+  ? 'مثلاً: چیزی که تلویزیون را رویش بگذارم و ارتفاعش قابل تنظیم باشد'
+  : 'مثلاً: هدفون بلوتوثی انکر Q20i' };
 for(const id of ['min','max','source','sort','clean']) $(id).oninput = render;
 $('reset').onclick = () => { buildFilters(); render() };
 
@@ -94,8 +102,14 @@ btn.onclick = async () => {
   btn.disabled = true; results = []; buildFilters(); render(); extra.replaceChildren();
   out.replaceChildren(el('p','در حال گشتن فروشگاه‌ها…'));
   try{
-    const d = await (await fetch('/api/search?q='+encodeURIComponent(q))).json();
+    const d = await (await fetch('/api/search?q='+encodeURIComponent(q)+'&mode='+($('mode').checked?'desc':'name'))).json();
     out.replaceChildren(el('p','عبارت جستجو: '+d.query,'mut'));
+    if(d.suggestions.length){
+      const box = el('div','حدس‌ها (برای جستجوی دقیق‌تر لمس کنید):','mut');
+      for(const s of d.suggestions){ const b = el('button',s,'chip'); b.type='button';
+        b.onclick = () => { $('mode').checked = false; $('mode').onchange(); $('q').value = s; btn.click() }; box.append(b) }
+      out.append(box);
+    }
     if(d.summary) out.append(el('div',d.summary,'card'));
     if(!d.results.length) out.append(el('p', d.offline ? 'اتصال به هیچ فروشگاهی برقرار نشد (مشکل شبکه، نه اسم کالا). Termux را از فیلترشکن خارج کنید.' : 'نتیجه‌ای پیدا نشد.'));
     results = d.results; buildFilters(); render();
@@ -105,25 +119,6 @@ btn.onclick = async () => {
     for(const [n,m] of Object.entries(d.errors)) extra.append(el('div',n+': '+m,'mut'));
   }catch(e){out.replaceChildren(el('p','خطا: '+e.message))}
   btn.disabled = false;
-};
-const photo = document.getElementById('photo'), cam = document.getElementById('cam');
-cam.onclick = () => photo.click();
-photo.onchange = async () => {
-  const file = photo.files[0]; if(!file) return;
-  cam.disabled = true; out.replaceChildren(el('p','در حال شناسایی کالا…'));
-  try{
-    const img = await createImageBitmap(file), k = Math.min(1, 1024/Math.max(img.width, img.height));
-    const cv = document.createElement('canvas'); cv.width = img.width*k; cv.height = img.height*k;
-    cv.getContext('2d').drawImage(img, 0, 0, cv.width, cv.height);
-    const d = await (await fetch('/api/identify', {method:'POST', headers:{'Content-Type':'application/json'},
-      body: JSON.stringify({image: cv.toDataURL('image/jpeg', 0.85)})})).json();
-    if(d.error) out.replaceChildren(el('p', d.error));
-    else{
-      document.getElementById('q').value = d.query;
-      out.replaceChildren(el('p','نام تشخیص‌داده‌شده را بررسی یا اصلاح کنید و «جستجو کن» را بزنید.'));
-    }
-  }catch(e){out.replaceChildren(el('p','خطا: '+e.message))}
-  cam.disabled = false; photo.value = '';
 };
 </script>
 </body></html>
