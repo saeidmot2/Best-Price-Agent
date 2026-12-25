@@ -35,15 +35,30 @@ def load_manual_reports():
 def save_manual_report(payload):
     title = str(payload.get("title") or "").strip()[:500]
     url = str(payload.get("url") or "").strip()[:2000]
-    if len(title) < 4 or not url.startswith(("https://", "http://")):
-        raise ValueError("عنوان یا لینک آگهی معتبر نیست")
+    action = str(payload.get("action") or "similar").strip()
+    allowed = {"exact", "seller", "similar_price", "model", "similar", "source"}
+    if action not in allowed:
+        raise ValueError("نوع حذف معتبر نیست")
+    if not url.startswith(("https://", "http://")):
+        raise ValueError("لینک آگهی معتبر نیست")
+    seller = str(payload.get("seller") or "").strip()[:300]
+    source = str(payload.get("source") or "").strip()[:100]
+    if action == "seller" and not seller:
+        raise ValueError("نام فروشنده در اطلاعات این آگهی موجود نیست؛ حذف فروشنده ممکن نیست.")
+    if action == "source" and not source:
+        raise ValueError("منبع آگهی مشخص نیست.")
     words = sorted(_normalized_words(title))
-    if len(words) < 2:
-        raise ValueError("برای شناسایی آگهی مشابه، عنوان کافی نیست")
+    report = {"title": title, "url": url, "words": words, "action": action,
+              "seller": seller, "source": source}
+    try:
+        report["price"] = int(payload.get("price") or 0)
+    except (TypeError, ValueError):
+        report["price"] = 0
     reports = load_manual_reports()
-    key = (title.casefold(), url)
-    if not any((str(x.get("title", "")).casefold(), x.get("url")) == key for x in reports):
-        reports.append({"title": title, "url": url, "words": words})
+    key = (action, url, seller.casefold(), source.casefold())
+    if not any((x.get("action", "similar"), x.get("url"), str(x.get("seller") or "").casefold(),
+                str(x.get("source") or "").casefold()) == key for x in reports):
+        reports.append(report)
     REPORTS_FILE.parent.mkdir(parents=True, exist_ok=True)
     temp = REPORTS_FILE.with_suffix(".tmp")
     temp.write_text(json.dumps(reports[-1000:], ensure_ascii=False, indent=2), encoding="utf-8")
@@ -68,6 +83,21 @@ def filter_manual_suspicious(result):
             if url and url == report.get("url"):
                 blocked = True
                 break
+            action = report.get("action", "similar")
+            if action == "exact":
+                continue
+            if action == "seller":
+                if report.get("seller") and str(offer.get("seller") or "").strip().casefold() == str(report["seller"]).strip().casefold():
+                    blocked = True
+                    break
+                continue
+            if action == "source":
+                if report.get("source") and str(offer.get("source") or "").casefold() == str(report["source"]).casefold():
+                    flagged = set(report.get("words") or [])
+                    if flagged and words and len(words & flagged) / max(1, min(len(words), len(flagged))) >= 0.72:
+                        blocked = True
+                        break
+                continue
             flagged_title = report.get("title") or ""
             flagged = set(report.get("words") or _normalized_words(flagged_title))
             current_capacity = _capacity_tokens(title)
@@ -78,7 +108,12 @@ def filter_manual_suspicious(result):
                 continue
             overlap = len(words & flagged) / max(1, min(len(words), len(flagged)))
             sequence = difflib.SequenceMatcher(None, " ".join(sorted(words)), " ".join(sorted(flagged))).ratio()
-            if overlap >= 0.72 or sequence >= 0.78:
+            similar = overlap >= 0.72 or sequence >= 0.78
+            if action == "similar_price":
+                price = int(offer.get("price") or 0)
+                reference = int(report.get("price") or 0)
+                similar = similar and price > 0 and reference > 0 and abs(price-reference) / max(price, reference) <= 0.20
+            if action in ("model", "similar", "similar_price") and similar:
                 blocked = True
                 break
         if blocked:
