@@ -13,9 +13,12 @@
 (در این حالت هر کسی در همان شبکه می‌تواند از آن استفاده کند.)
 
 ## اجرا روی خود گوشی اندروید (Termux)
-    pkg install python git
+    pkg update
+    pkg install python git python-cryptography
     git clone https://github.com/saeidmot2/Best-Price-Agent && cd Best-Price-Agent
     python server.py
+
+**نکته:** در Termux کتابخانه `cryptography` را با `pkg install python-cryptography` نصب کنید؛ نصب آن با pip ممکن است به‌دلیل نبود wheel اندروید وارد فرایند ساخت Rust شود. در Linux معمولی از `python -m pip install -r requirements.txt` استفاده کنید.
 
 ## هوشمندتر کردن (اختیاری)
 بدون مدل زبانی هم کار می‌کند. با یک سرویس سازگار با OpenAI یا مدل محلی، شرح‌های طولانی را
