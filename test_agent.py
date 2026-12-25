@@ -580,5 +580,17 @@ class Test(unittest.TestCase):
         self.assertLess(ranked.index(by_url["https://example.com/a"]),
                         ranked.index(by_url["https://example.com/c"]))
 
+
+    def test_manual_report_can_be_permanently_deleted(self):
+        with TemporaryDirectory() as temp:
+            with mock.patch.object(server, "REPORTS_FILE", Path(temp) / "reports.json"):
+                server.save_manual_report({"action":"exact","title":"گوشی فیک","url":"https://example.com/fake"})
+                report=server.list_manual_reports()[0]
+                self.assertEqual(server.delete_manual_report(report["id"]),0)
+                self.assertEqual(server.list_manual_reports(),[])
+                with self.assertRaisesRegex(ValueError,"پیدا نشد"):
+                    server.delete_manual_report(report["id"])
+
+
 if __name__ == "__main__":
     unittest.main()
