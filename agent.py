@@ -107,10 +107,13 @@ def review(description, results):
     found = re.findall(r"\[[\d\s,،]*\]", (answer or "").translate(FA))
     keep = {int(n) for n in re.findall(r"\d+", found[-1])} if found else set()
     keep = [o for i, o in enumerate(head, 1) if i in keep]
-    if not keep:  # پاسخ خراب یا خالی: چیزی را حذف نکن
-        return results, "مدل پاسخ قابل استفاده نداد؛ نتایج بدون بررسی است."
+    if not keep:  # پاسخ خراب یا خالی: چیزی را حذف نکن، اما تأییدشده نشان نده
+        for item in results:
+            item["ai_reviewed"] = False
+        return results, "مدل پاسخ قابل استفاده نداد؛ نتایج حفظ شده‌اند اما هیچ‌کدام تأیید هوش مصنوعی نیستند."
     for o in keep:
         o["ai"] = True
+        o["ai_reviewed"] = True
     note = f"بررسی با هوش مصنوعی: {len(keep)} مورد از {len(head)} مورد اول تأیید شد."
     return keep + ([] if len(keep) < len(head) else rest), note
 
@@ -135,7 +138,7 @@ BRANDS = {"سامسونگ": "samsung", "اپل": "apple", "شیائومی": "xia
           "آنر": "honor", "نوکیا": "nokia", "موتورولا": "motorola", "ریلمی": "realme", "انکر": "anker",
           "سونی": "sony", "جی بی ال": "jbl", "ایسوس": "asus", "لنوو": "lenovo", "اچ پی": "hp", "دل": "dell",
           "ایسر": "acer", "ال جی": "lg", "اسنوا": "snowa", "دوو": "daewoo", "بوش": "bosch",
-          "فیلیپس": "philips", "پاناسونیک": "panasonic", "هایسنس": "hisense", "تی سی ال": "tcl", "توشیبا": "toshiba", "شارپ": "sharp", "اسکای‌ورث": "skyworth", "ایکس ویژن": "xvision", "جی پلاس": "gplus", "شهاب": "shahab", "سام": "sam", "بست": "beest", "امرسان": "emersun", "پارس": "pars", "پاکشوما": "pakshoma", "ایران شرق": "iranshargh", "تسکو": "tsco", "نایک": "nike", "آدیداس": "adidas"}
+          "فیلیپس": "philips", "پاناسونیک": "panasonic", "هایسنس": "hisense", "تی سی ال": "tcl", "توشیبا": "toshiba", "شارپ": "sharp", "اسکای‌ورث": "skyworth", "ایکس ویژن": "xvision", "جی پلاس": "gplus", "شهاب": "shahab", "سام": "sam", "بست": "beest", "امرسان": "emersun", "پارس": "pars", "پاکشوما": "pakshoma", "ایران شرق": "iranshargh", "تسکو": "tsco", "نایک": "nike", "آدیداس": "adidas", "زیمنس": "siemens", "میله": "miele", "بکو": "beko", "هایر": "haier", "ویرپول": "whirlpool", "ایندزیت": "indesit", "الکترولوکس": "electrolux", "آاگ": "aeg", "کندی": "candy", "هیتاچی": "hitachi"}
 
 
 NOT_BRAND = set("تنظیم دیواری ایستاده متحرک ثابت تاشو شارژی هوشمند بلوتوثی سیم طرح رنگ تلویزیون میز پایه چرخدار".split())
@@ -275,6 +278,11 @@ BRAND_CATEGORIES = {
     "شهاب": ["تلویزیون"], "سام": ["تلویزیون", "یخچال", "ماشین لباسشویی"], "بست": ["تلویزیون", "یخچال", "ماشین لباسشویی"],
     "امرسان": ["تلویزیون", "یخچال", "فریزر"], "پارس": ["یخچال", "فریزر"], "پاکشوما": ["ماشین لباسشویی", "ظرفشویی"],
     "ایران شرق": ["بخاری", "آبگرمکن"],
+    "زیمنس": ["ماشین لباسشویی", "ماشین ظرفشویی", "یخچال"], "میله": ["ماشین لباسشویی", "ماشین ظرفشویی", "جاروبرقی"],
+    "بکو": ["ماشین لباسشویی", "ماشین ظرفشویی", "یخچال"], "هایر": ["ماشین لباسشویی", "یخچال"],
+    "ویرپول": ["ماشین لباسشویی", "ماشین ظرفشویی", "یخچال"], "ایندزیت": ["ماشین لباسشویی", "ماشین ظرفشویی"],
+    "الکترولوکس": ["ماشین لباسشویی", "ماشین ظرفشویی", "جاروبرقی"], "آاگ": ["ماشین لباسشویی", "ماشین ظرفشویی"],
+    "کندی": ["ماشین لباسشویی", "ماشین ظرفشویی"], "هیتاچی": ["ماشین لباسشویی", "یخچال"],
 }
 
 GLOBAL_ANKER_POWERBANKS = [
@@ -345,11 +353,23 @@ def search(description, mode="name", use_ai=True, stage=None):
     by_need = mode == "desc"
     # جستجوی دسته‌محور: ابتدا برندهای مطرح آن دسته را به کاربر نشان بده.
     normalized_category = " ".join(description.translate(FA).lower().replace("\\u200c", " ").split()).strip(" ،,.-")
-    if stage in ("category", "generic_category") and normalized_category in ("تلویزیون", "tv", "television"):
-        category = "تلویزیون"
-        brands = ["سامسونگ", "ال جی", "سونی", "تی سی ال", "هایسنس", "شیائومی",
-                  "فیلیپس", "پاناسونیک", "توشیبا", "شارپ", "اسکای‌ورث", "اسنوا", "دوو",
-                  "ایکس ویژن", "جی پلاس", "شهاب", "سام", "بست", "امرسان"]
+    category_aliases = {
+        "تلویزیون": ("تلویزیون", ["سامسونگ", "ال جی", "سونی", "تی سی ال", "هایسنس", "شیائومی",
+            "فیلیپس", "پاناسونیک", "توشیبا", "شارپ", "اسکای‌ورث", "اسنوا", "دوو",
+            "ایکس ویژن", "جی پلاس", "شهاب", "سام", "بست", "امرسان"]),
+        "ماشین لباسشویی": ("ماشین لباسشویی", ["سامسونگ", "ال جی", "بوش", "زیمنس", "میله", "بکو",
+            "هایر", "ویرپول", "الکترولوکس", "آاگ", "ایندزیت", "کندی", "هایسنس",
+            "اسنوا", "دوو", "پاکشوما", "جی پلاس", "ایکس ویژن", "سام", "بست", "امرسان"]),
+    }
+    category_alias_lookup = {
+        "تلویزیون": "تلویزیون", "tv": "تلویزیون", "television": "تلویزیون",
+        "لباسشویی": "ماشین لباسشویی", "ماشین لباسشویی": "ماشین لباسشویی",
+        "ماشین رختشویی": "ماشین لباسشویی", "washing machine": "ماشین لباسشویی",
+        "washer": "ماشین لباسشویی",
+    }
+    category_key = category_alias_lookup.get(normalized_category)
+    if stage in ("category", "generic_category") and category_key:
+        category, brands = category_aliases[category_key]
         return {"query": description, "results": [], "ai_note": None, "errors": {}, "links": {},
                 "offline": False, "suggestions": [], "requested_brand": None, "model_suggestions": [],
                 "discovery_type": "category_brands", "category": category,
@@ -413,7 +433,9 @@ def search(description, mode="name", use_ai=True, stage=None):
         if backend():
             results, ai_note = review(description, results)
         else:
-            ai_note = "مدل هوش مصنوعی در دسترس نیست (ollama serve را اجرا کنید)."
+            for item in results:
+                item["ai_reviewed"] = False
+            ai_note = "مدل هوش مصنوعی در دسترس نیست؛ نتایج بدون بررسی هوش مصنوعی نمایش داده می‌شوند."
 
     # مدل‌های شاخص برای جستجوهای بدون برند مشخص
     model_suggestions = summarize_models(results) if not requested_brand else []
