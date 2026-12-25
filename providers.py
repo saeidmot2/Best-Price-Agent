@@ -3,7 +3,7 @@ import json, os, secrets
 from pathlib import Path
 from urllib.request import Request, urlopen
 from urllib.error import HTTPError, URLError
-ROOT=Path(__file__).resolve().parent
+ROOT=Path(os.getenv("BESTPRICE_DATA_DIR", str(Path(__file__).resolve().parent))).resolve()
 DATA=ROOT/"state"/"providers.enc"; KEY=ROOT/"state"/"providers.key"
 def _fernet():
     try: from cryptography.fernet import Fernet
