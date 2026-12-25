@@ -315,14 +315,15 @@ def rank(queries, offers, limit=80, by_need=False):
     median = statistics.median(prices) if prices else 0
     deviations = [abs(price - median) for price in prices]
     mad = statistics.median(deviations) if deviations else 0
-    if not by_need and len(prices) >= 4 and median:
-        # فقط پرت‌های بسیار شدید علامت می‌خورند؛ MAD کمک می‌کند پراکندگی بازار لحاظ شود.
+    if not by_need and len(prices) >= 3 and median:
+        # برای سه یا چند فروشنده، قیمت بسیار پایین نسبت به میانه همان مدل ریسک است؛
+        # این علامت به‌تنهایی اثبات فیک بودن نیست، اما نباید ارزان‌ترین نتیجه را جلو بیندازد.
         floor = min(median * 0.40, median - (3.5 * 1.4826 * mad)) if mad else median * 0.40
         floor = max(0, floor)
         for o in good:
             if o["price"] < floor:
                 o["suspicious_score"] += 2
-                o["suspicious_reasons"].append("قیمت به‌شکل غیرعادی از قیمت میانه همین مدل پایین‌تر است")
+                o["suspicious_reasons"].append("قیمت بیش از حد پایین‌تر از میانه همین مدل است؛ احتمال نسخه تقلبی، ناقص یا خطای آگهی")
 
     # آگهیِ قطعه/خراب/صرفاً جعبه با کالای کامل قابل مقایسه نیست؛
     # آن را حذف قطعی نمی‌کنیم تا کاربر بتواند با خاموش‌کردن فیلتر پاک ببیند.
