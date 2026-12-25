@@ -261,6 +261,10 @@ def relevance(query, title):
 
 
 def rank(queries, offers, limit=80, by_need=False):
+    # کالاهای دارای نشانه صریح تقلب، حتی با تطبیق عنوان یا قیمت پایین، وارد مقایسه نمی‌شوند.
+    offers = [o for o in offers if not (
+        o.get("counterfeit") or sources.counterfeit_reason(o.get("title"), o.get("description"), o.get("status"))
+    )]
     for o in offers:
         # امتیاز = بهترین تطبیق با یکی از نام‌ها + کمی امتیاز برای ویژگی‌ها
         best, features = max((relevance(core, o["title"]), feats) for core, feats in queries)
