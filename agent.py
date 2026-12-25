@@ -364,7 +364,7 @@ def _requested_model(queries, by_need=False):
     if by_need or not queries:
         return None
     core = queries[0][0]
-    normalized = core.translate(FA).lower().replace("\u200c", " ")
+    normalized = normalize_product_text(core)
     if not re.search(r"[a-z]{1,}[ -]?\d|\d+[a-z]", normalized):
         return None
     model = model_of(core)
