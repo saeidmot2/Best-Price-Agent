@@ -154,6 +154,13 @@ def search_query_variants(description):
     """عبارت اصلی و شکل استاندارد فارسی/انگلیسی را برای جستجوی چندمسیره می‌سازد."""
     original = make_query(description)
     normalized = normalize_product_text(original)
+    # شناسه‌هایی مانند ASM 04 در عنوان فروشگاه‌ها معمولاً به‌شکل ASM04 یا ASM-04 هستند.
+    def compact_model(match):
+        prefix, number = match.group(1), match.group(2)
+        if prefix in {"note", "gen", "series", "watch", "air", "pro", "max", "ultra", "fe"}:
+            return match.group(0)
+        return prefix + number
+    normalized = re.sub(r"\b([a-z]{1,5})\s+(\d{1,5}[a-z0-9]*)\b", compact_model, normalized)
     variants = [original]
     if normalized and normalized.casefold() != original.casefold():
         variants.append(normalized)
@@ -215,7 +222,6 @@ def normalize_product_text(value):
     for source, target in sorted(aliases.items(), key=lambda item: len(item[0]), reverse=True):
         text = re.sub(rf"(?<![A-Za-zآ-ی]){re.escape(source.lower())}(?![A-Za-zآ-ی])", target.lower(), text)
     text = re.sub(r"(?<=[a-z])-(?=\d)|(?<=\d)-(?=[a-z0-9])", "", text)
-    text = re.sub(r"\b([a-z]{1,5})\s+(\d{1,5}[a-z0-9]*)\b", r"\1\2", text)
     return " ".join(text.split())
 
 
