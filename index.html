@@ -475,7 +475,6 @@ async function runSearch(q, stage=null){
       manualInput.addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();manualSearch.click()}});
       manualRow.append(manualInput,manualSearch); manual.append(manualRow); box.append(manual);
       if(!choices.length) box.append(el('p','مدلی از منابع فعلی استخراج نشد. می‌توانی نام مدل را در کادر بالا وارد کنی.','mut'));
-      if(!choices.length) box.append(el('p','مدلی از منابع فعلی استخراج نشد. می‌توانی نام مدل را در کادر جستجو وارد کنی.','mut'));
       for(const item of choices){
         const detail=[item.region,item.label,item.cheapest_price?('از '+fa(item.cheapest_price)+' تومان'):null].filter(Boolean).join(' · ');
         const b=el('button',null,'model-choice');
