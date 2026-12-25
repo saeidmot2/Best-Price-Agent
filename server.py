@@ -312,3 +312,54 @@ if __name__ == "__main__":
         raise
     print(f"آماده: http://127.0.0.1:{requested_port}", flush=True)
     server.serve_forever()
+
+
+def api_call(method, request_path, body=""):
+    """اجرای مستقیم API داخلی برای نسخه اندروید؛ بدون HTTP و بدون بازکردن پورت."""
+    parsed = urllib.parse.urlparse(request_path)
+    path = parsed.path
+    params = urllib.parse.parse_qs(parsed.query)
+    try:
+        if method == "GET" and path == "/api/providers":
+            return providers.list_all(), 200
+        if method == "GET" and path == "/api/reports":
+            return {"reports": list_manual_reports()}, 200
+        if method == "GET" and path == "/api/search":
+            q = params.get("q", [""])[0].strip()
+            if not q:
+                return {"error": "عبارت جستجو خالی است"}, 400
+            result = agent.search(q, params.get("mode", ["name"])[0],
+                                 params.get("ai", ["1"])[0] == "1",
+                                 params.get("stage", [None])[0])
+            return filter_manual_suspicious(result), 200
+        if method == "POST":
+            data = json.loads(body or "{}")
+            if path == "/api/report":
+                count = save_manual_report(data)
+                return {"ok": True, "reports": count, "message": "قانون حذف ذخیره شد؛ نتایج دوباره از منابع جستجو می‌شوند."}, 200
+            if path == "/api/report-status":
+                changed = set_manual_report_active(data.get("id"), data.get("active"))
+                return {"ok": changed, "reports": list_manual_reports()}, 200
+            if path == "/api/report-delete":
+                count = delete_manual_report(data.get("id"))
+                return {"ok": True, "reports": list_manual_reports(), "count": count}, 200
+            if path == "/api/providers":
+                item = providers.save(data)
+                return {"ok": True, "provider": item, "providers": providers.list_all()}, 200
+            if path == "/api/providers/activate":
+                return providers.activate(str(data.get("id") or "")), 200
+            if path == "/api/providers/delete":
+                return providers.delete(str(data.get("id") or "")), 200
+            if path == "/api/providers/test":
+                return {"message": providers.test(str(data.get("id") or ""))}, 200
+            if path == "/api/providers/models":
+                return {"models": providers.models(str(data.get("id") or ""))}, 200
+            if path == "/api/config":
+                message = agent.save_config(str(data["base"]), str(data.get("key", "")), str(data["model"]))
+                return {"message": message}, 200
+        return {"error": "مسیر درخواست پشتیبانی نمی‌شود"}, 404
+    except (ValueError, KeyError, TypeError, RuntimeError) as exc:
+        return {"error": str(exc)}, 400
+    except Exception as exc:
+        traceback.print_exc()
+        return {"error": f"{type(exc).__name__}: {exc}", "message": "خطای داخلی هنگام پردازش درخواست."}, 500
