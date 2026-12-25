@@ -702,6 +702,12 @@ def search(description, mode="name", use_ai=True, stage=None):
         "مینی‌فرز": "مینی فرز", "فرز انگشتی": "فرز",
     }
     category_aliases.update({c: c for values in BRAND_CATEGORIES.values() for c in values})
+    category_aliases.update({
+        "iphone": "گوشی", "آیفون": "گوشی", "mobile": "گوشی",
+        "mobile phone": "گوشی", "phone": "گوشی", "smart phone": "گوشی",
+        "laptop": "لپ تاپ", "notebook": "لپ تاپ", "headphones": "هدفون",
+        "earbuds": "هندزفری", "smartwatch": "ساعت هوشمند",
+    })
     category_key = category_aliases.get(normalized_category)
     if stage in ("category", "generic_category") and category_key:
         brands = [brand for brand, categories in BRAND_CATEGORIES.items() if category_key in categories]
@@ -718,6 +724,9 @@ def search(description, mode="name", use_ai=True, stage=None):
     if stage == "category":
         brand = brand_in_text(description)
         category = next((c for c in BRAND_CATEGORIES.get(brand or "", []) if c in description), None)
+        # برای عبارت‌هایی مانند «اپل آیفون» یا «سامسونگ گوشی»، دسته از نام مترادف هم بازیابی شود.
+        if not category and brand and category_key in BRAND_CATEGORIES.get(brand, []):
+            category = category_key
         if brand and category:
             return {**discover_category(brand, category), "ai_note": None, "errors": {},
                     "offline": False, "suggestions": [], "requested_brand": brand,
