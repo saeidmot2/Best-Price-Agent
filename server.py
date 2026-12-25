@@ -111,6 +111,23 @@ def save_manual_report(payload):
     return len(reports)
 
 
+def _same_reported_model(current_title, flagged_title):
+    """مدل یکسان را با حذف تفاوت فاصله/زبان و برندهای ناقص تشخیص می‌دهد."""
+    current_model = agent.model_of(current_title)
+    flagged_model = agent.model_of(flagged_title)
+    if not current_model or not flagged_model:
+        return False
+    current_signature = agent._model_signature(current_model)
+    flagged_signature = agent._model_signature(flagged_model)
+    if not current_signature or current_signature != flagged_signature:
+        return False
+    current_brand = agent.brand_of(current_title)
+    flagged_brand = agent.brand_of(flagged_title)
+    # اگر هر دو برند مشخص باشند باید یکسان باشند؛ نبودن برند در یکی از آگهی‌ها
+    # نباید مانع حذف نسخه‌های هم‌مدل شود.
+    return not (current_brand and flagged_brand and current_brand != flagged_brand)
+
+
 def filter_manual_suspicious(result):
     if not isinstance(result, dict) or not isinstance(result.get("results"), list):
         return result
@@ -146,15 +163,18 @@ def filter_manual_suspicious(result):
                         break
                 continue
             flagged_title = report.get("title") or ""
+            # برای مدل‌های دقیق (و گزینه «مشابه / فیک») شناسه مدل را
+            # مستقل از فاصله، زبان و برچسب ناقص برند مقایسه می‌کنیم.
+            # این کار اختلاف iPhone18 / iPhone 18 / آیفون ۱۸ را پوشش می‌دهد.
+            same_model = _same_reported_model(title, flagged_title)
+            if action == "model" and same_model:
+                blocked = True
+                break
             if action == "model":
-                current_model = agent.model_of(title)
-                flagged_model = agent.model_of(flagged_title)
-                current_brand = agent.brand_of(title)
-                flagged_brand = agent.brand_of(flagged_title)
-                if current_model and flagged_model and current_model == flagged_model and current_brand == flagged_brand:
-                    blocked = True
-                    break
                 continue
+            if action == "similar" and same_model:
+                blocked = True
+                break
             flagged = set(report.get("words") or _normalized_words(flagged_title))
             current_capacity = _capacity_tokens(title)
             flagged_capacity = _capacity_tokens(flagged_title)
