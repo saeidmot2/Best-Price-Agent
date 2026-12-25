@@ -254,9 +254,72 @@ def rank(queries, offers, limit=80, by_need=False):
     return sorted(good, key=lambda o: (-o["score"], o["price"]) if by_need else (o["suspicious"], o["price"]))[:limit]
 
 
-def search(description, mode="name", use_ai=True):
+
+BRAND_CATEGORIES = {
+    "انکر": ["پاور بانک", "هندزفری", "اسپیکر", "شارژر", "کابل شارژ", "هاب و داک"],
+    "سامسونگ": ["گوشی", "تبلت", "ساعت هوشمند", "هندزفری", "شارژر"],
+    "اپل": ["آیفون", "آیپد", "ساعت هوشمند", "هندزفری", "شارژر"],
+    "شیائومی": ["گوشی", "پاور بانک", "هندزفری", "اسپیکر", "ساعت هوشمند"],
+    "سونی": ["هدفون", "هندزفری", "اسپیکر", "دوربین"],
+    "جی بی ال": ["اسپیکر", "هدفون", "هندزفری"],
+    "هواوی": ["گوشی", "تبلت", "ساعت هوشمند", "هندزفری"],
+    "لنوو": ["لپ تاپ", "تبلت", "مانیتور", "هدفون"],
+    "ایسوس": ["لپ تاپ", "مانیتور", "مادربرد", "کارت گرافیک"],
+    "بوش": ["دریل", "فرز", "جاروبرقی", "ابزار برقی"],
+}
+
+GLOBAL_ANKER_POWERBANKS = [
+    {"model": "Nano Power Bank 10K 30W", "query": "Anker Nano Power Bank 10000mAh 30W", "label": "محبوب جهانی"},
+    {"model": "MagGo Power Bank 10K Slim", "query": "Anker MagGo Power Bank 10000mAh Slim", "label": "محبوب جهانی"},
+    {"model": "Laptop Power Bank 25K 165W", "query": "Anker Laptop Power Bank 25000mAh 165W", "label": "مناسب لپ‌تاپ"},
+    {"model": "Prime Power Bank 26K 300W", "query": "Anker Prime Power Bank 26000mAh 300W", "label": "رده‌بالا"},
+    {"model": "Zolo Power Bank 10K 30W", "query": "Anker Zolo Power Bank 10000mAh 30W", "label": "محبوب جهانی"},
+]
+IRAN_ANKER_POWERBANKS = [
+    {"model": "A110D", "query": "پاور بانک انکر A110D", "label": "شناخته‌شده در بازار ایران"},
+    {"model": "A1334", "query": "پاور بانک انکر A1334", "label": "شناخته‌شده در بازار ایران"},
+    {"model": "A1638", "query": "پاور بانک انکر A1638", "label": "شناخته‌شده در بازار ایران"},
+    {"model": "A1689", "query": "پاور بانک انکر A1689", "label": "شناخته‌شده در بازار ایران"},
+]
+
+def brand_only(text):
+    normalized = " ".join(text.translate(FA).lower().replace("\u200c", " ").split()).strip(" ،,.-")
+    for fa_name, en_name in BRANDS.items():
+        if normalized in (fa_name, en_name.lower()):
+            return fa_name
+    return None
+
+def brand_categories(brand):
+    categories = BRAND_CATEGORIES.get(brand, ["گوشی", "هدفون", "هندزفری", "اسپیکر", "شارژر", "لوازم جانبی"])
+    return [{"category": item, "query": f"{item} {brand}"} for item in categories]
+
+def discover_category(brand, category):
+    query = f"{category} {brand}"
+    if brand == "انکر" and category == "پاور بانک":
+        picks = ([dict(x, brand=brand, region="ایران") for x in IRAN_ANKER_POWERBANKS] +
+                 [dict(x, brand=brand, region="جهانی") for x in GLOBAL_ANKER_POWERBANKS])
+        return {"query": query, "category": category, "brand": brand, "model_choices": picks,
+                "results": [], "links": {}}
+    return {"query": query, "category": category, "brand": brand, "model_choices": [],
+            "results": [], "links": {}}
+
+
+def search(description, mode="name", use_ai=True, stage=None):
     description = description.strip()[:500]
     by_need = mode == "desc"
+    if stage == "brand":
+        brand = brand_in_text(description) or brand_only(description)
+        return {"query": description, "results": [], "ai_note": None, "errors": {}, "links": {},
+                "offline": False, "suggestions": [], "requested_brand": brand, "model_suggestions": [],
+                "discovery_type": "brand" if brand else "none",
+                "brand_categories": brand_categories(brand) if brand else []}
+    if stage == "category":
+        brand = brand_in_text(description)
+        category = next((c for c in BRAND_CATEGORIES.get(brand or "", []) if c in description), None)
+        if brand and category:
+            return {**discover_category(brand, category), "ai_note": None, "errors": {},
+                    "offline": False, "suggestions": [], "requested_brand": brand,
+                    "model_suggestions": [], "discovery_type": "category", "brand_categories": []}
     queries = guess_queries(description) if by_need else [(make_query(description), "")]
     phrases = [f"{core} {feats}".strip() for core, feats in queries]
     query = phrases[0]
@@ -318,7 +381,8 @@ def search(description, mode="name", use_ai=True):
             "offline": len(offline) == len(sources.SOURCES),
             "suggestions": phrases if by_need else [],
             "requested_brand": requested_brand,
-            "model_suggestions": model_suggestions}
+            "model_suggestions": model_suggestions,
+            "discovery_type": "results", "brand_categories": []}
 
 
 if __name__ == "__main__":
