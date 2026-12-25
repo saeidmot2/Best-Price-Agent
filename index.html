@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="fa" dir="rtl">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>قیمت‌یاب</title>
+<style>
+:root{--bg:#f6f7f9;--card:#fff;--fg:#17202a;--mut:#687385;--ac:#0f766e}
+@media(prefers-color-scheme:dark){:root{--bg:#10151b;--card:#1a222c;--fg:#e8edf2;--mut:#9aa6b5;--ac:#2dd4bf}}
+body{margin:0;background:var(--bg);color:var(--fg);font-family:Vazirmatn,Tahoma,sans-serif;line-height:1.8}
+main{max-width:640px;margin:auto;padding:16px}
+textarea,button{width:100%;box-sizing:border-box;font:inherit;border-radius:12px;padding:12px}
+textarea{background:var(--card);color:var(--fg);border:1px solid #8886}
+button{background:var(--ac);color:var(--bg);border:0;margin-top:8px;font-weight:bold}
+.card{background:var(--card);border-radius:12px;padding:12px;margin-top:12px}
+.price{font-size:1.25em;font-weight:bold;color:var(--ac)} .mut{color:var(--mut);font-size:.9em}
+a{color:var(--ac)}
+</style>
+</head>
+<body><main>
+<h2>قیمت‌یاب هوشمند</h2>
+<textarea id="q" rows="3" placeholder="مثلاً: هدفون بلوتوثی انکر Q20i"></textarea>
+<button id="go">جستجو کن</button>
+<div id="out"></div>
+</main>
+<script>
+const out = document.getElementById('out'), btn = document.getElementById('go');
+function el(tag, text, cls){const e=document.createElement(tag); if(text!=null)e.textContent=text; if(cls)e.className=cls; return e}
+function link(text, url){const a=el('a',text); if(/^https?:\/\//.test(url)){a.href=url;a.target='_blank';a.rel='noopener'} return a}
+const fa = n => n.toLocaleString('fa-IR');
+btn.onclick = async () => {
+  const q = document.getElementById('q').value.trim(); if(!q) return;
+  btn.disabled = true; out.replaceChildren(el('p','در حال گشتن فروشگاه‌ها…'));
+  try{
+    const d = await (await fetch('/api/search?q='+encodeURIComponent(q))).json();
+    out.replaceChildren(el('p','عبارت جستجو: '+d.query,'mut'));
+    if(d.summary) out.append(el('div',d.summary,'card'));
+    if(!d.results.length) out.append(el('p','نتیجه مطمئنی پیدا نشد. شرح را دقیق‌تر کنید.'));
+    for(const o of d.results){
+      const c = el('div',null,'card');
+      c.append(el('div',o.title), el('div',fa(o.price)+' تومان','price'));
+      if(o.old_price) c.append(el('s',fa(o.old_price),'mut'));
+      c.append(el('div',[o.source,o.seller,o.rating&&('امتیاز '+fa(o.rating))].filter(Boolean).join(' · '),'mut'));
+      if(o.suspicious) c.append(el('div','⚠️ قیمت خیلی پایین‌تر از بقیه؛ مشخصات را بررسی کنید.'));
+      c.append(link('مشاهده و خرید ←',o.url)); out.append(c);
+    }
+    const more = el('div',null,'card'); more.append(el('div','جستجوی دستی:'));
+    for(const [n,u] of Object.entries(d.links)) more.append(link(n,u), el('br'));
+    out.append(more);
+    for(const [n,m] of Object.entries(d.errors)) out.append(el('div',n+': '+m,'mut'));
+  }catch(e){out.replaceChildren(el('p','خطا: '+e.message))}
+  btn.disabled = false;
+};
+</script>
+</body></html>
