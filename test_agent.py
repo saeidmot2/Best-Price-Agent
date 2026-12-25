@@ -367,6 +367,17 @@ class Test(unittest.TestCase):
         self.assertIn("قیمت", by_url["https://example.com/d"]["suspicious_reason"])
         self.assertFalse(by_url["https://example.com/a"]["suspicious"])
 
+    def test_extreme_price_gap_is_flagged_with_only_two_same_model_offers(self):
+        rows = [
+            sources.offer("فروشگاه معتبر", "گوشی سامسونگ Galaxy S26 Ultra ظرفیت 256", 100000000, "https://example.com/genuine"),
+            sources.offer("فروشنده ناشناس", "گوشی سامسونگ Galaxy S26 Ultra ظرفیت 256", 30000000, "https://example.com/clone"),
+        ]
+        ranked = agent.rank([("گوشی سامسونگ Galaxy S26 Ultra ظرفیت 256", "")], rows)
+        by_url = {item["url"]: item for item in ranked}
+        self.assertFalse(by_url["https://example.com/genuine"]["suspicious"])
+        self.assertTrue(by_url["https://example.com/clone"]["suspicious"])
+        self.assertIn("طرح/فیک", by_url["https://example.com/clone"]["suspicious_reason"])
+
     def test_realistic_discount_is_not_flagged_as_counterfeit_or_price_risk(self):
         rows = [
             sources.offer("نمونه", "گوشی سامسونگ Galaxy S26 Ultra", 100000000, "https://example.com/a"),
