@@ -282,6 +282,7 @@ $('close').onclick = () => $('settings').close();
 $('settings').onclick = e => { if(e.target === $('settings')) $('settings').close() };
 $('preset').onchange = () => { const o = $('preset').selectedOptions[0];
   $('base').value = o.dataset.base||''; $('model').value = o.dataset.model||''; $('key').value = '' };
+let editingProviderId=null;
 async function loadProviders(){
   const target=$('provider-list'); if(!target)return;
   target.replaceChildren(el('p','در حال دریافت سرویس‌ها…','mut'));
@@ -293,12 +294,13 @@ async function loadProviders(){
       const box=el('div',null,'card');
       box.append(el('b',p.name+(p.id===d.active_id?' · سرویس فعال':'')));
       box.append(el('div',p.base_url,'mut'),el('div','مدل: '+p.model+' · کلید: '+(p.has_key?'ثبت شده':'ثبت نشده'),'mut'));
+      const edit=el('button','ویرایش مشخصات'); edit.onclick=()=>{editingProviderId=p.id;$('provider-name').value=p.name;$('provider-base').value=p.base_url;$('provider-model').value=p.model;$('provider-key').value='';$('provider-msg').textContent='مشخصات برای ویرایش بارگذاری شد؛ برای حفظ کلید قبلی، فیلد کلید را خالی بگذارید.';$('provider-save').textContent='ذخیره تغییرات'};
       const activate=el('button',p.id===d.active_id?'سرویس فعال':'فعال‌سازی');
       activate.disabled=p.id===d.active_id; activate.onclick=()=>providerAction('/api/providers/activate',p.id);
       const test=el('button','آزمایش اتصال'); test.onclick=()=>providerAction('/api/providers/test',p.id);
       const models=el('button','دریافت مدل‌ها'); models.onclick=async()=>{try{const x=await providerAction('/api/providers/models',p.id,true);if(x.models?.length){$('provider-model').value=x.models[0];$('provider-msg').textContent='مدل‌ها: '+x.models.join('، ')}else $('provider-msg').textContent='فهرست مدل خالی بود'}catch(e){}};
       const del=el('button','حذف سرویس'); del.style.background='#b91c1c'; del.onclick=async()=>{if(confirm('این سرویس حذف شود؟'))await providerAction('/api/providers/delete',p.id)};
-      box.append(activate,test,models,del); return box;
+      box.append(edit,activate,test,models,del); return box;
     }));
   }catch(e){target.replaceChildren(el('p','خطا: '+e.message,'mut'))}
 }
@@ -312,15 +314,15 @@ async function providerAction(path,id,returnData=false){
 $('provider-save').onclick=async()=>{
   const b=$('provider-save'); b.disabled=true; $('provider-msg').textContent='در حال ذخیره…';
   try{
-    const payload={name:$('provider-name').value,base_url:$('provider-base').value,api_key:$('provider-key').value,model:$('provider-model').value,kind:'openai-compatible',activate:true};
+    const payload={id:editingProviderId||undefined,name:$('provider-name').value,base_url:$('provider-base').value,api_key:$('provider-key').value,model:$('provider-model').value,kind:'openai-compatible',activate:true};
     const r=await fetch('/api/providers',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)});
     const d=await r.json(); if(!r.ok)throw new Error(d.error||'ثبت سرویس ناموفق بود');
-    $('provider-key').value=''; $('provider-msg').textContent='سرویس ذخیره و فعال شد. اکنون اتصال را آزمایش کنید.';
+    $('provider-key').value=''; editingProviderId=null; $('provider-save').textContent='ثبت سرویس'; $('provider-msg').textContent='سرویس ذخیره و فعال شد. اکنون اتصال را آزمایش کنید.';
     await loadProviders();
   }catch(e){$('provider-msg').textContent='خطا: '+e.message}
   b.disabled=false;
 };
-$('provider-refresh').onclick=loadProviders;
+$('provider-refresh').onclick=async()=>{try{const r=await fetch('/api/providers');const d=await r.json();if(!d.active_id)throw new Error('ابتدا یک سرویس را فعال کنید');const x=await providerAction('/api/providers/models',d.active_id,true);$('provider-msg').textContent=x.models?.length?'مدل‌های موجود: '+x.models.join('، '):'فهرست مدل خالی بود'}catch(e){$('provider-msg').textContent='خطا: '+e.message}};
 $('save').onclick = async () => {
   $('save').disabled = true; $('msg').textContent = 'در حال تست…';
   try{
