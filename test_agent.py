@@ -157,6 +157,27 @@ class Test(unittest.TestCase):
         self.assertEqual(sources._money_from_listing(
             [{"amount": "300000000", "currency": "IRR"}]), 30000000)
 
+    def test_divar_uses_official_query_and_normalizes_used_post(self):
+        class Response:
+            def __enter__(self): return self
+            def __exit__(self, *args): return False
+            def read(self):
+                return b'{"posts":[{"token":"abc12345","title":"iPhone 13","city":"tehran","price":{"mode":"\xd9\x85\xd9\x82\xd8\xb7\xd9\x88\xd8\xb9","value":"25000000"},"data":{"status":"used","description":"\xda\xa9\xd8\xa7\xd8\xb1\xda\xa9\xd8\xb1\xd8\xaf\xd9\x87"}}]}'
+        captured = {}
+        def fake_open(request, timeout=0):
+            captured["body"] = request.data.decode("utf-8")
+            captured["headers"] = request.headers
+            return Response()
+        with mock.patch.dict("os.environ", {"DIVAR_API_KEY": "test-key", "DIVAR_CITY": "tehran"}), \
+             mock.patch.object(sources._opener, "open", fake_open):
+            rows = sources.divar("آیفون 13")
+        self.assertEqual(len(rows), 1)
+        self.assertEqual(rows[0]["price"], 25000000)
+        self.assertTrue(rows[0]["used"])
+        self.assertEqual(rows[0]["url"], "https://divar.ir/v/abc12345")
+        self.assertIn("query_text", captured["body"])
+        self.assertNotIn("brand_model", captured["body"])
+
     def test_divar_requires_api_key_without_network(self):
         with mock.patch.dict("os.environ", {}, clear=True):
             with self.assertRaisesRegex(RuntimeError, "DIVAR_API_KEY"):
