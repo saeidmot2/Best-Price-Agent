@@ -712,5 +712,29 @@ class Test(unittest.TestCase):
                 self.assertIsNone(providers.active())
 
 
+    def test_model_suggestions_merge_spacing_and_missing_brand_variants(self):
+        rows = [
+            {"title":"گوشی سامسونگ Galaxy S25 FE","brand":"سامسونگ","model":"S25 FE",
+             "price":60000000,"url":"https://example.com/a","votes":2},
+            {"title":"گوشی Samsung S25FE","brand":"سامسونگ","model":"S25FE",
+             "price":59000000,"url":"https://example.com/b","votes":3},
+            {"title":"گوشی S25FE","brand":"سایر","model":"S25FE",
+             "price":58000000,"url":"https://example.com/c","votes":1},
+            {"title":"گوشی S 25 FE","brand":"سایر","model":"S 25 FE",
+             "price":57000000,"url":"https://example.com/d","votes":1},
+            {"title":"گوشی سامسونگ Galaxy S25 Plus","brand":"سامسونگ","model":"S25 Plus",
+             "price":70000000,"url":"https://example.com/plus","votes":1},
+        ]
+        models = agent.summarize_models(rows, max_models=None)
+        fe = [item for item in models if agent._model_signature(item["model"]) == "s25fe"]
+        plus = [item for item in models if agent._model_signature(item["model"]) == "s25plus"]
+        self.assertEqual(len(fe), 1)
+        self.assertEqual(fe[0]["brand"], "سامسونگ")
+        self.assertEqual(fe[0]["offer_count"], 4)
+        self.assertEqual(fe[0]["cheapest_price"], 57000000)
+        self.assertEqual(len(plus), 1)
+        self.assertEqual(plus[0]["offer_count"], 1)
+
+
 if __name__ == "__main__":
     unittest.main()
