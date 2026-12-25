@@ -1,16 +1,84 @@
 """رابط وب: python server.py (برای دسترسی از گوشی در همان وای‌فای: python server.py --lan)"""
-import errno, json, os, sys, traceback, urllib.parse
+import difflib, errno, json, os, re, sys, traceback, urllib.parse
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
 import agent
 
 PAGE = Path(__file__).with_name("index.html")
+REPORTS_FILE = Path(__file__).with_name("state") / "manual_suspicious.json"
+
+
+def _normalized_words(value):
+    text = str(value or "").lower().translate(str.maketrans("۰۱۲۳۴۵۶۷۸۹٠١٢٣٤٥٦٧٨٩", "012345678901234567890123456789"))
+    text = re.sub(r"[^a-z0-9\u0600-\u06ff]+", " ", text)
+    ignored = {"گوشی", "موبایل", "سامسونگ", "samsung", "اصل", "اورجینال", "قیمت", "فروش", "فروشی", "آکبند", "نو"}
+    return set(text.split()) - ignored
+
+
+def load_manual_reports():
+    try:
+        data = json.loads(REPORTS_FILE.read_text(encoding="utf-8"))
+        return data if isinstance(data, list) else []
+    except (OSError, ValueError):
+        return []
+
+
+def save_manual_report(payload):
+    title = str(payload.get("title") or "").strip()[:500]
+    url = str(payload.get("url") or "").strip()[:2000]
+    if len(title) < 4 or not url.startswith(("https://", "http://")):
+        raise ValueError("عنوان یا لینک آگهی معتبر نیست")
+    words = sorted(_normalized_words(title))
+    if len(words) < 2:
+        raise ValueError("برای شناسایی آگهی مشابه، عنوان کافی نیست")
+    reports = load_manual_reports()
+    key = (title.casefold(), url)
+    if not any((str(x.get("title", "")).casefold(), x.get("url")) == key for x in reports):
+        reports.append({"title": title, "url": url, "words": words})
+    REPORTS_FILE.parent.mkdir(parents=True, exist_ok=True)
+    temp = REPORTS_FILE.with_suffix(".tmp")
+    temp.write_text(json.dumps(reports[-1000:], ensure_ascii=False, indent=2), encoding="utf-8")
+    temp.replace(REPORTS_FILE)
+    return len(reports)
+
+
+def filter_manual_suspicious(result):
+    if not isinstance(result, dict) or not isinstance(result.get("results"), list):
+        return result
+    reports = load_manual_reports()
+    if not reports:
+        result["manual_hidden_count"] = 0
+        return result
+    kept, hidden = [], 0
+    for offer in result["results"]:
+        title = str(offer.get("title") or "")
+        url = str(offer.get("url") or "")
+        words = _normalized_words(title)
+        blocked = False
+        for report in reports:
+            if url and url == report.get("url"):
+                blocked = True
+                break
+            flagged = set(report.get("words") or _normalized_words(report.get("title")))
+            if not words or not flagged:
+                continue
+            overlap = len(words & flagged) / max(1, min(len(words), len(flagged)))
+            sequence = difflib.SequenceMatcher(None, " ".join(sorted(words)), " ".join(sorted(flagged))).ratio()
+            if overlap >= 0.72 or sequence >= 0.78:
+                blocked = True
+                break
+        if blocked:
+            hidden += 1
+        else:
+            kept.append(offer)
+    result["results"] = kept
+    result["manual_hidden_count"] = hidden
+    return result
 
 
 class Handler(BaseHTTPRequestHandler):
     def log_message(self, fmt, *args):
-        # درخواست‌ها و خطاها در ترمینال Termux قابل مشاهده باشند.
         sys.stderr.write("[%s] %s\n" % (self.log_date_time_string(), fmt % args))
 
     def do_GET(self):
@@ -31,7 +99,7 @@ class Handler(BaseHTTPRequestHandler):
                 result = agent.search(q, params.get("mode", ["name"])[0],
                                       params.get("ai", ["1"])[0] == "1",
                                       params.get("stage", [None])[0])
-                self.json_reply(result)
+                self.json_reply(filter_manual_suspicious(result))
             except Exception as exc:
                 traceback.print_exc()
                 self.json_reply({"error": f"{type(exc).__name__}: {exc}",
@@ -40,23 +108,24 @@ class Handler(BaseHTTPRequestHandler):
             self.send_error(404)
 
     def do_POST(self):
-        # فقط از خود گوشی؛ نوع JSON و بررسی Host جلوی درخواست سایت‌های دیگر را می‌گیرد
         size = int(self.headers.get("Content-Length") or 0)
         host = (self.headers.get("Host") or "").split(":")[0]
-        if (self.path != "/api/config" or self.client_address[0] != "127.0.0.1"
-                or host not in ("127.0.0.1", "localhost")
-                or self.headers.get("Content-Type") != "application/json" or not 0 < size <= 4000):
+        if (self.path != "/api/config" and self.path != "/api/report") or self.client_address[0] != "127.0.0.1" \
+                or host not in ("127.0.0.1", "localhost") \
+                or self.headers.get("Content-Type", "").split(";")[0] != "application/json" or not 0 < size <= 8000:
             return self.send_error(403)
         try:
             data = json.loads(self.rfile.read(size))
+            if self.path == "/api/report":
+                count = save_manual_report(data)
+                return self.json_reply({"ok": True, "reports": count, "message": "این آگهی و آگهی‌های مشابه در جستجوهای بعدی پنهان می‌شوند."})
             message = agent.save_config(str(data["base"]), str(data.get("key", "")), str(data["model"]))
-        except (ValueError, KeyError, TypeError):
-            return self.send_error(400)
+        except (ValueError, KeyError, TypeError) as exc:
+            return self.json_reply({"error": str(exc)}, 400)
         self.json_reply({"message": message})
 
     def json_reply(self, data, status=200):
-        self.reply(json.dumps(data, ensure_ascii=False).encode("utf-8"),
-                   "application/json", status)
+        self.reply(json.dumps(data, ensure_ascii=False).encode("utf-8"), "application/json", status)
 
     def reply(self, body, kind, status=200):
         self.send_response(status)
