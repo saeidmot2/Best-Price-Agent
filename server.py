@@ -248,7 +248,7 @@ class Handler(BaseHTTPRequestHandler):
             if self.path == "/api/providers/models":
                 return self.json_reply({"models": providers.models(str(data.get("id") or ""))})
             message = agent.save_config(str(data["base"]), str(data.get("key", "")), str(data["model"]))
-        except (ValueError, KeyError, TypeError) as exc:
+        except (ValueError, KeyError, TypeError, RuntimeError) as exc:
             return self.json_reply({"error": str(exc)}, 400)
         self.json_reply({"message": message})
 
