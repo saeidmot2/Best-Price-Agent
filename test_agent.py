@@ -431,7 +431,28 @@ class Test(unittest.TestCase):
         ultra = agent.rank([("گوشی سامسونگ Galaxy S26 Ultra", "")], rows)
         self.assertEqual([item["url"] for item in ultra], ["https://example.com/ultra"])
         base = agent.rank([("گوشی سامسونگ Galaxy S26", "")], rows)
-        self.assertEqual([item["url"] for item in base], ["https://example.com/base"])
+        self.assertEqual({item["url"] for item in base},
+                         {"https://example.com/base", "https://example.com/ultra", "https://example.com/fe"})
+
+    def test_parent_model_search_keeps_all_discovered_variants(self):
+        rows = [
+            sources.offer("نمونه", "Samsung Galaxy S26", 70000000, "https://example.com/base"),
+            sources.offer("نمونه", "Samsung Galaxy S26 FE", 60000000, "https://example.com/fe"),
+            sources.offer("نمونه", "Samsung Galaxy S26 Ultra", 90000000, "https://example.com/ultra"),
+            sources.offer("نمونه", "Samsung Galaxy S25 Ultra", 50000000, "https://example.com/older"),
+        ]
+        ranked = agent.rank([("Samsung Galaxy S26", "")], rows)
+        self.assertEqual({item["url"] for item in ranked},
+                         {"https://example.com/base", "https://example.com/fe", "https://example.com/ultra"})
+
+    def test_explicit_submodel_search_still_filters_other_variants(self):
+        rows = [
+            sources.offer("نمونه", "Samsung Galaxy S26 FE", 60000000, "https://example.com/fe"),
+            sources.offer("نمونه", "Samsung Galaxy S26 Ultra", 90000000, "https://example.com/ultra"),
+            sources.offer("نمونه", "Samsung Galaxy S25 Ultra", 50000000, "https://example.com/older"),
+        ]
+        ranked = agent.rank([("Samsung Galaxy S26 Ultra", "")], rows)
+        self.assertEqual([item["url"] for item in ranked], ["https://example.com/ultra"])
 
     def test_exact_model_search_does_not_fall_back_to_other_models(self):
         rows = [
