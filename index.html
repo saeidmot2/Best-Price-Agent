@@ -330,7 +330,9 @@ async function runSearch(q, stage=null){
       out.append(box);
     }
     if(!d.results.length) out.append(el('p', d.offline ? 'اتصال به هیچ فروشگاهی برقرار نشد (مشکل شبکه، نه اسم کالا). Termux را از فیلترشکن خارج کنید.' : 'نتیجه‌ای پیدا نشد.'));
-    results = d.results||[]; buildFilters(); render();
+    results = d.results||[];
+    if(results.length) out.append(el('p','اصالت کالا از عنوان آگهی قابل تأیید نیست؛ آگهی‌های دارای نشانه صریح تقلب حذف شده‌اند. پیش از خرید، شناسه مدل و ضمانت را در صفحه فروشنده بررسی کنید.','mut'));
+    buildFilters(); render();
     if(d.links && Object.keys(d.links).length){
       const more=el('div',null,'card'); more.append(el('div','جستجوی دستی:'));
       for(const [name,url] of Object.entries(d.links)) more.append(link(name,url),el('br'));
