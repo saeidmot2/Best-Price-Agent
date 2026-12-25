@@ -23,17 +23,35 @@ summary{cursor:pointer;font-weight:bold}
 .switch i::after{content:"";position:absolute;top:3px;right:3px;width:20px;height:20px;border-radius:50%;background:#fff;transition:.2s}
 .switch input:checked+i{background:var(--ac)} .switch input:checked+i::after{right:25px}
 .switch input:focus-visible+i{outline:2px solid var(--ac)}
+#gear{position:fixed;left:16px;bottom:16px;width:56px;height:56px;border-radius:50%;padding:0;margin:0;font-size:26px;box-shadow:0 4px 14px #0006;z-index:5}
+dialog{width:min(420px,92vw);max-height:80vh;box-sizing:border-box;border:0;border-radius:16px;padding:16px;background:var(--card);color:var(--fg);box-shadow:0 8px 30px #0008}
+dialog::backdrop{background:#0008}
+dialog input,dialog select{background:var(--bg);margin-top:6px}
+.head{display:flex;justify-content:space-between;align-items:center}
+#close{width:36px;height:36px;border-radius:50%;padding:0;margin:0}
+main{padding-bottom:88px!important}
 .chip{width:auto;margin:4px;padding:2px 12px;background:transparent;color:var(--fg);border:1px solid #8886}
 .chip.on{background:var(--ac);color:var(--bg)}
 .item{display:flex;gap:12px} .item img{width:96px;height:96px;object-fit:contain;background:#fff;border-radius:8px;flex:none}
 </style>
 </head>
 <body><main>
+<button type="button" id="gear" aria-label="تنظیمات">⚙️</button>
 <h2>قیمت‌یاب هوشمند</h2>
 <label class="switch"><span>نام کالا</span><input type="checkbox" id="mode" role="switch" aria-label="جستجو با شرح کالا"><i></i><span>شرح کالا</span></label>
 <textarea id="q" rows="3" placeholder="مثلاً: هدفون بلوتوثی انکر Q20i"></textarea>
 <button id="go">جستجو کن</button>
-<details class="card"><summary>⚙️ تنظیمات</summary>
+
+<details class="card" id="filters" hidden><summary>🔎 فیلترها</summary>
+<div>برند</div><div id="brands"></div>
+<div class="row"><input id="min" inputmode="numeric" placeholder="از (تومان)"><input id="max" inputmode="numeric" placeholder="تا (تومان)"></div>
+<div class="row"><select id="source"></select>
+<select id="sort"><option value="cheap">ارزان‌ترین</option><option value="dear">گران‌ترین</option><option value="match">مرتبط‌ترین</option><option value="rate">بیشترین امتیاز</option></select></div>
+<label><input type="checkbox" id="clean" style="width:auto"> حذف نتایج تقریبی و قیمت‌های غیرعادی</label>
+<button type="button" id="reset">پاک کردن فیلترها</button></details>
+<div id="out"></div><div id="list"></div><div id="extra"></div>
+<dialog id="settings" aria-label="تنظیمات">
+<div class="head"><b>تنظیمات</b><button type="button" id="close" aria-label="بستن">✕</button></div>
 <label>تعداد پیشنهادها<input id="count" type="number" min="1" max="50" value="10"></label>
 <label><input type="checkbox" id="ai" checked style="width:auto"> بررسی نتایج با هوش مصنوعی (کندتر)</label>
 <p class="mut">سرویس هوش مصنوعی آنلاین (سازگار با OpenAI)</p>
@@ -46,15 +64,8 @@ summary{cursor:pointer;font-weight:bold}
 <input id="base" dir="ltr" placeholder="https://.../v1" autocapitalize="off">
 <input id="key" dir="ltr" type="password" placeholder="API key" autocomplete="off">
 <input id="model" dir="ltr" placeholder="model" autocapitalize="off">
-<button type="button" id="save">ذخیره و تست اتصال</button><div id="msg" class="mut"></div></details>
-<details class="card" id="filters" hidden><summary>🔎 فیلترها</summary>
-<div>برند</div><div id="brands"></div>
-<div class="row"><input id="min" inputmode="numeric" placeholder="از (تومان)"><input id="max" inputmode="numeric" placeholder="تا (تومان)"></div>
-<div class="row"><select id="source"></select>
-<select id="sort"><option value="cheap">ارزان‌ترین</option><option value="dear">گران‌ترین</option><option value="match">مرتبط‌ترین</option><option value="rate">بیشترین امتیاز</option></select></div>
-<label><input type="checkbox" id="clean" style="width:auto"> حذف نتایج تقریبی و قیمت‌های غیرعادی</label>
-<button type="button" id="reset">پاک کردن فیلترها</button></details>
-<div id="out"></div><div id="list"></div><div id="extra"></div>
+<button type="button" id="save">ذخیره و تست اتصال</button><div id="msg" class="mut"></div>
+</dialog>
 </main>
 <script>
 const out = document.getElementById('out'), btn = document.getElementById('go');
@@ -107,6 +118,9 @@ function buildFilters(){
 $('mode').onchange = () => { $('q').placeholder = $('mode').checked
   ? 'مثلاً: چیزی که تلویزیون را رویش بگذارم و ارتفاعش قابل تنظیم باشد'
   : 'مثلاً: هدفون بلوتوثی انکر Q20i' };
+$('gear').onclick = () => $('settings').showModal();
+$('close').onclick = () => $('settings').close();
+$('settings').onclick = e => { if(e.target === $('settings')) $('settings').close() };
 $('preset').onchange = () => { const o = $('preset').selectedOptions[0];
   $('base').value = o.dataset.base||''; $('model').value = o.dataset.model||''; $('key').value = '' };
 $('save').onclick = async () => {
