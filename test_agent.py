@@ -1,4 +1,5 @@
 """تست آفلاین با پاسخ‌های ساختگی: python test_agent.py"""
+import json
 import unittest
 from unittest import mock
 from pathlib import Path
