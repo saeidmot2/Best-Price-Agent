@@ -31,7 +31,10 @@ def save(v):
     name=str(v.get("name") or "").strip()[:80]; base=str(v.get("base_url") or "").strip().rstrip("/"); model=str(v.get("model") or "").strip()[:160]
     if not name or not model or not base.startswith("https://"): raise ValueError("نام سرویس، مدل و آدرس HTTPS معتبر الزامی است.")
     d=_read(); pid=str(v.get("id") or secrets.token_hex(8)); old=next((p for p in d["providers"] if p["id"]==pid),None)
-    key=str(v.get("api_key") or "").strip() or (old or {}).get("api_key","")
+    key=str(v.get("api_key") or "").strip()
+    if not key and old and old.get("api_key"):
+        if old.get("base_url")!=base: raise ValueError("آدرس سرویس عوض شده است؛ کلید API را دوباره وارد کنید.")
+        key=old["api_key"]
     p={"id":pid,"name":name,"base_url":base,"model":model,"api_key":key,"enabled":bool(v.get("enabled",True)),"kind":str(v.get("kind") or "custom")}
     if old: d["providers"][d["providers"].index(old)]=p
     else: d["providers"].append(p)

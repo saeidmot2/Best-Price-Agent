@@ -438,7 +438,7 @@ async function runSearch(q, stage=null){
   results = []; buildFilters(); render(); extra.replaceChildren();
   out.replaceChildren(el('p','در حال بررسی برند، دسته‌بندی و فروشگاه‌ها…'));
   try{
-    const params=new URLSearchParams({q,mode:'name',ai:$('ai').checked?'1':'0',divar:$('search-divar').checked?'1':'0',sheypoor:$('search-sheypoor').checked?'1':'0'});
+    const params=new URLSearchParams({q,mode:stage==='desc'?'desc':'name',ai:$('ai').checked?'1':'0',divar:$('search-divar').checked?'1':'0',sheypoor:$('search-sheypoor').checked?'1':'0'});
     if(stage) params.set('stage',stage);
     const response=await fetch('/api/search?'+params.toString());
     if(!response.ok) throw new Error('خطای سرور: '+response.status);

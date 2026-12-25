@@ -114,6 +114,11 @@ def counterfeit_reason(*values):
     text = " ".join(str(value or "") for value in values).lower().replace("\u200c", " ")
     text = re.sub(r"[‐‑‒–—-]+", " ", text)
     text = " ".join(text.split())
+    # کالاهای مربوط به کپی‌کردن، تقلبی نیستند.
+    text = re.sub(r"(?:کاغذ|دستگاه|تونر|کارتریج|درام)\s*(?:a[345]\s*)?(?:فتو\s*)?کپی|فتو\s*کپی|کپی\s*برداری|"
+                  r"(?:پرینت(?:ر)?|اسکن(?:ر)?|چاپ|فکس)\s*(?:[،,/]\s*)?(?:و\s*)?کپی", " ", text)
+    if re.search(r"ماکت|مقیاس|دیکست|scale|diecast", text):
+        text = re.sub(r"1\s*[:/：]\s*1(?!\d)", " ", text)
     explicit = (
         r"(?<![\w])(?:فیک|fake|replica|replica\s+grade|clone|counterfeit|بدل|کپی|های\s*کپی|high\s*copy|"
         r"کپی\s*برابر\s*اصل|1\s*[:/：-]\s*1|AAA|grade\s*[abc]|گرید\s*[abc]|"

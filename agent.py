@@ -215,6 +215,21 @@ SERIES_BRANDS = {
 }
 
 
+# نام برندهایی که واژه معمولی فارسی هم هستند.
+AMBIGUOUS_BRANDS = {"سام", "بست", "دل", "میله", "پارس", "گری", "کلور", "شهاب", "بوتان", "کندی",
+                    "گراد", "سارک", "برنس"}
+AMBIGUOUS_HINTS = {"گراد": ("پیراهن", "شلوار", "تیشرت", "کت"), "دل": ("لپتاپ", "لپ تاپ", "laptop", "مانیتور", "کامپیوتر"),
+                   "گری": ("کولر", "اسپلیت"), "بوتان": ("پکیج", "آبگرمکن", "رادیاتور")}
+
+
+def _is_brand_use(brand, text):
+    """برند مبهم فقط وقتی تنها آمده، یا با «برند/مارک» یا کنار دسته کالای خودش، برند حساب می‌شود."""
+    if text.strip() == brand or re.search(rf"(?:برند|مارک)\s+{brand}(?![آ-ی])", text):
+        return True
+    hints = (*BRAND_CATEGORIES.get(brand, ()), *AMBIGUOUS_HINTS.get(brand, ()))
+    return any(re.search(rf"(?<![آ-یa-z]){re.escape(h)}(?![آ-یa-z])", text) for h in hints)
+
+
 def normalize_product_text(value):
     """یکسان‌سازی املای فارسی/انگلیسی، فاصله، نیم‌فاصله و جداکننده‌ها بدون حذف مدل."""
     text = str(value or "").translate(FA).lower().replace("\u200c", " ")
@@ -222,6 +237,8 @@ def normalize_product_text(value):
     aliases = dict(PRODUCT_ALIASES)
     aliases.update({fa: en for fa, en in BRANDS.items()})
     for source, target in sorted(aliases.items(), key=lambda item: len(item[0]), reverse=True):
+        if source in AMBIGUOUS_BRANDS and not _is_brand_use(source, text):
+            continue
         text = re.sub(rf"(?<![A-Za-zآ-ی]){re.escape(source.lower())}(?![A-Za-zآ-ی])", target.lower(), text)
     text = re.sub(r"(?<=[a-z])-(?=\d)|(?<=\d)-(?=[a-z0-9])", "", text)
     return " ".join(text.split())
@@ -280,6 +297,7 @@ def model_of(title):
     text = normalize_product_text(title)
     # علامت + در نام مدل‌هایی مانند S25+ معادل پسوند Plus است.
     text = re.sub(r"(?<=[a-z0-9])\+(?=\s|$|[^a-z0-9])", " plus ", text)
+    text = re.sub(r"(?<![a-z])mini (?:angle )?grinder(?![a-z])", " ", text)
     brand = brand_of(title)
     if brand:
         for part in (brand, BRANDS.get(brand, "")):
@@ -704,6 +722,18 @@ def discover_category(brand, category, include_divar=False, include_sheypoor=Fal
     return {"query": query, "category": category, "brand": brand, "model_choices": picks,
             "results": [], "links": market.get("links", {})}
 
+def _is_bare_query(text, category_aliases):
+    """آیا عبارت فقط از نام دسته و برند تشکیل شده است (بدون مدل یا ویژگی)؟"""
+    rest = f" {normalize_product_text(text)} "
+    # «شارژر آیفون» خودِ کالاست، نه دسته گوشی.
+    if "iphone" in rest and set(rest.split()) - {"iphone", "apple", "گوشی", "موبایل"}:
+        return False
+    terms = {normalize_product_text(t) for t in (*category_aliases, *BRANDS, *BRANDS.values())}
+    for term in sorted(filter(None, terms), key=len, reverse=True):
+        rest = re.sub(rf"(?<![\w]){re.escape(term)}(?![\w])", " ", rest)
+    return not [w for w in re.findall(r"\w+", rest) if w not in STOP and w not in ("برند", "مارک")]
+
+
 def search(description, mode="name", use_ai=True, stage=None, include_divar=False, include_sheypoor=False):
     description = description.strip()[:500]
     by_need = mode == "desc"
@@ -742,6 +772,9 @@ def search(description, mode="name", use_ai=True, stage=None, include_divar=Fals
         category_key = next((value for alias, value in sorted(
             category_aliases.items(), key=lambda item: len(item[0]), reverse=True)
             if re.search(rf"(?<![\w]){re.escape(alias)}(?![\w])", normalized_category)), None)
+    # وقتی کاربر مدل یا ویژگی هم نوشته، به‌جای صفحه انتخاب، مستقیم قیمت‌ها جستجو می‌شوند.
+    if stage in ("brand", "category", "generic_category") and not _is_bare_query(description, category_aliases):
+        stage = None
     if stage in ("category", "generic_category") and category_key and not brand_in_text(description):
         brands = [brand for brand, categories in BRAND_CATEGORIES.items() if category_key in categories]
         return {"query": description, "results": [], "ai_note": None, "errors": {}, "links": {},

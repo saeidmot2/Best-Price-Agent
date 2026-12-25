@@ -17,6 +17,24 @@ def _normalized_words(value):
     return set(text.split()) - ignored
 
 
+_COLORS = {"مشکی", "سفید", "آبی", "قرمز", "سبز", "زرد", "صورتی", "خاکستری", "طوسی", "قهوه", "کرم",
+           "بنفش", "نارنجی", "نقره", "طلایی", "سرمه", "black", "white", "blue", "red", "green"}
+
+
+def _similar_words(words, flagged):
+    """شباهت دو عنوان؛ عنوان خیلی کلی یا رنگ متفاوت «مشابه» حساب نمی‌شود."""
+    if not words or not flagged:
+        return False
+    if words == flagged:
+        return True
+    ours, theirs = words & _COLORS, flagged & _COLORS
+    if ours and theirs and not ours & theirs:
+        return False
+    if len(words & flagged) / max(len(words), len(flagged)) >= 0.7:
+        return True
+    return difflib.SequenceMatcher(None, " ".join(sorted(words)), " ".join(sorted(flagged))).ratio() >= 0.85
+
+
 def _capacity_tokens(value):
     # ارقام فارسی/عربی و نیم‌فاصله را پیش از استخراج ظرفیت استاندارد کن.
     text = agent.normalize_product_text(value).lower().replace("‌", " ")
@@ -160,7 +178,7 @@ def filter_manual_suspicious(result):
             if action == "source":
                 if report.get("source") and str(offer.get("source") or "").casefold() == str(report["source"]).casefold():
                     flagged = set(report.get("words") or [])
-                    if flagged and words and len(words & flagged) / max(1, min(len(words), len(flagged))) >= 0.72:
+                    if _similar_words(words, flagged):
                         blocked = True
                         break
                 continue
@@ -199,9 +217,7 @@ def filter_manual_suspicious(result):
             flagged = set(report.get("words") or _normalized_words(flagged_title))
             if not words or not flagged:
                 continue
-            overlap = len(words & flagged) / max(1, min(len(words), len(flagged)))
-            sequence = difflib.SequenceMatcher(None, " ".join(sorted(words)), " ".join(sorted(flagged))).ratio()
-            similar = overlap >= 0.72 or sequence >= 0.78
+            similar = _similar_words(words, flagged)
             if action == "similar_price":
                 price = int(offer.get("price") or 0)
                 reference = int(report.get("price") or 0)
