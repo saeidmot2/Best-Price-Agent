@@ -297,14 +297,22 @@ def _model_signature(model):
 
 
 def _requested_model(queries, by_need=False):
-    """فقط در جستجوی نام کالا و برای شناسه‌های دارای حرف+عدد، مدل دقیق را اجباری می‌کند."""
+    """زیرمدل صریح را دقیق فیلتر می‌کند؛ مدل مادر مانند S26 خانواده نسخه‌ها را نشان می‌دهد."""
     if by_need or not queries:
         return None
     core = queries[0][0]
     normalized = core.translate(FA).lower().replace("\u200c", " ")
     if not re.search(r"[a-z]{1,}[ -]?\d|\d+[a-z]", normalized):
         return None
-    return _model_signature(model_of(core))
+    model = model_of(core)
+    signature = _model_signature(model)
+    if not signature:
+        return None
+    # S26، S24 و مدل‌های پایه بدون پسوند، خانواده محسوب می‌شوند.
+    # S26 Ultra / S26 FE / S26+ همچنان مدل دقیق هستند.
+    if re.fullmatch(r"[a-z]{1,4}\s*\d{1,4}", signature):
+        return None
+    return signature
 
 
 def rank(queries, offers, limit=80, by_need=False):
@@ -678,7 +686,7 @@ def search(description, mode="name", use_ai=True, stage=None):
             ai_note = "مدل هوش مصنوعی در دسترس نیست؛ نتایج بدون بررسی هوش مصنوعی نمایش داده می‌شوند."
 
     # مدل‌های شاخص برای جستجوهای بدون برند مشخص
-    model_suggestions = summarize_models(results) if not requested_brand else []
+    model_suggestions = summarize_models(results, max_models=None) if not requested_brand else []
 
     # لینک جستجوی دستی برای وقتی که اتصال مستقیم نداریم یا خطا می‌دهد
     q = urllib.parse.quote(query)
