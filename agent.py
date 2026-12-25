@@ -77,6 +77,9 @@ BRANDS = {"سامسونگ": "samsung", "اپل": "apple", "شیائومی": "xia
           "فیلیپس": "philips", "پاناسونیک": "panasonic", "تسکو": "tsco", "نایک": "nike", "آدیداس": "adidas"}
 
 
+NOT_BRAND = set("تنظیم دیواری ایستاده متحرک ثابت تاشو شارژی هوشمند بلوتوثی سیم طرح رنگ تلویزیون میز پایه چرخدار".split())
+
+
 def brand_of(title):
     """نام برند از فهرست؛ وگرنه کلمه قبل از «مدل» که در عنوان‌های فارسی معمولاً برند است."""
     text = " " + " ".join(title.translate(FA).lower().replace("\u200c", " ").split()) + " "
@@ -86,7 +89,7 @@ def brand_of(title):
     words = text.split()
     if "مدل" in words[1:]:
         word = words[words.index("مدل", 1) - 1]
-        if len(word) > 1 and word not in GENERIC and word not in STOP:
+        if len(word) > 1 and word not in GENERIC and word not in STOP and word not in NOT_BRAND:
             return word
     return None
 
