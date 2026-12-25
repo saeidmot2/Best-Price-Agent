@@ -327,5 +327,13 @@ class Test(unittest.TestCase):
             self.assertEqual(result["category"], category)
 
 
+    def test_new_condition_requires_a_standalone_word(self):
+        self.assertEqual(sources.classify_condition("گوشی نوکیا"), "unknown")
+        self.assertEqual(sources.classify_condition("نوع گوشی نوکیا"), "unknown")
+        self.assertEqual(sources.classify_condition("گوشی نو"), "new")
+        self.assertEqual(sources.classify_condition("brand new Nokia phone"), "new")
+        self.assertEqual(sources.classify_condition("گوشی کارکرده نوکیا"), "used")
+
+
 if __name__ == "__main__":
     unittest.main()
