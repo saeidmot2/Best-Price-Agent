@@ -20,6 +20,8 @@ import java.io.FileOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
 
+import org.json.JSONObject;
+
 public class MainActivity extends Activity {
     private FrameLayout root;
     private TextView status;
@@ -82,9 +84,34 @@ public class MainActivity extends Activity {
 
     private final class NativeBridge {
         @JavascriptInterface
-        public String request(String path, String method, String body) {
-            return Python.getInstance().getModule("bootstrap")
-                    .callAttr("request", path, method, body).toString();
+        public void requestAsync(String path, String method, String body, String callbackId) {
+            // Run Python away from the WebView JS thread so loading animations and touch
+            // feedback continue while online sources are being queried.
+            new Thread(() -> {
+                String packet;
+                try {
+                    packet = Python.getInstance().getModule("bootstrap")
+                            .callAttr("request", path, method, body).toString();
+                } catch (Exception error) {
+                    String message = error.getMessage() == null ? "خطای داخلی موتور برنامه" : error.getMessage();
+                    try {
+                        JSONObject bodyJson = new JSONObject().put("error", message);
+                        packet = new JSONObject().put("status", 500).put("body", bodyJson).toString();
+                    } catch (Exception ignored) {
+                        packet = "{\\"status\\":500,\\"body\\":{\\"error\\":\\"خطای داخلی موتور برنامه\\"}}";
+                    }
+                }
+                final String result = packet;
+                final String callback = JSONObject.quote(callbackId);
+                final String encodedResult = JSONObject.quote(result);
+                runOnUiThread(() -> {
+                    if (webView != null) {
+                        webView.evaluateJavascript(
+                                "window.__nativeApiResolve && window.__nativeApiResolve(" +
+                                        callback + "," + encodedResult + ");", null);
+                    }
+                });
+            }, "bestprice-api").start();
         }
     }
 
