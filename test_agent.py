@@ -16,6 +16,11 @@ FAKE = {
 
 
 class Test(unittest.TestCase):
+    def setUp(self):
+        patcher = mock.patch.object(agent, "backend", lambda: None)
+        patcher.start()
+        self.addCleanup(patcher.stop)
+
     def test_pipeline(self):
         with mock.patch.object(sources, "get_json", lambda url, params=None, tag="": FAKE[tag]), \
              mock.patch.dict("os.environ", {}, clear=True):
@@ -68,6 +73,14 @@ class Test(unittest.TestCase):
             self.assertEqual(names, ["تبدیل 3 به 2", "بوشن تبدیلی 3 به 2", "تبدیل 90 به 63"])
         self.assertGreaterEqual(agent.relevance("تبدیل 3 به 2", "تبدیل گالوانیزه 3 به 2 اینچ"), 0.55)
         self.assertLess(agent.relevance("تبدیل 3 به 2", "لوله 2 اینچ گالوانیزه"), 0.55)
+
+    def test_ai_review(self):
+        rows = [{"title": "پایه تلویزیون"}, {"title": "کنترل تلویزیون"}]
+        with mock.patch.object(agent, "llm", lambda *a: "[۱]"):
+            kept, _ = agent.review("پایه", [dict(r) for r in rows])
+        self.assertEqual([o["title"] for o in kept], ["پایه تلویزیون"])
+        with mock.patch.object(agent, "llm", lambda *a: "نمی‌دانم"):
+            self.assertEqual(len(agent.review("پایه", rows)[0]), 2)
 
 
 if __name__ == "__main__":

@@ -34,7 +34,8 @@ summary{cursor:pointer;font-weight:bold}
 <textarea id="q" rows="3" placeholder="مثلاً: هدفون بلوتوثی انکر Q20i"></textarea>
 <button id="go">جستجو کن</button>
 <details class="card"><summary>⚙️ تنظیمات</summary>
-<label>تعداد پیشنهادها<input id="count" type="number" min="1" max="50" value="10"></label></details>
+<label>تعداد پیشنهادها<input id="count" type="number" min="1" max="50" value="10"></label>
+<label><input type="checkbox" id="ai" checked style="width:auto"> بررسی نتایج با هوش مصنوعی (کندتر)</label></details>
 <details class="card" id="filters" hidden><summary>🔎 فیلترها</summary>
 <div>برند</div><div id="brands"></div>
 <div class="row"><input id="min" inputmode="numeric" placeholder="از (تومان)"><input id="max" inputmode="numeric" placeholder="تا (تومان)"></div>
@@ -64,6 +65,7 @@ function card(o){
   body.append(el('div',o.title), el('div',fa(o.price)+' تومان','price'));
   if(o.old_price) body.append(el('s',fa(o.old_price),'mut'));
   body.append(el('div',[o.source,o.seller,o.brand,o.rating&&('امتیاز '+fa(o.rating))].filter(Boolean).join(' · '),'mut'));
+  if(o.ai) body.append(el('div','✅ تأیید هوش مصنوعی','mut'));
   if(o.approx) body.append(el('div','نتیجه تقریبی؛ مدل را بررسی کنید.','mut'));
   if(o.suspicious) body.append(el('div','⚠️ قیمت خیلی پایین‌تر از بقیه؛ مشخصات را بررسی کنید.'));
   body.append(link('مشاهده و خرید ←',o.url)); c.append(body); return c;
@@ -102,7 +104,7 @@ btn.onclick = async () => {
   btn.disabled = true; results = []; buildFilters(); render(); extra.replaceChildren();
   out.replaceChildren(el('p','در حال گشتن فروشگاه‌ها…'));
   try{
-    const d = await (await fetch('/api/search?q='+encodeURIComponent(q)+'&mode='+($('mode').checked?'desc':'name'))).json();
+    const d = await (await fetch('/api/search?q='+encodeURIComponent(q)+'&mode='+($('mode').checked?'desc':'name')+'&ai='+($('ai').checked?1:0))).json();
     out.replaceChildren(el('p','عبارت جستجو: '+d.query,'mut'));
     if(d.suggestions.length){
       const box = el('div','حدس‌ها (برای جستجوی دقیق‌تر لمس کنید):','mut');
@@ -110,7 +112,7 @@ btn.onclick = async () => {
         b.onclick = () => { $('mode').checked = false; $('mode').onchange(); $('q').value = s; btn.click() }; box.append(b) }
       out.append(box);
     }
-    if(d.summary) out.append(el('div',d.summary,'card'));
+    if(d.ai_note) out.append(el('div',d.ai_note,'card'));
     if(!d.results.length) out.append(el('p', d.offline ? 'اتصال به هیچ فروشگاهی برقرار نشد (مشکل شبکه، نه اسم کالا). Termux را از فیلترشکن خارج کنید.' : 'نتیجه‌ای پیدا نشد.'));
     results = d.results; buildFilters(); render();
     const more = el('div',null,'card'); more.append(el('div','جستجوی دستی:'));

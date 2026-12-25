@@ -18,7 +18,8 @@ class Handler(BaseHTTPRequestHandler):
             q = params.get("q", [""])[0].strip()
             if not q:
                 return self.send_error(400)
-            self.reply(json.dumps(agent.search(q, params.get("mode", ["name"])[0]), ensure_ascii=False).encode(), "application/json")
+            self.reply(json.dumps(agent.search(q, params.get("mode", ["name"])[0],
+                                                params.get("ai", ["1"])[0] == "1"), ensure_ascii=False).encode(), "application/json")
         else:
             self.send_error(404)
 
