@@ -42,7 +42,7 @@ class Test(unittest.TestCase):
 
     def test_loose_matching(self):
         q = "گوشی موبایل samsung s 24 fe"
-        self.assertGreaterEqual(agent.relevance(q, "سامسونگ Galaxy S24 FE ظرفیت 256"), 0.55)
+        self.assertGreaterEqual(agent.relevance(q, "سامسونگ Galaxy S24 FE ظرفیت 256GB"), 0.55)
         self.assertLess(agent.relevance(q, "گوشی سامسونگ Galaxy S23 FE"), 0.55)
         self.assertLess(agent.relevance(q, "قاب گوشی سامسونگ S24 FE"), 0.55)
 
@@ -320,14 +320,14 @@ class Test(unittest.TestCase):
         with TemporaryDirectory() as temp:
             with mock.patch.object(server, "REPORTS_FILE", Path(temp) / "manual_suspicious.json"):
                 count = server.save_manual_report({
-                    "title": "گوشی سامسونگ Galaxy S26 Ultra ظرفیت 256 طرح",
+                    "title": "گوشی سامسونگ Galaxy S26 Ultra ظرفیت 256GB طرح",
                     "url": "https://example.com/fake"
                 })
                 self.assertEqual(count, 1)
                 result = {"results": [
-                    {"title": "گوشی سامسونگ Galaxy S26 Ultra ظرفیت 256 طرح", "url": "https://example.com/fake"},
+                    {"title": "گوشی سامسونگ Galaxy S26 Ultra ظرفیت 256GB طرح", "url": "https://example.com/fake"},
                     {"title": "Samsung Galaxy S26 Ultra 256GB طرح", "url": "https://example.com/copy"},
-                    {"title": "گوشی سامسونگ Galaxy S26 Ultra ظرفیت 512", "url": "https://example.com/legit"},
+                    {"title": "گوشی سامسونگ Galaxy S26 Ultra ظرفیت 512GB", "url": "https://example.com/legit"},
                     {"title": "هدفون انکر Q20i", "url": "https://example.com/headphone"}
                 ]}
                 filtered = server.filter_manual_suspicious(result)
@@ -343,10 +343,10 @@ class Test(unittest.TestCase):
 
     def test_exact_model_filter_separates_phone_variants(self):
         rows = [
-            sources.offer("نمونه", "گوشی سامسونگ Galaxy S26 Ultra ظرفیت 256", 90000000, "https://example.com/ultra"),
-            sources.offer("نمونه", "گوشی سامسونگ Galaxy S26 ظرفیت 256", 70000000, "https://example.com/base"),
-            sources.offer("نمونه", "گوشی سامسونگ Galaxy S26 FE ظرفیت 256", 60000000, "https://example.com/fe"),
-            sources.offer("نمونه", "گوشی سامسونگ Galaxy S25 Ultra ظرفیت 256", 50000000, "https://example.com/older"),
+            sources.offer("نمونه", "گوشی سامسونگ Galaxy S26 Ultra ظرفیت 256GB", 90000000, "https://example.com/ultra"),
+            sources.offer("نمونه", "گوشی سامسونگ Galaxy S26 ظرفیت 256GB", 70000000, "https://example.com/base"),
+            sources.offer("نمونه", "گوشی سامسونگ Galaxy S26 FE ظرفیت 256GB", 60000000, "https://example.com/fe"),
+            sources.offer("نمونه", "گوشی سامسونگ Galaxy S25 Ultra ظرفیت 256GB", 50000000, "https://example.com/older"),
             sources.offer("نمونه", "گوشی سامسونگ طرح S26 Ultra", 1000000, "https://example.com/replica"),
         ]
         ultra = agent.rank([("گوشی سامسونگ Galaxy S26 Ultra", "")], rows)
@@ -366,7 +366,7 @@ class Test(unittest.TestCase):
         rows = [
             sources.offer("نمونه", "گوشی سامسونگ Galaxy S26 Ultra فیک", 5000000, "https://example.com/fake"),
             sources.offer("نمونه", "گوشی طرح سامسونگ S26 Ultra", 6000000, "https://example.com/replica"),
-            sources.offer("نمونه", "گوشی سامسونگ Galaxy S26 Ultra ظرفیت 256", 90000000, "https://example.com/real"),
+            sources.offer("نمونه", "گوشی سامسونگ Galaxy S26 Ultra ظرفیت 256GB", 90000000, "https://example.com/real"),
         ]
         self.assertTrue(rows[0]["counterfeit"])
         self.assertTrue(rows[1]["counterfeit"])
@@ -396,10 +396,10 @@ class Test(unittest.TestCase):
 
     def test_extreme_price_gap_is_flagged_with_only_two_same_model_offers(self):
         rows = [
-            sources.offer("فروشگاه معتبر", "گوشی سامسونگ Galaxy S26 Ultra ظرفیت 256", 100000000, "https://example.com/genuine"),
-            sources.offer("فروشنده ناشناس", "گوشی سامسونگ Galaxy S26 Ultra ظرفیت 256", 30000000, "https://example.com/clone"),
+            sources.offer("فروشگاه معتبر", "گوشی سامسونگ Galaxy S26 Ultra ظرفیت 256GB", 100000000, "https://example.com/genuine"),
+            sources.offer("فروشنده ناشناس", "گوشی سامسونگ Galaxy S26 Ultra ظرفیت 256GB", 30000000, "https://example.com/clone"),
         ]
-        ranked = agent.rank([("گوشی سامسونگ Galaxy S26 Ultra ظرفیت 256", "")], rows)
+        ranked = agent.rank([("گوشی سامسونگ Galaxy S26 Ultra ظرفیت 256GB", "")], rows)
         by_url = {item["url"]: item for item in ranked}
         self.assertFalse(by_url["https://example.com/genuine"]["suspicious"])
         self.assertTrue(by_url["https://example.com/clone"]["suspicious"])
