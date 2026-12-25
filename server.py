@@ -31,7 +31,7 @@ class Handler(BaseHTTPRequestHandler):
 
 if __name__ == "__main__":
     host = "0.0.0.0" if "--lan" in sys.argv else "127.0.0.1"
-    for port in range(int(os.getenv("PORT", "8000")), 65536):
+    for port in range(int(os.getenv("PORT", "8765")), 65536):
         try:
             server = ThreadingHTTPServer((host, port), Handler)
             break
