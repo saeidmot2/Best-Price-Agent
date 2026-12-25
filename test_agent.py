@@ -93,6 +93,15 @@ class Test(unittest.TestCase):
         self.assertIn("پاور بانک", [x["category"] for x in result["brand_categories"]])
         self.assertIn("هندزفری", [x["category"] for x in result["brand_categories"]])
 
+    def test_brand_category_lists_are_comprehensive(self):
+        sony = [x["category"] for x in agent.brand_categories("سونی")]
+        samsung = [x["category"] for x in agent.brand_categories("سامسونگ")]
+        self.assertIn("تلویزیون", sony)
+        self.assertIn("کنسول بازی", sony)
+        self.assertGreater(len(sony), 4)
+        self.assertIn("تلویزیون", samsung)
+        self.assertGreater(len(samsung), 4)
+
     def test_anker_powerbank_model_discovery(self):
         fake_market = {"results": [], "links": {}}
         with mock.patch.object(agent, "search", return_value=fake_market):
