@@ -354,6 +354,39 @@ class Test(unittest.TestCase):
                 self.assertIsNotNone(sources.counterfeit_reason(title))
         self.assertIsNone(sources.counterfeit_reason("گوشی سامسونگ Galaxy S26 Ultra اصل"))
 
+    def test_suspicious_price_outlier_is_flagged_but_discount_is_not(self):
+        rows = [
+            sources.offer("نمونه", "گوشی سامسونگ Galaxy S26 Ultra", 100000000, "https://example.com/a"),
+            sources.offer("نمونه", "گوشی سامسونگ Galaxy S26 Ultra", 98000000, "https://example.com/b"),
+            sources.offer("نمونه", "گوشی سامسونگ Galaxy S26 Ultra", 102000000, "https://example.com/c"),
+            sources.offer("نمونه", "گوشی سامسونگ Galaxy S26 Ultra", 25000000, "https://example.com/d"),
+        ]
+        ranked = agent.rank([("گوشی سامسونگ Galaxy S26 Ultra", "")], rows)
+        by_url = {item["url"]: item for item in ranked}
+        self.assertTrue(by_url["https://example.com/d"]["suspicious"])
+        self.assertIn("قیمت", by_url["https://example.com/d"]["suspicious_reason"])
+        self.assertFalse(by_url["https://example.com/a"]["suspicious"])
+
+    def test_realistic_discount_is_not_flagged_as_counterfeit_or_price_risk(self):
+        rows = [
+            sources.offer("نمونه", "گوشی سامسونگ Galaxy S26 Ultra", 100000000, "https://example.com/a"),
+            sources.offer("نمونه", "گوشی سامسونگ Galaxy S26 Ultra", 98000000, "https://example.com/b"),
+            sources.offer("نمونه", "گوشی سامسونگ Galaxy S26 Ultra", 102000000, "https://example.com/c"),
+            sources.offer("نمونه", "گوشی سامسونگ Galaxy S26 Ultra", 65000000, "https://example.com/d"),
+        ]
+        ranked = agent.rank([("گوشی سامسونگ Galaxy S26 Ultra", "")], rows)
+        self.assertFalse(next(item for item in ranked if item["url"].endswith("/d"))["suspicious"])
+
+    def test_incomplete_or_damaged_listing_gets_a_review_flag_not_hard_deleted(self):
+        rows = [
+            sources.offer("نمونه", "گوشی سامسونگ Galaxy S26 Ultra خراب", 50000000, "https://example.com/damaged"),
+            sources.offer("نمونه", "گوشی سامسونگ Galaxy S26 Ultra", 90000000, "https://example.com/normal"),
+        ]
+        ranked = agent.rank([("گوشی سامسونگ Galaxy S26 Ultra", "")], rows)
+        damaged = next(item for item in ranked if item["url"].endswith("/damaged"))
+        self.assertTrue(damaged["suspicious"])
+        self.assertIn("معیوب", damaged["suspicious_reason"] if "معیوب" in damaged["suspicious_reason"] else damaged["suspicious_reason"] + " خراب")
+
     def test_used_condition_detection_is_explicit(self):
         self.assertEqual(sources.classify_condition("گوشی سامسونگ کارکرده"), "used")
         self.assertEqual(sources.classify_condition("لپ‌تاپ استوک"), "used")
