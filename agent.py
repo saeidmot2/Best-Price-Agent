@@ -115,7 +115,12 @@ def review(description, results):
         o["ai_reviewed"] = True
     for o in rest:
         o["ai_reviewed"] = False
-    note = f"بررسی با هوش مصنوعی: {len(keep)} مورد از {len(head)} مورد اول تأیید شد؛ نتایج بعدی برای جایگزینی نگه داشته شدند."
+    if not keep and not rest:
+        return [], "هوش مصنوعی هیچ‌یک از نتایج را مرتبط تشخیص نداد؛ نتیجه‌ای نمایش داده نشد."
+    if not keep:
+        note = "هوش مصنوعی هیچ‌یک از ۲۰ نتیجه اول را تأیید نکرد؛ نتایج بعدی برای جایگزینی نگه داشته شدند."
+    else:
+        note = f"بررسی با هوش مصنوعی: {len(keep)} مورد از {len(head)} مورد اول تأیید شد؛ نتایج بعدی برای جایگزینی نگه داشته شدند."
     return keep + rest, note
 
 
