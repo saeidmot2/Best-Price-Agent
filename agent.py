@@ -301,7 +301,7 @@ def _canonical_model_brand(offer, model, signature):
     brand = title_brand or (raw_brand if raw_brand and raw_brand not in ("سایر", "Other", "other") else None)
     # خانواده Galaxy S سامسونگ با شناسه S + شماره و پسوندهای شناخته‌شده قابل تشخیص است؛
     # از این قاعده برای مدل‌های عمومی/مبهم استفاده نمی‌کنیم.
-    if not brand and re.fullmatch(r"s\\d{2,3}(?:fe|plus|max|ultra|[a-z]{1,5})?", signature or ""):
+    if not brand and re.fullmatch(r"s\d{2,3}(?:fe|plus|max|ultra|[a-z]{1,5})?", signature or ""):
         brand = "سامسونگ"
     return brand or "سایر"
 
