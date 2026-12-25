@@ -35,7 +35,7 @@ dialog input,dialog select{background:var(--bg);margin-top:6px}
 .tv-refinements{margin-top:12px;padding:12px}.filter-group{display:flex;flex-wrap:wrap;gap:2px;margin:3px 0 9px}.filter-actions{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}.model-choice.on{border-color:var(--ac);outline:1px solid var(--ac)}
 .item{display:flex;gap:12px;color:var(--fg)} .item>div{flex:1;min-width:0;color:var(--fg);overflow-wrap:anywhere} .item img{width:96px;height:96px;object-fit:contain;background:#fff;border-radius:8px;flex:none}
 .model-choice{display:flex;align-items:center;gap:10px;text-align:right;white-space:normal;min-height:72px;margin:6px 0;padding:7px 10px;background:var(--card);color:var(--fg);border:1px solid var(--border)}.model-choice img{width:62px;height:62px;object-fit:contain;background:#fff;border-radius:8px;flex:none}.model-choice .model-info{display:flex;flex-direction:column;min-width:0}.model-choice small{font-weight:normal;color:var(--mut);font-size:.82em}
-.used-badge{display:inline-block;background:#dc2626;color:#fff;border-radius:6px;padding:1px 9px;margin-top:6px;font-size:.82em;font-weight:bold}
+#provider-list .card{min-width:0;overflow:hidden}#provider-list .provider-status{display:block;max-width:100%;min-width:0;white-space:pre-wrap;overflow-wrap:anywhere;word-break:break-word;direction:rtl;text-align:right;line-height:1.7;padding:8px;margin-top:8px;border:1px solid var(--border);border-radius:8px;background:var(--bg)}.used-badge{display:inline-block;background:#dc2626;color:#fff;border-radius:6px;padding:1px 9px;margin-top:6px;font-size:.82em;font-weight:bold}
 #report-menu{position:fixed;z-index:20;display:none;min-width:220px;max-width:calc(100vw - 24px);max-height:calc(100vh - 24px);overflow-y:auto;padding:8px;background:var(--card);border:1px solid var(--border);border-radius:12px;box-shadow:0 8px 28px #0007}#report-menu button{margin:0;text-align:right;background:var(--card);color:var(--fg)}.item{user-select:none;-webkit-user-select:none;touch-action:pan-y}
 </style>
 </head>
@@ -278,14 +278,14 @@ async function loadProviders(){
     target.replaceChildren(...rows.map(p=>{
       const box=el('div',null,'card');
       box.append(el('b',p.name+(p.id===d.active_id?' · سرویس فعال':'')));
-      box.append(el('div',p.base_url,'mut'),el('div','مدل: '+p.model+' · کلید: '+(p.has_key?'ثبت شده':'ثبت نشده'),'mut'));
+      box.append(el('div',p.base_url,'mut'),el('div','مدل: '+p.model+' · کلید: '+(p.has_key?'ثبت شده':'ثبت نشده'),'mut')); const status=el('div','آماده آزمایش','provider-status mut'); status.setAttribute('role','status'); status.setAttribute('aria-live','polite'); box.append(status);
       const edit=el('button','ویرایش'); edit.onclick=()=>{editingProviderId=p.id;$('provider-name').value=p.name;$('provider-base').value=p.base_url;$('provider-model').value=p.model;$('provider-key').value='';$('provider-msg').textContent='';$('provider-save').textContent='ذخیره تغییرات';$('provider-settings').open=true;$('provider-name').focus()};
       const activate=el('button',p.id===d.active_id?'فعال':'فعال‌سازی');
       activate.disabled=p.id===d.active_id; activate.onclick=()=>providerAction('/api/providers/activate',p.id);
       const test=el('button','آزمایش اتصال'); test.onclick=async()=>{
-        test.disabled=true; test.textContent='در حال آزمایش…'; $('provider-msg').textContent='در حال اتصال به '+p.name+' و دریافت پاسخ از مدل…';
-        try{await providerAction('/api/providers/test',p.id);}
-        catch(e){$('provider-msg').textContent='آزمایش اتصال ناموفق بود: '+e.message;}
+        test.disabled=true; test.textContent='در حال آزمایش…'; status.textContent='در حال اتصال به '+p.name+' و دریافت پاسخ از مدل…'; status.style.color='var(--mut)';
+        try{const result=await providerAction('/api/providers/test',p.id); status.textContent='✓ '+(result.message||'اتصال موفق بود.'); status.style.color='#15803d';}
+        catch(e){status.textContent='✕ آزمایش اتصال ناموفق بود: '+e.message; status.style.color='#dc2626';}
         finally{test.disabled=false;test.textContent='آزمایش اتصال'}
       };
       const models=el('button','دریافت مدل‌ها'); models.onclick=async()=>{
