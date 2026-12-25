@@ -14,6 +14,12 @@ button{background:var(--ac);color:var(--bg);border:0;margin-top:8px;font-weight:
 .card{background:var(--card);border-radius:12px;padding:12px;margin-top:12px}
 .price{font-size:1.25em;font-weight:bold;color:var(--ac)} .mut{color:var(--mut);font-size:.9em}
 a{color:var(--ac)}
+input,select{font:inherit;box-sizing:border-box;width:100%;padding:8px;border-radius:8px;border:1px solid #8886;background:var(--card);color:var(--fg)}
+summary{cursor:pointer;font-weight:bold}
+.row{display:flex;gap:8px;margin-top:8px} .row>*{flex:1;min-width:0}
+.chip{width:auto;margin:4px;padding:2px 12px;background:transparent;color:var(--fg);border:1px solid #8886}
+.chip.on{background:var(--ac);color:var(--bg)}
+.item{display:flex;gap:12px} .item img{width:96px;height:96px;object-fit:contain;background:#fff;border-radius:8px;flex:none}
 </style>
 </head>
 <body><main>
@@ -22,34 +28,81 @@ a{color:var(--ac)}
 <button id="go">جستجو کن</button>
 <button id="cam" type="button">📷 جستجو با عکس</button>
 <input id="photo" type="file" accept="image/*" hidden>
-<div id="out"></div>
+<details class="card"><summary>⚙️ تنظیمات</summary>
+<label>تعداد پیشنهادها<input id="count" type="number" min="1" max="50" value="10"></label></details>
+<details class="card" id="filters" hidden><summary>🔎 فیلترها</summary>
+<div>برند</div><div id="brands"></div>
+<div class="row"><input id="min" inputmode="numeric" placeholder="از (تومان)"><input id="max" inputmode="numeric" placeholder="تا (تومان)"></div>
+<div class="row"><select id="source"></select>
+<select id="sort"><option value="cheap">ارزان‌ترین</option><option value="dear">گران‌ترین</option><option value="match">مرتبط‌ترین</option><option value="rate">بیشترین امتیاز</option></select></div>
+<label><input type="checkbox" id="clean" style="width:auto"> حذف نتایج تقریبی و قیمت‌های غیرعادی</label>
+<button type="button" id="reset">پاک کردن فیلترها</button></details>
+<div id="out"></div><div id="list"></div><div id="extra"></div>
 </main>
 <script>
 const out = document.getElementById('out'), btn = document.getElementById('go');
 function el(tag, text, cls){const e=document.createElement(tag); if(text!=null)e.textContent=text; if(cls)e.className=cls; return e}
 function link(text, url){const a=el('a',text); if(/^https?:\/\//.test(url)){a.href=url;a.target='_blank';a.rel='noopener'} return a}
 const fa = n => n.toLocaleString('fa-IR');
+const $ = id => document.getElementById(id), list = $('list'), extra = $('extra');
+let results = [], picked = new Set();
+try{ $('count').value = localStorage.getItem('count') || 10 }catch(e){}
+$('count').oninput = () => { try{ localStorage.setItem('count', $('count').value) }catch(e){} render() };
+// عدد فارسی، عربی یا انگلیسی با جداکننده
+const num = id => Number($(id).value.replace(/[۰-۹٠-٩]/g, d => d.charCodeAt(0) & 15).replace(/[^0-9]/g,''));
+
+function card(o){
+  const c = el('div',null,'card item'), body = el('div');
+  if(/^https:\/\//.test(o.image||'')){
+    const i = el('img'); i.loading='lazy'; i.referrerPolicy='no-referrer'; i.alt=''; i.onerror=()=>i.remove(); i.src=o.image; c.append(i);
+  }
+  body.append(el('div',o.title), el('div',fa(o.price)+' تومان','price'));
+  if(o.old_price) body.append(el('s',fa(o.old_price),'mut'));
+  body.append(el('div',[o.source,o.seller,o.brand,o.rating&&('امتیاز '+fa(o.rating))].filter(Boolean).join(' · '),'mut'));
+  if(o.approx) body.append(el('div','نتیجه تقریبی؛ مدل را بررسی کنید.','mut'));
+  if(o.suspicious) body.append(el('div','⚠️ قیمت خیلی پایین‌تر از بقیه؛ مشخصات را بررسی کنید.'));
+  body.append(link('مشاهده و خرید ←',o.url)); c.append(body); return c;
+}
+
+function render(){
+  const min = num('min'), max = num('max'), src = $('source').value, sort = $('sort').value;
+  const found = results.filter(o => (!picked.size || picked.has(o.brand||'سایر')) && (!min || o.price>=min)
+    && (!max || o.price<=max) && (!src || o.source===src) && (!$('clean').checked || (!o.approx && !o.suspicious)));
+  const by = {cheap:(a,b)=>a.suspicious-b.suspicious || a.price-b.price, dear:(a,b)=>b.price-a.price,
+              match:(a,b)=>b.score-a.score || a.price-b.price, rate:(a,b)=>(b.rating||0)-(a.rating||0)};
+  const n = Math.max(1, Math.min(50, Number($('count').value)||10));
+  list.replaceChildren(...found.sort(by[sort]).slice(0,n).map(card));
+  if(results.length) list.prepend(el('p', fa(Math.min(n,found.length))+' مورد از '+fa(found.length),'mut'));
+}
+
+function buildFilters(){
+  picked = new Set(); $('min').value = $('max').value = ''; $('clean').checked = false; $('sort').value = 'cheap';
+  const counts = {}; for(const o of results){ const b = o.brand||'سایر'; counts[b] = (counts[b]||0)+1 }
+  $('brands').replaceChildren(...Object.entries(counts).sort((a,b)=>b[1]-a[1]).map(([b,c])=>{
+    const chip = el('button', b+' ('+fa(c)+')', 'chip'); chip.type='button';
+    chip.onclick = () => { picked.has(b) ? picked.delete(b) : picked.add(b); chip.classList.toggle('on'); render() };
+    return chip;
+  }));
+  $('source').replaceChildren(new Option('همه فروشگاه‌ها',''), ...[...new Set(results.map(o=>o.source))].map(s=>new Option(s,s)));
+  $('filters').hidden = !results.length;
+}
+for(const id of ['min','max','source','sort','clean']) $(id).oninput = render;
+$('reset').onclick = () => { buildFilters(); render() };
+
 btn.onclick = async () => {
-  const q = document.getElementById('q').value.trim(); if(!q) return;
-  btn.disabled = true; out.replaceChildren(el('p','در حال گشتن فروشگاه‌ها…'));
+  const q = $('q').value.trim(); if(!q) return;
+  btn.disabled = true; results = []; buildFilters(); render(); extra.replaceChildren();
+  out.replaceChildren(el('p','در حال گشتن فروشگاه‌ها…'));
   try{
     const d = await (await fetch('/api/search?q='+encodeURIComponent(q))).json();
     out.replaceChildren(el('p','عبارت جستجو: '+d.query,'mut'));
     if(d.summary) out.append(el('div',d.summary,'card'));
-    if(!d.results.length) out.append(el('p', d.offline ? 'اتصال به هیچ فروشگاهی برقرار نشد (مشکل شبکه، نه اسم کالا). فیلترشکن را خاموش کنید و دوباره جستجو کنید.' : 'نتیجه‌ای پیدا نشد.'));
-    for(const o of d.results){
-      const c = el('div',null,'card');
-      c.append(el('div',o.title), el('div',fa(o.price)+' تومان','price'));
-      if(o.old_price) c.append(el('s',fa(o.old_price),'mut'));
-      c.append(el('div',[o.source,o.seller,o.rating&&('امتیاز '+fa(o.rating))].filter(Boolean).join(' · '),'mut'));
-      if(o.approx) c.append(el('div','نتیجه تقریبی؛ مدل را بررسی کنید.','mut'));
-      if(o.suspicious) c.append(el('div','⚠️ قیمت خیلی پایین‌تر از بقیه؛ مشخصات را بررسی کنید.'));
-      c.append(link('مشاهده و خرید ←',o.url)); out.append(c);
-    }
+    if(!d.results.length) out.append(el('p', d.offline ? 'اتصال به هیچ فروشگاهی برقرار نشد (مشکل شبکه، نه اسم کالا). Termux را از فیلترشکن خارج کنید.' : 'نتیجه‌ای پیدا نشد.'));
+    results = d.results; buildFilters(); render();
     const more = el('div',null,'card'); more.append(el('div','جستجوی دستی:'));
     for(const [n,u] of Object.entries(d.links)) more.append(link(n,u), el('br'));
-    out.append(more);
-    for(const [n,m] of Object.entries(d.errors)) out.append(el('div',n+': '+m,'mut'));
+    extra.append(more);
+    for(const [n,m] of Object.entries(d.errors)) extra.append(el('div',n+': '+m,'mut'));
   }catch(e){out.replaceChildren(el('p','خطا: '+e.message))}
   btn.disabled = false;
 };

@@ -36,6 +36,21 @@ def walk(node):
             yield from walk(x)
 
 
+def image_of(node):
+    """اولین آدرس https داخل ساختار عکس (شکل آن در هر فروشگاه فرق دارد)."""
+    if isinstance(node, str):
+        return node if node.startswith("https://") else None
+    if isinstance(node, dict):
+        node = [node[k] for k in ("main", "url", "MEDIUM", "md", "SMALL", "sm", "original") if k in node] \
+            or list(node.values())
+    if isinstance(node, list):
+        for x in node:
+            found = image_of(x)
+            if found:
+                return found
+    return None
+
+
 def offer(source, title, price, url, **extra):
     return {"source": source, "title": title, "price": int(price), "url": url,
             "seller": extra.get("seller"), "rating": extra.get("rating"),
@@ -64,7 +79,8 @@ def digikala(q):
             seller=(variant.get("seller") or {}).get("title"),
             rating=round(rating["rate"] / 20, 1) if rating.get("rate") else None,
             votes=rating.get("count"),
-            old_price=rrp // 10 if rrp > price["selling_price"] else None))
+            old_price=rrp // 10 if rrp > price["selling_price"] else None,
+            image=image_of(d.get("images"))))
     return out
 
 
@@ -77,7 +93,7 @@ def torob(q):
             continue
         out.append(offer("ترب", p.get("name1", ""), p["price"],  # تومان
                          urllib.parse.urljoin("https://torob.com", p["web_client_absolute_url"]),
-                         seller=p.get("shop_text"), image=p.get("image_url"),
+                         seller=p.get("shop_text"), image=image_of(p.get("image_url")),
                          key=p.get("random_key")))
     return out
 
@@ -106,7 +122,7 @@ def basalam(q):
         out.append(offer("باسلام", title, price // 10,  # ریال -> تومان
                          f"https://basalam.com/p/{p['id']}",
                          seller=vendor.get("name"), rating=rating.get("average"),
-                         votes=rating.get("count")))
+                         votes=rating.get("count"), image=image_of(p.get("photo"))))
     return out
 
 

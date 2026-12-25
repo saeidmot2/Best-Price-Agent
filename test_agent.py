@@ -51,6 +51,12 @@ class Test(unittest.TestCase):
             self.assertEqual(agent.make_query("هدفون انکر Q20i"), "هدفون انکر Q20i")
             self.assertEqual(agent.make_query("خرید گوشی سامسونگ S24 FE"), "گوشی سامسونگ S24 FE")
 
+    def test_brand_and_image(self):
+        self.assertEqual(agent.brand_of("گوشی موبایل Samsung Galaxy S24"), "سامسونگ")
+        self.assertEqual(agent.brand_of("کفش ورزشی ملی مدل آرین"), "ملی")
+        self.assertIsNone(agent.brand_of("دلستر خانواده"))
+        self.assertEqual(sources.image_of({"main": {"url": ["https://a/b.jpg"]}}), "https://a/b.jpg")
+
 
 if __name__ == "__main__":
     unittest.main()
