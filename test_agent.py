@@ -71,6 +71,16 @@ class Test(unittest.TestCase):
         self.assertEqual(models[0]["cheapest_price"], 230)
         self.assertEqual(models[0]["offer_count"], 2)
 
+    def test_search_keeps_only_explicit_brand(self):
+        rows = [
+            sources.offer("نمونه", "گوشی Samsung Galaxy S24", 1000, "https://example.com/samsung"),
+            sources.offer("نمونه", "گوشی Xiaomi Redmi Note 13", 800, "https://example.com/xiaomi"),
+        ]
+        with mock.patch.dict(sources.SOURCES, {"نمونه": lambda q: rows}, clear=True):
+            result = agent.search("گوشی سامسونگ", use_ai=False)
+        self.assertEqual(result["requested_brand"], "سامسونگ")
+        self.assertTrue(all(o["brand"] == "سامسونگ" for o in result["results"]))
+
     def test_explicit_brand_is_reported(self):
         self.assertEqual(agent.brand_in_text("قیمت گوشی سامسونگ"), "سامسونگ")
         self.assertEqual(agent.brand_in_text("هدفون anker"), "انکر")
