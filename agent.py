@@ -71,7 +71,8 @@ def make_query(description):
                  "تبدیل کن. فقط همان عبارت را بنویس.", description)
     if answer:
         return answer.strip(' "«»\n')[:80]
-    return " ".join(tokens(description)[:8])
+    words = [w for w in description.split() if w.strip("،,.!؟?").replace("ي", "ی") not in STOP]
+    return " ".join(words[:8]) or description
 
 
 def relevance(query, title):

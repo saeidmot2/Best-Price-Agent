@@ -46,6 +46,11 @@ class Test(unittest.TestCase):
              mock.patch.object(agent, "llm", lambda *a: "«هدفون انکر Q20i»"):
             self.assertEqual(agent.identify("data:image/jpeg;base64,AA"), {"query": "هدفون انکر Q20i"})
 
+    def test_query_keeps_model_name(self):
+        with mock.patch.object(agent, "setting", lambda n: None):
+            self.assertEqual(agent.make_query("هدفون انکر Q20i"), "هدفون انکر Q20i")
+            self.assertEqual(agent.make_query("خرید گوشی سامسونگ S24 FE"), "گوشی سامسونگ S24 FE")
+
 
 if __name__ == "__main__":
     unittest.main()

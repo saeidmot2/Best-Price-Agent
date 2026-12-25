@@ -1,6 +1,6 @@
 """اتصال به فروشگاه‌ها. همه قیمت‌ها به «تومان» برگردانده می‌شوند.
 این APIها رسمی و مستند نیستند و ممکن است تغییر کنند؛ با DEBUG=1 پاسخ خام ذخیره می‌شود."""
-import http.cookiejar, json, os, urllib.parse, urllib.request
+import http.cookiejar, json, os, urllib.error, urllib.parse, urllib.request
 
 UA = "Mozilla/5.0 (Linux; Android 13) AppleWebKit/537.36 Chrome/124 Mobile Safari/537.36"
 _opener = urllib.request.build_opener(urllib.request.ProxyHandler({}), urllib.request.HTTPCookieProcessor(http.cookiejar.CookieJar()))
@@ -10,8 +10,16 @@ def get_json(url, params=None, tag="raw"):
     if params:
         url += "?" + urllib.parse.urlencode(params)
     req = urllib.request.Request(url, headers={"User-Agent": UA, "Accept": "application/json"})
-    with _opener.open(req, timeout=15) as r:
-        body = r.read().decode("utf-8", "replace")
+    for attempt in (1, 2):
+        try:
+            with _opener.open(req, timeout=15) as r:
+                body = r.read().decode("utf-8", "replace")
+            break
+        except urllib.error.HTTPError:
+            raise
+        except OSError:
+            if attempt == 2:
+                raise
     if os.getenv("DEBUG"):
         with open(f"debug_{tag}.json", "w", encoding="utf-8") as f:
             f.write(body)
