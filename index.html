@@ -25,7 +25,7 @@ summary{cursor:pointer;font-weight:bold}
 .switch i::after{content:"";position:absolute;top:3px;right:3px;width:20px;height:20px;border-radius:50%;background:#fff;transition:.2s}
 .switch input:checked+i{background:var(--ac)} .switch input:checked+i::after{right:25px}
 .switch input:focus-visible+i{outline:2px solid var(--ac)}
-.mode-row{display:flex;align-items:center;gap:48px;direction:ltr;margin:8px 0 10px}.mode-row .switch{flex:1;justify-content:flex-end;direction:rtl;margin:0;min-width:0}#gear{flex:none;width:48px;height:48px;border-radius:50%;padding:0;margin:0;font-size:24px;box-shadow:0 3px 10px #0003;z-index:5}
+.mode-row{display:flex;align-items:center;justify-content:space-between;gap:0;direction:ltr;width:100%;box-sizing:border-box;margin:8px 0 10px}.mode-row .switch{flex:0 1 auto;justify-content:flex-end;direction:rtl;margin:0;min-width:0}#gear{flex:none;width:48px;height:48px;border-radius:50%;padding:0;margin:0;font-size:24px;box-shadow:0 3px 10px #0003;z-index:5}
 dialog{position:fixed;left:50%;right:auto;top:50%;bottom:auto;transform:translate(-50%,-50%);margin:0;width:min(420px,calc(100vw - 32px));max-height:calc(100dvh - 32px);overflow-x:hidden;overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;touch-action:pan-y;box-sizing:border-box;border:0;border-radius:16px;padding:16px;background:var(--card);color:var(--fg);box-shadow:0 8px 30px #0008}
 dialog::backdrop{background:#0002}
 body.settings-open{overflow:hidden;overscroll-behavior:none;touch-action:none}
