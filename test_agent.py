@@ -102,6 +102,25 @@ class Test(unittest.TestCase):
             result = agent.search(query, stage="category", use_ai=False)
             self.assertEqual(result["discovery_type"], "category_brands")
 
+    def test_iranian_shoe_and_leather_brands_are_suggested(self):
+        for query, category, expected in (
+            ("کفش", "کفش", ("کفش ملی", "شیفر", "پاما", "چرم مشهد", "نوین چرم")),
+            ("کفش چرم", "کفش چرم", ("چرم مشهد", "مارال چرم", "درسا", "چرم آرا", "چرم وحید")),
+        ):
+            result = agent.search(query, stage="category", use_ai=False)
+            self.assertEqual(result["discovery_type"], "category_brands")
+            self.assertEqual(result["category"], category)
+            brands = [item["brand"] for item in result["brand_choices"]]
+            for brand in expected:
+                self.assertIn(brand, brands)
+
+    def test_iranian_clothing_brands_are_suggested(self):
+        result = agent.search("لباس", stage="category", use_ai=False)
+        self.assertEqual(result["category"], "پوشاک")
+        brands = [item["brand"] for item in result["brand_choices"]]
+        for brand in ("هاکوپیان", "بادی اسپینر", "گراد", "سله بن", "سارک", "تولیکا", "آر ان اس"):
+            self.assertIn(brand, brands)
+
     def test_generic_categories_build_brand_lists_from_shared_taxonomy(self):
         for query, category, expected in (
             ("گوشی", "گوشی", ("سامسونگ", "شیائومی", "اپل")),
