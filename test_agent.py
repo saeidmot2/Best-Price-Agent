@@ -136,6 +136,32 @@ class Test(unittest.TestCase):
             self.assertEqual(len(agent.review("پایه", rows)[0]), 2)
 
 
+
+    def test_sheypoor_public_search_normalizes_listings(self):
+        payload = {"data": [
+            {"type": "listingGroup", "items": [
+                {"id": "123", "attributes": {
+                    "title": "گوشی سامسونگ کارکرده",
+                    "url": "/v/phone-123.html",
+                    "price": [{"label": "قیمت", "amount": "25000000", "currency": "IRT"}],
+                    "description": "تمیز و سالم"}}]}]}
+        with mock.patch.object(sources, "get_json", lambda *a, **k: payload):
+            rows = sources.sheypoor("گوشی سامسونگ")
+        self.assertEqual(len(rows), 1)
+        self.assertEqual(rows[0]["source"], "شیپور")
+        self.assertEqual(rows[0]["price"], 25000000)
+        self.assertTrue(rows[0]["used"])
+        self.assertEqual(rows[0]["url"], "https://www.sheypoor.com/v/phone-123.html")
+
+    def test_sheypoor_rial_price_converts_to_toman(self):
+        self.assertEqual(sources._money_from_listing(
+            [{"amount": "300000000", "currency": "IRR"}]), 30000000)
+
+    def test_divar_requires_api_key_without_network(self):
+        with mock.patch.dict("os.environ", {}, clear=True):
+            with self.assertRaisesRegex(RuntimeError, "DIVAR_API_KEY"):
+                sources.divar("گوشی سامسونگ")
+
     def test_used_condition_detection_is_explicit(self):
         self.assertEqual(sources.classify_condition("گوشی سامسونگ کارکرده"), "used")
         self.assertEqual(sources.classify_condition("لپ‌تاپ استوک"), "used")
