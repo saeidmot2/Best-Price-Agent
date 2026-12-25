@@ -253,6 +253,11 @@ def divar(q):
             continue
         seen.add(token)
         details = item.get("data") if isinstance(item.get("data"), dict) else {}
+        nested_status = next((node.get("status") or node.get("condition")
+                              for node in _walk_dicts(item)
+                              if node.get("status") or node.get("condition")), None)
+        nested_description = next((node.get("description") for node in _walk_dicts(item)
+                                   if node.get("description")), None)
         price_info = item.get("price") or details.get("price") or item.get("amount")
         if isinstance(price_info, dict):
             price_info = price_info.get("value") or price_info.get("amount")
@@ -265,9 +270,8 @@ def divar(q):
         # Official Kenar docs specify the search price value in Toman.
         post_url = item.get("url") or f"https://divar.ir/v/{token}"
         out.append(offer("دیوار", str(title), price, post_url,
-                         description=details.get("description") or item.get("description"),
-                         status=details.get("status") or item.get("status") or item.get("condition"),
-                         location=item.get("city")))
+                         description=details.get("description") or item.get("description") or nested_description,
+                         status=nested_status, location=item.get("city")))
     return out
 
 
