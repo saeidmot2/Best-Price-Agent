@@ -294,17 +294,36 @@ def model_of(title):
     return " ".join(parts).upper()
 
 
+def _canonical_model_brand(offer, model, signature):
+    """برند را از عنوان/داده می‌گیرد و برای شناسه‌های یکتای شناخته‌شده بازیابی می‌کند."""
+    title_brand = brand_of(offer.get("title", ""))
+    raw_brand = offer.get("brand")
+    brand = title_brand or (raw_brand if raw_brand and raw_brand not in ("سایر", "Other", "other") else None)
+    # خانواده Galaxy S سامسونگ با شناسه S + شماره و پسوندهای شناخته‌شده قابل تشخیص است؛
+    # از این قاعده برای مدل‌های عمومی/مبهم استفاده نمی‌کنیم.
+    if not brand and re.fullmatch(r"s\\d{2,3}(?:fe|plus|max|ultra|[a-z]{1,5})?", signature or ""):
+        brand = "سامسونگ"
+    return brand or "سایر"
+
+
 def summarize_models(results, max_models=6):
-    """مدل‌ها را جداگانه با کمترین قیمت همان مدل جمع‌بندی می‌کند؛ None یعنی همه مدل‌ها."""
+    """مدل‌های هم‌هویت را مستقل از فاصله و برچسب ناقص برند در یک گروه جمع می‌کند."""
     groups = {}
     for offer in results:
-        model = offer.get("model") or model_of(offer["title"])
+        title_model = model_of(offer.get("title", ""))
+        model = title_model or offer.get("model")
         if not model:
             continue
-        brand = offer.get("brand") or "سایر"
-        key = (brand, model)
-        item = groups.setdefault(key, {"brand": brand, "model": model, "offers": [],
-                                       "votes": 0, "rating_sum": 0.0, "rating_count": 0})
+        signature = _model_signature(model)
+        if not signature:
+            continue
+        brand = _canonical_model_brand(offer, model, signature)
+        key = (brand, signature)
+        item = groups.setdefault(key, {"brand": brand, "model": model, "signature": signature,
+                                       "offers": [], "votes": 0, "rating_sum": 0.0, "rating_count": 0})
+        # یک نمایش استاندارد و خوانا برای همه شکل‌های نوشتاری یک مدل
+        if title_model and len(title_model) > len(item["model"]):
+            item["model"] = title_model
         item["offers"].append(offer)
         item["votes"] += int(offer.get("votes") or 0)
         if offer.get("rating") is not None:
