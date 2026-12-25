@@ -455,6 +455,31 @@ class Test(unittest.TestCase):
         self.assertEqual({item["url"] for item in ranked},
                          {"https://example.com/a", "https://example.com/b", "https://example.com/c"})
 
+    def test_samsung_s26_name_aliases_resolve_to_one_model(self):
+        names = (
+            "سامسونگ s 26", "Samsung s26", "S26", "Galaxy s26",
+            "گلکسی s26", "گالاکسی s26", "Galaxy s26 سامسونگ",
+        )
+        models = [agent.model_of(name) for name in names]
+        self.assertEqual(models, ["S26"] * len(names))
+        self.assertEqual([agent._model_signature(x) for x in models], ["s26"] * len(names))
+
+    def test_samsung_s26_alias_queries_match_same_offers_but_keep_variants_distinct(self):
+        rows = [
+            sources.offer("نمونه", "Samsung Galaxy S26", 70000000, "https://example.com/base"),
+            sources.offer("نمونه", "سامسونگ S 26", 71000000, "https://example.com/base-fa"),
+            sources.offer("نمونه", "Galaxy S26 FE", 60000000, "https://example.com/fe"),
+            sources.offer("نمونه", "Samsung S26 Ultra", 90000000, "https://example.com/ultra"),
+            sources.offer("نمونه", "Samsung S25", 50000000, "https://example.com/older"),
+        ]
+        for query in ("سامسونگ s 26", "Samsung s26", "S26", "Galaxy s26",
+                      "گلکسی s26", "گالاکسی s26", "Galaxy s26 سامسونگ"):
+            with self.subTest(query=query):
+                ranked = agent.rank([(query, "")], [dict(row) for row in rows])
+                self.assertEqual({item["url"] for item in ranked},
+                                 {"https://example.com/base", "https://example.com/base-fa",
+                                  "https://example.com/fe", "https://example.com/ultra"})
+
     def test_parent_model_search_keeps_all_discovered_variants(self):
         rows = [
             sources.offer("نمونه", "Samsung Galaxy S26", 70000000, "https://example.com/base"),
