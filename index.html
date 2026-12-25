@@ -53,7 +53,15 @@ dialog input,dialog select{background:var(--bg);margin-top:6px}
 <select id="sort"><option value="cheap">ارزان‌ترین</option><option value="dear">گران‌ترین</option><option value="match">مرتبط‌ترین</option><option value="rate">بیشترین امتیاز</option></select></div>
 <label><input type="checkbox" id="clean" checked style="width:auto"> پنهان‌کردن نتایج تقریبی و قیمت‌های مشکوک</label>
 <button type="button" id="reset">پاک کردن فیلترها</button></details>
-<div id="out"></div><div id="list"></div><div id="extra"></div><div id="report-menu" role="menu"><button type="button" id="mark-suspicious">⚠️ علامت‌گذاری به‌عنوان کالای مشکوک / فیک</button></div>
+<div id="out"></div><div id="list"></div><div id="extra"></div><div id="report-menu" role="menu" aria-label="گزینه‌های کالای مشکوک">
+  <div class="mut" style="padding:6px 8px">چه چیزی حذف شود؟</div>
+  <button type="button" data-report-action="exact">فقط همین آگهی</button>
+  <button type="button" data-report-action="seller">تمام آگهی‌های این فروشنده</button>
+  <button type="button" data-report-action="similar_price">کالای مشابه با قیمت نزدیک (۲۰٪)</button>
+  <button type="button" data-report-action="model">تمام آگهی‌های همین مدل</button>
+  <button type="button" data-report-action="similar">کالاهای مشابه / فیک</button>
+  <button type="button" data-report-action="source">این کالا از همین منبع</button>
+</div>
 <dialog id="settings" aria-label="تنظیمات">
 <div class="head"><b>تنظیمات</b><button type="button" id="close" aria-label="بستن">✕</button></div>
 <label>تعداد پیشنهادها<input id="count" type="number" min="1" max="50" value="10"></label>
@@ -136,29 +144,51 @@ function openReportMenu(cardNode,offer,x,y){
   menu.style.left=left+'px'; menu.style.top=top+'px';
 }
 document.addEventListener('pointerdown',e=>{if(!$('report-menu').contains(e.target)) $('report-menu').style.display='none'});
-$('mark-suspicious').onclick=async()=>{
-  if(!reportTarget)return;
-  const item=reportTarget, action=$('mark-suspicious');
-  action.disabled=true; action.textContent='در حال ثبت…';
-  try{
-    const response=await fetch('/api/report',{method:'POST',headers:{'Content-Type':'application/json'},
-      body:JSON.stringify({title:item.title,url:item.url,source:item.source})});
-    const data=await response.json();
-    if(!response.ok)throw new Error(data.error||'ثبت گزارش ناموفق بود');
-    results=results.filter(o=>{
-      const a=new Set((o.title||'').toLowerCase().split(/[^a-z0-9\u0600-\u06ff]+/).filter(Boolean));
-      const b=new Set((item.title||'').toLowerCase().split(/[^a-z0-9\u0600-\u06ff]+/).filter(Boolean));
-      const common=[...a].filter(x=>b.has(x)).length;
-      const capacity=title=>new Set([...title.toLowerCase().matchAll(/(?:^|\D)(\d{2,5})\s*(gb|گیگ(?:ابایت)?|tb|ترابایت)/g)].map(m=>(m[2].startsWith('t')||m[2].startsWith('تر')?'tb:':'gb:')+m[1]));
-      const ca=capacity(o.title||''), cb=capacity(item.title||'');
-      const differentCapacity=ca.size&&cb.size&&![...ca].some(x=>cb.has(x));
-      return o.url!==item.url && !differentCapacity && !(common/Math.max(1,Math.min(a.size,b.size))>=0.72);
-    });
-    $('report-menu').style.display='none'; render();
-    out.append(el('p','✓ آگهی مشکوک ثبت شد؛ آگهی‌های مشابه نیز از نتایج حذف می‌شوند.','mut'));
-  }catch(error){out.append(el('p','خطا در ثبت گزارش: '+error.message,'mut'))}
-  finally{action.disabled=false;action.textContent='⚠️ علامت‌گذاری به‌عنوان کالای مشکوک / فیک'}
-};
+document.querySelectorAll('[data-report-action]').forEach(button=>{
+  button.addEventListener('click',async()=>{
+    if(!reportTarget)return;
+    const item=reportTarget, action=button.dataset.reportAction;
+    const menu=$('report-menu');
+    document.querySelectorAll('[data-report-action]').forEach(b=>b.disabled=true);
+    button.textContent='در حال ثبت…';
+    try{
+      const response=await fetch('/api/report',{method:'POST',headers:{'Content-Type':'application/json'},
+        body:JSON.stringify({action,title:item.title,url:item.url,source:item.source,
+          seller:item.seller,price:item.price})});
+      const data=await response.json();
+      if(!response.ok)throw new Error(data.error||'ثبت گزارش ناموفق بود');
+      const words=text=>new Set((text||'').toLowerCase().split(/[^a-z0-9\\u0600-\\u06ff]+/).filter(Boolean));
+      const capacity=title=>new Set([...String(title||'').toLowerCase().matchAll(/(?:^|\\D)(\\d{2,5})\\s*(gb|گیگ(?:ابایت)?|tb|ترابایت)/g)].map(m=>(m[2].startsWith('t')||m[2].startsWith('تر')?'tb:':'gb:')+m[1]));
+      const a=words(item.title), ca=capacity(item.title);
+      results=results.filter(o=>{
+        if(o.url===item.url)return false;
+        if(action==='exact')return true;
+        if(action==='seller')return !(item.seller && o.seller && String(o.seller).trim().toLowerCase()===String(item.seller).trim().toLowerCase());
+        if(action==='source' && String(o.source||'').toLowerCase()!==String(item.source||'').toLowerCase())return true;
+        const b=words(o.title), cb=capacity(o.title);
+        if(ca.size&&cb.size&&![...ca].some(x=>cb.has(x)))return true;
+        const common=[...a].filter(x=>b.has(x)).length;
+        const similar=a.size>0&&b.size>0&&common/Math.max(1,Math.min(a.size,b.size))>=0.72;
+        if(!similar)return true;
+        if(action==='similar_price'){
+          const p=Number(o.price)||0, ref=Number(item.price)||0;
+          return !(p>0&&ref>0&&Math.abs(p-ref)/Math.max(p,ref)<=0.20);
+        }
+        return false;
+      });
+      menu.style.display='none';render();
+      out.append(el('p','✓ گزارش ثبت شد؛ قانون حذف انتخاب‌شده در جستجوهای بعدی نیز اعمال می‌شود.','mut'));
+    }catch(error){out.append(el('p','خطا در ثبت گزارش: '+error.message,'mut'))}
+    finally{
+      document.querySelectorAll('[data-report-action]').forEach(b=>b.disabled=false);
+      button.textContent=button.dataset.reportAction==='exact'?'فقط همین آگهی':
+        button.dataset.reportAction==='seller'?'تمام آگهی‌های این فروشنده':
+        button.dataset.reportAction==='similar_price'?'کالای مشابه با قیمت نزدیک (۲۰٪)':
+        button.dataset.reportAction==='model'?'تمام آگهی‌های همین مدل':
+        button.dataset.reportAction==='source'?'این کالا از همین منبع':'کالاهای مشابه / فیک';
+    }
+  });
+});
 
 function buildModelFilters(){
   const brand = [...picked][0];
