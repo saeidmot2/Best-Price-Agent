@@ -7,7 +7,9 @@ ROOT=Path(__file__).resolve().parent
 DATA=ROOT/"state"/"providers.enc"; KEY=ROOT/"state"/"providers.key"
 def _fernet():
     try: from cryptography.fernet import Fernet
-    except ImportError as exc: raise RuntimeError("ابتدا وابستگی‌ها را نصب کنید: pip install -r requirements.txt") from exc
+    except ImportError as exc:
+        hint = "در Termux: pkg install python-cryptography؛ در Linux: python -m pip install -r requirements.txt"
+        raise RuntimeError("کتابخانه رمزگذاری cryptography نصب نیست. " + hint) from exc
     KEY.parent.mkdir(parents=True,exist_ok=True)
     if os.getenv("BESTPRICE_MASTER_KEY"): raw=os.environ["BESTPRICE_MASTER_KEY"].encode()
     else:
