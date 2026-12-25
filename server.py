@@ -3,7 +3,7 @@ import difflib, errno, hashlib, json, os, re, sys, traceback, urllib.parse
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
-import agent
+import agent, providers
 
 PAGE = Path(__file__).with_name("index.html")
 REPORTS_FILE = Path(__file__).with_name("state") / "manual_suspicious.json"
@@ -53,6 +53,15 @@ def list_manual_reports():
              "url": item.get("url", ""), "seller": item.get("seller", ""),
              "source": item.get("source", ""), "price": item.get("price", 0),
              "active": item.get("active", True)} for item in load_manual_reports()]
+
+
+def delete_manual_report(report_id):
+    reports = load_manual_reports()
+    kept = [item for item in reports if item.get("id") != str(report_id)]
+    if len(kept) == len(reports):
+        raise ValueError("معیار حذف موردنظر پیدا نشد")
+    _write_manual_reports(kept)
+    return len(kept)
 
 
 def set_manual_report_active(report_id, active):
@@ -185,6 +194,8 @@ class Handler(BaseHTTPRequestHandler):
                 self.json_reply({"error": "فایل index.html پیدا نشد"}, 500)
         elif url.path == "/api/health":
             self.json_reply({"ok": True, "service": "Best-Price-Agent", "port": 8001})
+        elif url.path == "/api/providers":
+            self.json_reply(providers.list_all())
         elif url.path == "/api/reports":
             host = (self.headers.get("Host") or "").split(":")[0]
             if self.client_address[0] != "127.0.0.1" or host not in ("127.0.0.1", "localhost"):
@@ -210,7 +221,7 @@ class Handler(BaseHTTPRequestHandler):
     def do_POST(self):
         size = int(self.headers.get("Content-Length") or 0)
         host = (self.headers.get("Host") or "").split(":")[0]
-        if self.path not in ("/api/config", "/api/report", "/api/report-status") or self.client_address[0] != "127.0.0.1" \
+        if self.path not in ("/api/config", "/api/report", "/api/report-status", "/api/report-delete", "/api/providers", "/api/providers/activate", "/api/providers/delete", "/api/providers/test", "/api/providers/models") or self.client_address[0] != "127.0.0.1" \
                 or host not in ("127.0.0.1", "localhost") \
                 or self.headers.get("Content-Type", "").split(";")[0] != "application/json" or not 0 < size <= 8000:
             return self.send_error(403)
@@ -222,6 +233,20 @@ class Handler(BaseHTTPRequestHandler):
             if self.path == "/api/report-status":
                 changed = set_manual_report_active(data.get("id"), data.get("active"))
                 return self.json_reply({"ok": changed, "reports": list_manual_reports()})
+            if self.path == "/api/report-delete":
+                count = delete_manual_report(data.get("id"))
+                return self.json_reply({"ok": True, "reports": list_manual_reports(), "count": count})
+            if self.path == "/api/providers":
+                item = providers.save(data)
+                return self.json_reply({"ok": True, "provider": item, "providers": providers.list_all()})
+            if self.path == "/api/providers/activate":
+                return self.json_reply(providers.activate(str(data.get("id") or "")))
+            if self.path == "/api/providers/delete":
+                return self.json_reply(providers.delete(str(data.get("id") or "")))
+            if self.path == "/api/providers/test":
+                return self.json_reply({"message": providers.test(str(data.get("id") or ""))})
+            if self.path == "/api/providers/models":
+                return self.json_reply({"models": providers.models(str(data.get("id") or ""))})
             message = agent.save_config(str(data["base"]), str(data.get("key", "")), str(data["model"]))
         except (ValueError, KeyError, TypeError) as exc:
             return self.json_reply({"error": str(exc)}, 400)
