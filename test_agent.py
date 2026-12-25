@@ -81,6 +81,11 @@ class Test(unittest.TestCase):
         self.assertEqual(result["requested_brand"], "سامسونگ")
         self.assertTrue(all(o["brand"] == "سامسونگ" for o in result["results"]))
 
+    def test_single_non_brand_word_still_searches_products(self):
+        with mock.patch.dict(sources.SOURCES, {}, clear=True):
+            result = agent.search("هندزفری", stage="brand", use_ai=False)
+        self.assertEqual(result["discovery_type"], "results")
+
     def test_brand_discovery_stage(self):
         result = agent.search("انکر", stage="brand")
         self.assertEqual(result["discovery_type"], "brand")
