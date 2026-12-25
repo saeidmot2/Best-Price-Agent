@@ -278,8 +278,8 @@ def _requested_model(queries, by_need=False):
     if by_need or not queries:
         return None
     core = queries[0][0]
-    normalized = core.translate(FA).lower().replace("\\u200c", " ")
-    if not re.search(r"[a-z]{1,}[ -]?\\d|\\d+[a-z]", normalized):
+    normalized = core.translate(FA).lower().replace("\u200c", " ")
+    if not re.search(r"[a-z]{1,}[ -]?\d|\d+[a-z]", normalized):
         return None
     return _model_signature(model_of(core))
 
