@@ -440,5 +440,28 @@ class Test(unittest.TestCase):
         self.assertEqual(sources.classify_condition("گوشی کارکرده نوکیا"), "used")
 
 
+
+    def test_replica_and_grade_markers_cover_more_categories(self):
+        for title in ("هدفون Sony WH-1000XM5 های کپی",
+                      "پاوربانک Anker A1257 طرح",
+                      "ساعت Apple Watch Series 10 grade A",
+                      "Samsung S26 Ultra 1:1",
+                      "هدفون JBL Tune 770NC کپی برابر اصل"):
+            with self.subTest(title=title):
+                self.assertIsNotNone(sources.counterfeit_reason(title))
+
+    def test_three_seller_price_outlier_is_demoted(self):
+        rows = [
+            sources.offer("نمونه", "گوشی سامسونگ Galaxy S26 Ultra", 100000000, "https://example.com/a"),
+            sources.offer("نمونه", "گوشی سامسونگ Galaxy S26 Ultra", 98000000, "https://example.com/b"),
+            sources.offer("نمونه", "گوشی سامسونگ Galaxy S26 Ultra", 15000000, "https://example.com/c"),
+        ]
+        ranked = agent.rank([("گوشی سامسونگ Galaxy S26 Ultra", "")], rows)
+        by_url = {item["url"]: item for item in ranked}
+        self.assertTrue(by_url["https://example.com/c"]["suspicious"])
+        self.assertFalse(by_url["https://example.com/a"]["suspicious"])
+        self.assertLess(ranked.index(by_url["https://example.com/a"]),
+                        ranked.index(by_url["https://example.com/c"]))
+
 if __name__ == "__main__":
     unittest.main()
