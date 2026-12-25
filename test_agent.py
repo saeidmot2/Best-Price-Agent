@@ -300,7 +300,7 @@ class Test(unittest.TestCase):
             captured["headers"] = request.headers
             return Response()
         with mock.patch.dict("os.environ", {"DIVAR_API_KEY": "test-key", "DIVAR_CITY": "tehran"}), \
-             mock.patch.object(sources._opener, "open", fake_open):
+             mock.patch.object(sources, "_open", fake_open):
             rows = sources.divar("آیفون 13")
         self.assertEqual(len(rows), 1)
         self.assertEqual(rows[0]["price"], 25000000)
