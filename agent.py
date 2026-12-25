@@ -298,9 +298,17 @@ def discover_category(brand, category):
     # جستجوی واقعی فروشگاه‌های ایران برای استخراج مدل‌های موجود و قیمت‌پذیر
     market = search(query, mode="name", use_ai=False)
     discovered = []
-    for item in summarize_models(market["results"]):
+    market_models = summarize_models(market["results"])
+    cheapest_name = min(market_models, key=lambda x: x["cheapest_price"], default={}).get("model")
+    popular_name = max(market_models, key=lambda x: (x["offer_count"], x["popular_score"]), default={}).get("model")
+    for item in market_models:
+        tags = ["دیده‌شده در فروشگاه‌های ایران"]
+        if item["model"] == cheapest_name:
+            tags.append("ارزان‌ترینِ نتایج ایران")
+        if item["model"] == popular_name:
+            tags.append("پرتکرارترین در نتایج ایران")
         discovered.append({"brand": brand, "model": item["model"],
-                           "query": f"{query} {item['model']}", "label": "یافت‌شده در فروشگاه‌های ایران",
+                           "query": f"{query} {item['model']}", "label": " · ".join(tags),
                            "region": "ایران", "offer_count": item["offer_count"],
                            "cheapest_price": item["cheapest_price"]})
     curated = []
