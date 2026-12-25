@@ -96,8 +96,6 @@ function card(o){
   if(o.condition==='used' || o.used===true || usedText){
     const badge=el('span','دست دوم','used-badge'); body.append(badge);
   }
-  if(o.ai_reviewed===true) body.append(el('div','✅ ارتباط کالا با جستجو توسط هوش مصنوعی بررسی شد','mut'));
-  else body.append(el('div','⚠️ بررسی هوش مصنوعی انجام نشده؛ عنوان، مشخصات، قیمت و موجودی را در سایت فروشنده کنترل کنید.','mut'));
   if(o.approx) body.append(el('div','نتیجه تقریبی؛ مدل را بررسی کنید.','mut'));
   if(o.suspicious) body.append(el('div','⚠️ قیمت خیلی پایین‌تر از بقیه؛ مشخصات را بررسی کنید.'));
   body.append(link('مشاهده و خرید ←',o.url)); c.append(body); return c;
@@ -112,6 +110,7 @@ function render(){
   const n = Math.max(1, Math.min(50, Number($('count').value)||10));
   list.replaceChildren(...found.sort(by[sort]).slice(0,n).map(card));
   if(results.length) list.prepend(el('p', fa(Math.min(n,found.length))+' مورد از '+fa(found.length),'mut'));
+  if(found.some(o=>o.ai_reviewed!==true)) list.prepend(el('p','⚠️ بررسی هوش مصنوعی برای برخی نتایج انجام نشده؛ عنوان، مشخصات، قیمت و موجودی را در سایت فروشنده کنترل کنید.','mut'));
 }
 
 function buildModelFilters(){
