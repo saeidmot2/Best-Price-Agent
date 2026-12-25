@@ -8,7 +8,9 @@
 <style>
 :root{--bg:#f4f6f8;--card:#ffffff;--fg:#17202a;--mut:#526071;--ac:#0f766e;--btn-fg:#ffffff;--border:#cbd5e1}
 @media(prefers-color-scheme:dark){:root{--bg:#10151b;--card:#202b38;--fg:#f1f5f9;--mut:#c0cad6;--ac:#2dd4bf;--btn-fg:#062b29;--border:#526173}}
-body{margin:0;background:var(--bg);color:var(--fg);font-family:Vazirmatn,Tahoma,sans-serif;line-height:1.8}
+body{margin:0;background:var(--bg);color:var(--fg);font-family:Vazirmatn,Tahoma,sans-serif;font-size:var(--app-font-size,16px);line-height:1.8}
+body.theme-dark{--bg:#10151b;--card:#202b38;--fg:#f1f5f9;--mut:#c0cad6;--ac:#2dd4bf;--btn-fg:#062b29;--border:#526173}
+body.theme-light{--bg:#f4f6f8;--card:#ffffff;--fg:#17202a;--mut:#526071;--ac:#0f766e;--btn-fg:#ffffff;--border:#cbd5e1}
 main{max-width:640px;margin:auto;padding:16px}
 textarea,button{width:100%;box-sizing:border-box;font:inherit;border-radius:12px;padding:10px}
 textarea{background:var(--card);color:var(--fg);border:1px solid var(--border);min-height:44px;max-height:180px;resize:none;overflow-y:hidden;line-height:1.6}
@@ -98,6 +100,8 @@ dialog input,dialog select{background:var(--bg);margin-top:6px}
 <dialog id="settings" aria-label="تنظیمات">
 <div class="head"><b>تنظیمات</b><button type="button" id="close" aria-label="بستن">✕</button></div>
 <label>تعداد پیشنهادها<input id="count" type="number" min="1" max="50" value="10"></label>
+<label>پوسته برنامه<select id="theme"><option value="system">مطابق تنظیم دستگاه</option><option value="light">روشن</option><option value="dark">تاریک</option></select></label>
+<label>اندازه قلم<select id="font-size"><option value="14">کوچک</option><option value="16">معمولی</option><option value="18">بزرگ</option><option value="20">خیلی بزرگ</option><option value="22">بسیار بزرگ</option></select></label>
 <label><input type="checkbox" id="ai" checked style="width:auto"> بررسی نتایج با هوش مصنوعی (کندتر)</label>
 <details class="card" id="provider-settings">
 <summary>سرویس‌های هوش مصنوعی</summary>
@@ -159,10 +163,21 @@ dialog input,dialog select{background:var(--bg);margin-top:6px}
 <script>
 const out = document.getElementById('out'), btn = document.getElementById('go');
 function el(tag, text, cls){const e=document.createElement(tag); if(text!=null)e.textContent=text; if(cls)e.className=cls; return e}
-function link(text, url){const a=el('a',text); if(/^https?:\/\//.test(url)){a.href=url;a.target='_blank';a.rel='noopener'} return a}
+function link(text, url){const a=el('a',text); if(/^https?:\/\//.test(url)){a.href=url;a.target=window.NativeApi?'_self':'_blank';a.rel='noopener'} return a}
 const fa = n => n.toLocaleString('fa-IR');
 const $ = id => document.getElementById(id);
 const list = $('list'), extra = $('extra');
+function applyAppearance(){
+  const theme=$('theme').value, size=$('font-size').value;
+  document.body.classList.toggle('theme-dark',theme==='dark');
+  document.body.classList.toggle('theme-light',theme==='light');
+  document.documentElement.style.setProperty('--app-font-size',(Number(size)||16)+'px');
+  try{localStorage.setItem('appearance-theme',theme);localStorage.setItem('appearance-font-size',String(size))}catch(e){}
+}
+try{$('theme').value=localStorage.getItem('appearance-theme')||'system';$('font-size').value=localStorage.getItem('appearance-font-size')||'16'}catch(e){}
+applyAppearance();
+$('theme').onchange=applyAppearance;
+$('font-size').onchange=applyAppearance;
 function fitQuery(){const q=$('q');q.style.height='auto';q.style.height=Math.min(q.scrollHeight,180)+'px';q.style.overflowY=q.scrollHeight>180?'auto':'hidden'}
 $('q').addEventListener('input',fitQuery); fitQuery();
 let results = [], picked = new Set(), selectedModel = null;
