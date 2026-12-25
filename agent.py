@@ -793,7 +793,7 @@ def search(description, mode="name", use_ai=True, stage=None, include_divar=Fals
     # اگر کاربر برند را صریحاً گفته، نتایج برندهای دیگر نباید وارد پیشنهادها شوند.
     requested_brand = brand_in_text(description)
     if requested_brand:
-        offers = [o for o in offers if brand_of(o["title"]) == requested_brand]
+        offers = [o for o in offers if brand_of(o["title"]) in (None, requested_brand)]
 
     # فروشگاه‌های مرتبط‌ترین کالای ترب
     best = max((o for o in offers if o["key"]), key=lambda o: relevance(queries[0][0], o["title"]), default=None)
