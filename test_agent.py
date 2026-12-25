@@ -346,6 +346,43 @@ class Test(unittest.TestCase):
                                  ["https://example.com/legit", "https://example.com/headphone"])
                 self.assertEqual(filtered["manual_hidden_count"], 2)
 
+
+    def test_manual_iphone18_fake_report_hides_spacing_and_language_variants(self):
+        with TemporaryDirectory() as temp:
+            with mock.patch.object(server, "REPORTS_FILE", Path(temp) / "reports.json"):
+                server.save_manual_report({
+                    "action": "model",
+                    "title": "Apple iPhone 18 256GB طرح",
+                    "url": "https://example.com/fake"
+                })
+                result = {"results": [
+                    {"title": "Apple iPhone18 256GB", "url": "https://example.com/a"},
+                    {"title": "گوشی اپل آیفون ۱۸ ظرفیت ۵۱۲ گیگابایت", "url": "https://example.com/b"},
+                    {"title": "iPhone 18", "url": "https://example.com/c"},
+                    {"title": "Apple iPhone 18 Pro 256GB", "url": "https://example.com/pro"},
+                    {"title": "Samsung Galaxy S25 FE", "url": "https://example.com/samsung"},
+                ]}
+                filtered = server.filter_manual_suspicious(result)
+                self.assertEqual([x["url"] for x in filtered["results"]],
+                                 ["https://example.com/pro", "https://example.com/samsung"])
+                self.assertEqual(filtered["manual_hidden_count"], 3)
+
+    def test_manual_similar_fake_report_also_matches_same_model_identity(self):
+        with TemporaryDirectory() as temp:
+            with mock.patch.object(server, "REPORTS_FILE", Path(temp) / "reports.json"):
+                server.save_manual_report({
+                    "action": "similar",
+                    "title": "Apple iPhone 18 256GB",
+                    "url": "https://example.com/fake"
+                })
+                result = {"results": [
+                    {"title": "آیفون۱۸ ظرفیت ۱۲۸ گیگ", "url": "https://example.com/other"},
+                    {"title": "Apple iPhone 18 Pro", "url": "https://example.com/pro"},
+                ]}
+                filtered = server.filter_manual_suspicious(result)
+                self.assertEqual([x["url"] for x in filtered["results"]],
+                                 ["https://example.com/pro"])
+
     def test_manual_suspicious_report_requires_valid_title_and_url(self):
         with TemporaryDirectory() as temp:
             with mock.patch.object(server, "REPORTS_FILE", Path(temp) / "manual_suspicious.json"):
