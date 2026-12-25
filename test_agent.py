@@ -47,6 +47,26 @@ class Test(unittest.TestCase):
         self.assertLess(agent.relevance(q, "گوشی سامسونگ Galaxy S23 FE"), 0.55)
         self.assertLess(agent.relevance(q, "قاب گوشی سامسونگ S24 FE"), 0.55)
 
+    def test_mixed_farsi_english_product_query_variants(self):
+        variants = [query for query, _ in agent.search_query_variants("ASM 04 مینی سنگ dca")]
+        self.assertIn("ASM 04 مینی سنگ dca", variants)
+        self.assertTrue(any("asm04" in query and "dca" in query and "mini angle grinder" in query
+                            for query in variants))
+        self.assertTrue(any("mini grinder" in query for query in variants))
+        self.assertEqual(agent.normalize_product_text("DCA ASM 04 مینی‌سنگ"), "dca asm04 mini angle grinder")
+        self.assertEqual(agent.brand_in_text("ASM 04 مینی سنگ dca"), "دی سی ای")
+
+    def test_search_runs_original_and_normalized_queries(self):
+        seen = []
+        def fake(url, params=None, tag=""):
+            if params and params.get("q"):
+                seen.append(params["q"])
+            return FAKE[tag]
+        with mock.patch.object(sources, "get_json", fake), mock.patch.dict("os.environ", {}, clear=True):
+            agent.search("ASM 04 مینی سنگ dca")
+        self.assertIn("ASM 04 مینی سنگ dca", seen)
+        self.assertTrue(any("dca asm04 mini angle grinder" in query for query in seen))
+
     def test_query_keeps_model_name(self):
         with mock.patch.object(agent, "setting", lambda n: None):
             self.assertEqual(agent.make_query("هدفون انکر Q20i"), "هدفون انکر Q20i")
