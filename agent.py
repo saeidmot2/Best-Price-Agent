@@ -285,7 +285,7 @@ def _requested_model(queries, by_need=False):
 
 
 def rank(queries, offers, limit=80, by_need=False):
-    # کالاهای دارای نشانه صریح تقلب، حتی با تطبیق عنوان یا قیمت پایین، وارد مقایسه نمی‌شوند.
+    # نشانه‌های صریح تقلب، مستقل از قیمت، از مقایسه حذف می‌شوند.
     offers = [o for o in offers if not (
         o.get("counterfeit") or sources.counterfeit_reason(o.get("title"), o.get("description"), o.get("status"))
     )]
@@ -295,21 +295,53 @@ def rank(queries, offers, limit=80, by_need=False):
         offers = [o for o in offers
                   if _model_signature(model_of(o.get("title", ""))) == requested_model]
     for o in offers:
-        # امتیاز = بهترین تطبیق با یکی از نام‌ها + کمی امتیاز برای ویژگی‌ها
         best, features = max((relevance(core, o["title"]), feats) for core, feats in queries)
         want = set(tokens(features))
         bonus = 0.3 * len(want & set(tokens(o["title"]))) / len(want) if want and best >= 0.55 else 0
         o["score"] = round(best + bonus, 2)
+        o["suspicious"] = False
+        o["suspicious_score"] = 0
+        o["suspicious_reasons"] = []
     good = [o for o in offers if o["score"] >= 0.55]
-    if not good:  # تطبیق دقیق نبود: نزدیک‌ترین‌ها را با برچسب «تقریبی» نشان بده
+    if not good:
         near = sorted((o for o in offers if o["score"] > 0), key=lambda o: (-o["score"], o["price"]))[:limit]
         for o in near:
-            o["approx"], o["suspicious"] = True, False
+            o["approx"] = True
         return near
-    median = statistics.median(o["price"] for o in good)
+
+    # قیمت فقط در میان همان مدلِ دقیق و نتایج مرتبط سنجیده می‌شود.
+    # تخفیف معمولی یا پایین‌بودن قیمت به‌تنهایی دلیل حذف نیست.
+    prices = [o["price"] for o in good if isinstance(o.get("price"), (int, float)) and o["price"] > 0]
+    median = statistics.median(prices) if prices else 0
+    deviations = [abs(price - median) for price in prices]
+    mad = statistics.median(deviations) if deviations else 0
+    if not by_need and len(prices) >= 4 and median:
+        # فقط پرت‌های بسیار شدید علامت می‌خورند؛ MAD کمک می‌کند پراکندگی بازار لحاظ شود.
+        floor = min(median * 0.40, median - (3.5 * 1.4826 * mad)) if mad else median * 0.40
+        floor = max(0, floor)
+        for o in good:
+            if o["price"] < floor:
+                o["suspicious_score"] += 2
+                o["suspicious_reasons"].append("قیمت به‌شکل غیرعادی از قیمت میانه همین مدل پایین‌تر است")
+
+    # آگهیِ قطعه/خراب/صرفاً جعبه با کالای کامل قابل مقایسه نیست؛
+    # آن را حذف قطعی نمی‌کنیم تا کاربر بتواند با خاموش‌کردن فیلتر پاک ببیند.
+    non_complete = re.compile(
+        r"(?<![\\w])(?:فقط\\s*(?:جعبه|کارتن)|جعبه\\s*خالی|خراب|معیوب|سوخته|قطعات\\s*یدکی|"
+        r"برای\\s*تعمیر|قابل\\s*تعمیر|بدون\\s*(?:مادربرد|برد|نمایشگر|صفحه))(?![\\w])", re.I
+    )
+    if not by_need:
+        for o in good:
+            match = non_complete.search(" ".join(str(o.get(k) or "") for k in ("title", "description", "status")))
+            if match:
+                o["suspicious_score"] += 2
+                o["suspicious_reasons"].append("عنوان یا توضیحات به کالای ناقص/معیوب اشاره می‌کند")
+
     for o in good:
-        o["suspicious"] = not by_need and len(good) >= 4 and o["price"] < median * 0.4
-    return sorted(good, key=lambda o: (-o["score"], o["price"]) if by_need else (o["suspicious"], o["price"]))[:limit]
+        o["suspicious"] = o["suspicious_score"] >= 2
+        o["suspicious_reason"] = "؛ ".join(o["suspicious_reasons"])
+    return sorted(good, key=lambda o: (-o["score"], o["suspicious"], o["price"]) if by_need
+                  else (o["suspicious"], o["price"]))[:limit]
 
 
 
