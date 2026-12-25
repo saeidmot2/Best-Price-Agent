@@ -376,7 +376,7 @@ class Test(unittest.TestCase):
                     "url": "https://example.com/fake"
                 })
                 result = {"results": [
-                    {"title": "آیفون۱۸ ظرفیت ۱۲۸ گیگ", "url": "https://example.com/other"},
+                    {"title": "آیفون۱۸ ظرفیت ۲۵۶ گیگ", "url": "https://example.com/other"},
                     {"title": "Apple iPhone 18 Pro", "url": "https://example.com/pro"},
                 ]}
                 filtered = server.filter_manual_suspicious(result)
