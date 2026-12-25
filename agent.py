@@ -6,11 +6,19 @@ import sources
 
 FA = str.maketrans("يكۀةأإ۰۱۲۳۴۵۶۷۸۹٠١٢٣٤٥٦٧٨٩", "یکههاا01234567890123456789")
 STOP = set("یک یه برای با و از در که را رو می خوام میخوام خرید قیمت مدل بهترین ارزان ارزون دنبال هستم لطفا".split())
+# نام فارسی و انگلیسی یکی حساب می‌شود
+SYNONYMS = {"سامسونگ": "samsung", "اپل": "apple", "شیائومی": "xiaomi", "انکر": "anker",
+            "آیفون": "iphone", "گلکسی": "galaxy", "هواوی": "huawei", "آنر": "honor", "نوکیا": "nokia",
+            "ایسوس": "asus", "لنوو": "lenovo", "سونی": "sony", "ال جی": "lg", "پوکو": "poco"}
+# نبودن این کلمات در عنوان مهم نیست
+GENERIC = set("گوشی موبایل تلفن همراه دستگاه اصل جدید samsung galaxy apple xiaomi".split())
 ACCESSORY = ["کاور", "قاب", "گلس", "محافظ", "برچسب", "کیف", "بند", "لوازم", "یدکی", "پایه", "هولدر"]
 
 
 def tokens(text):
     text = text.translate(FA).lower().replace("\u200c", " ")
+    for fa_name, en_name in SYNONYMS.items():
+        text = text.replace(fa_name, en_name)
     return [t for t in re.findall(r"[a-z]+|\d+|[آ-ی]+", text) if t not in STOP]
 
 
@@ -46,19 +54,24 @@ def relevance(query, title):
     if not q:
         return 0
     # عدد (ظرفیت، شماره مدل) وزن دو برابر دارد
-    weight = lambda w: 2 if w.isdigit() else 1
+    weight = lambda w: 2 if w.isdigit() else 0.25 if w in GENERIC else 1
     score = sum(map(weight, q & t)) / sum(map(weight, q))
     if any(a in t and a not in q for a in ACCESSORY):
-        score -= 0.5
+        score -= 1
+    if any(w.isdigit() and w not in t for w in q):
+        score -= 0.5  # شماره مدل یا ظرفیت متفاوت
     return score
 
 
 def rank(query, offers, limit=10):
     for o in offers:
         o["score"] = round(relevance(query, o["title"]), 2)
-    good = [o for o in offers if o["score"] >= 0.6]
-    if not good:
-        return []
+    good = [o for o in offers if o["score"] >= 0.55]
+    if not good:  # تطبیق دقیق نبود: نزدیک‌ترین‌ها را با برچسب «تقریبی» نشان بده
+        near = sorted((o for o in offers if o["score"] > 0), key=lambda o: (-o["score"], o["price"]))[:limit]
+        for o in near:
+            o["approx"], o["suspicious"] = True, False
+        return near
     median = statistics.median(o["price"] for o in good)
     for o in good:
         o["suspicious"] = len(good) >= 4 and o["price"] < median * 0.4
@@ -68,7 +81,7 @@ def rank(query, offers, limit=10):
 def search(description):
     description = description.strip()[:500]
     query = make_query(description)
-    offers, errors = [], {}
+    offers, errors, offline = [], {}, 0
     with ThreadPoolExecutor(len(sources.SOURCES)) as pool:
         jobs = {name: pool.submit(fn, query) for name, fn in sources.SOURCES.items()}
         for name, job in jobs.items():
@@ -78,6 +91,7 @@ def search(description):
                 if not found:
                     errors[name] = "نتیجه‌ای برنگشت"
             except Exception as e:
+                offline += isinstance(e, OSError) and not hasattr(e, "code")
                 errors[name] = f"{type(e).__name__}: {e}"[:150]
 
     # فروشگاه‌های مرتبط‌ترین کالای ترب
@@ -102,7 +116,8 @@ def search(description):
              "ترب": f"https://torob.com/search/?query={q}",
              "باسلام": f"https://basalam.com/s?q={q}",
              "اسنپ‌شاپ (از گوگل)": f"https://www.google.com/search?q={q}+site%3Asnappshop.ir"}
-    return {"query": query, "results": results, "summary": summary, "errors": errors, "links": links}
+    return {"query": query, "results": results, "summary": summary, "errors": errors, "links": links,
+            "offline": offline == len(sources.SOURCES)}
 
 
 if __name__ == "__main__":

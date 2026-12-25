@@ -34,12 +34,13 @@ btn.onclick = async () => {
     const d = await (await fetch('/api/search?q='+encodeURIComponent(q))).json();
     out.replaceChildren(el('p','عبارت جستجو: '+d.query,'mut'));
     if(d.summary) out.append(el('div',d.summary,'card'));
-    if(!d.results.length) out.append(el('p','نتیجه مطمئنی پیدا نشد. شرح را دقیق‌تر کنید.'));
+    if(!d.results.length) out.append(el('p', d.offline ? 'اتصال به هیچ فروشگاهی برقرار نشد (مشکل شبکه، نه اسم کالا). فیلترشکن را خاموش کنید و دوباره جستجو کنید.' : 'نتیجه‌ای پیدا نشد.'));
     for(const o of d.results){
       const c = el('div',null,'card');
       c.append(el('div',o.title), el('div',fa(o.price)+' تومان','price'));
       if(o.old_price) c.append(el('s',fa(o.old_price),'mut'));
       c.append(el('div',[o.source,o.seller,o.rating&&('امتیاز '+fa(o.rating))].filter(Boolean).join(' · '),'mut'));
+      if(o.approx) c.append(el('div','نتیجه تقریبی؛ مدل را بررسی کنید.','mut'));
       if(o.suspicious) c.append(el('div','⚠️ قیمت خیلی پایین‌تر از بقیه؛ مشخصات را بررسی کنید.'));
       c.append(link('مشاهده و خرید ←',o.url)); out.append(c);
     }

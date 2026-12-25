@@ -33,6 +33,12 @@ class Test(unittest.TestCase):
         self.assertEqual(len(r["results"]), 2)
         self.assertIn("دیجی‌کالا", r["errors"])
 
+    def test_loose_matching(self):
+        q = "گوشی موبایل samsung s 24 fe"
+        self.assertGreaterEqual(agent.relevance(q, "سامسونگ Galaxy S24 FE ظرفیت 256"), 0.55)
+        self.assertLess(agent.relevance(q, "گوشی سامسونگ Galaxy S23 FE"), 0.55)
+        self.assertLess(agent.relevance(q, "قاب گوشی سامسونگ S24 FE"), 0.55)
+
 
 if __name__ == "__main__":
     unittest.main()
