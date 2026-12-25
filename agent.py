@@ -638,10 +638,11 @@ def brand_categories(brand):
     categories = BRAND_CATEGORIES.get(brand, ["گوشی", "هدفون", "هندزفری", "اسپیکر", "شارژر", "لوازم جانبی"])
     return [{"category": item, "query": f"{item} {brand}"} for item in categories]
 
-def discover_category(brand, category):
+def discover_category(brand, category, include_divar=False, include_sheypoor=False):
     query = f"{category} {brand}"
     # جستجوی واقعی فروشگاه‌های ایران برای استخراج مدل‌های موجود و قیمت‌پذیر
-    market = search(query, mode="name", use_ai=False)
+    market = search(query, mode="name", use_ai=False,
+                    include_divar=include_divar, include_sheypoor=include_sheypoor)
     discovered = []
     market_models = summarize_models(market["results"], max_models=None)
     cheapest_name = min(market_models, key=lambda x: x["cheapest_price"], default={}).get("model")
@@ -733,7 +734,7 @@ def search(description, mode="name", use_ai=True, stage=None, include_divar=Fals
         if not category and brand and category_key in BRAND_CATEGORIES.get(brand, []):
             category = category_key
         if brand and category:
-            return {**discover_category(brand, category), "ai_note": None, "errors": {},
+            return {**discover_category(brand, category, include_divar, include_sheypoor), "ai_note": None, "errors": {},
                     "offline": False, "suggestions": [], "requested_brand": brand,
                     "model_suggestions": [], "discovery_type": "category", "brand_categories": []}
     queries = guess_queries(description) if by_need else [(make_query(description), "")]
