@@ -132,7 +132,7 @@ function chooseModel(item){
 }
 function buildFilters(){
   picked = new Set(); selectedModel = null;
-  $('min').value = $('max').value = ''; $('clean').checked = false; $('sort').value = $('mode').checked ? 'match' : 'cheap';
+  $('min').value = $('max').value = ''; $('clean').checked = true; $('sort').value = $('mode').checked ? 'match' : 'cheap';
   const counts = {}; for(const o of results){ const b = o.brand||'سایر'; counts[b] = (counts[b]||0)+1 }
   $('brands').replaceChildren(...Object.entries(counts).sort((a,b)=>b[1]-a[1]).map(([b,c])=>{
     const chip = el('button', b+' ('+fa(c)+')', 'chip'); chip.type='button';
