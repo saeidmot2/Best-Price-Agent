@@ -315,8 +315,8 @@ btn.onclick = () => {
   const q=$('q').value.trim();
   if(!q) return;
   const normalized=q.trim().toLowerCase().replace(/\s+/g,' ');
-  const categoryWords=['تلویزیون','tv','television','لباسشویی','ماشین لباسشویی','ماشین رختشویی','washing machine','washer'];
-  const stage=$('mode').checked?'desc':(categoryWords.includes(normalized)?'category':(q.split(/\s+/).length===1?'brand':null));
+  const categoryWords=['تلویزیون','tv','television','لباسشویی','ماشین لباسشویی','ماشین رختشویی','washing machine','washer','ظرفشویی','ماشین ظرفشویی','dishwasher','گوشی','گوشی موبایل','موبایل','تلفن همراه','لپتاپ','لپ تاپ','لپ‌تاپ','پاوربانک','پاور بانک','یخچال','یخچال فریزر','جاروبرقی','هدفون','هندزفری','اسپیکر','ساعت هوشمند','تبلت','مانیتور','دوربین','کفش','کتانی','کفش ورزشی','لباس ورزشی','دریل','مینی فرز','فرز','ابزار برقی','اره','کارواش','کولر','کولر گازی','اسپلیت','پکیج','رادیاتور','آبگرمکن','بخاری','فریزر','مودم','روتر','کیبورد','ماوس','شارژر','تلفن','مایکروویو','قهوه‌ساز','ریش‌تراش','کنسول بازی'];
+  const stage=$('mode').checked?'desc':(q.split(/\s+/).length===1?'category':null);
   runSearch(q,stage);
 };
 </script>
