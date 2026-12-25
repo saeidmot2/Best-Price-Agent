@@ -55,6 +55,27 @@ class Test(unittest.TestCase):
         self.assertIsNone(agent.brand_of("دلستر خانواده"))
         self.assertEqual(sources.image_of({"main": {"url": ["https://a/b.jpg"]}}), "https://a/b.jpg")
 
+    def test_model_extraction_and_summaries(self):
+        self.assertEqual(agent.model_of("هدفون انکر مدل Q20i"), "Q20I")
+        self.assertEqual(agent.model_of("گوشی موبایل Samsung Galaxy S24 FE"), "S24 FE")
+        rows = [
+            {"title": "هدفون انکر Q20i", "brand": "انکر", "model": "Q20I", "price": 250,
+             "url": "https://example.com/1", "votes": 20, "rating": 4.7},
+            {"title": "هدفون انکر Q20i", "brand": "انکر", "model": "Q20I", "price": 230,
+             "url": "https://example.com/2", "votes": 10, "rating": 4.5},
+            {"title": "هدفون سونی WH1000XM5", "brand": "سونی", "model": "WH1000XM5", "price": 400,
+             "url": "https://example.com/3", "votes": 5, "rating": 4.8},
+        ]
+        models = agent.summarize_models(rows)
+        self.assertEqual(models[0]["model"], "Q20I")
+        self.assertEqual(models[0]["cheapest_price"], 230)
+        self.assertEqual(models[0]["offer_count"], 2)
+
+    def test_explicit_brand_is_reported(self):
+        self.assertEqual(agent.brand_in_text("قیمت گوشی سامسونگ"), "سامسونگ")
+        self.assertEqual(agent.brand_in_text("هدفون anker"), "انکر")
+        self.assertIsNone(agent.brand_in_text("هدفون بلوتوثی"))
+
     def test_description_mode(self):
         text = "چیزی می خواهم که بتوان تلویزیون را روی آن قرار دهم و ارتفاع آن قابل تنظیم باشد."
         self.assertEqual(describe.guess(text), [("پایه تلویزیون", "قابل تنظیم"), ("میز تلویزیون", "قابل تنظیم")])
