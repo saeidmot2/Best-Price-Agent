@@ -69,7 +69,7 @@ dialog input,dialog select{background:var(--bg);margin-top:6px}
 <p class="mut">سرویس هوش مصنوعی آنلاین (سازگار با OpenAI)</p>
 <select id="preset">
 <option value="">سرویس دلخواه</option>
-<option data-base="https://models.github.ai/inference" data-model="openai/gpt-4.1-mini" value="github">GitHub Models (سهمیه رایگان محدود)</option>
+
 <option data-base="https://generativelanguage.googleapis.com/v1beta/openai" data-model="gemini-3.8-flash" value="gemini">Gemini</option>
 <option data-base="https://api.anthropic.com/v1" data-model="claude-haiku-5-5" value="claude">Claude</option>
 <option data-base="https://api.openai.com/v1" data-model="" value="openai">OpenAI</option>
@@ -80,7 +80,7 @@ dialog input,dialog select{background:var(--bg);margin-top:6px}
 <button type="button" id="save">ذخیره و تست اتصال (تنظیم قدیمی)</button><div id="msg" class="mut"></div>
 <details class="card" open>
 <summary>مدیریت سرویس‌های API هوش مصنوعی</summary>
-<p class="mut">کلیدها رمزگذاری‌شده و فقط در سرور ذخیره می‌شوند؛ مقدار کلید ذخیره‌شده دوباره نمایش داده نمی‌شود.</p>
+<p class="mut">کلیدها رمزگذاری‌شده و فقط در سرور ذخیره می‌شوند؛ مقدار کلید ذخیره‌شده دوباره نمایش داده نمی‌شود.</p><p class="mut">توجه: GitHub Models در ۳۰ ژوئیه ۲۰۲۶ بازنشسته شده و API آن غیرفعال است؛ از این سرویس استفاده نکنید. سرویس‌های سازگار با OpenAI را از طریق فرم زیر اضافه کنید.</p>
 <label>نام سرویس<input id="provider-name" placeholder="مثلاً GitHub Models"></label>
 <label>آدرس API<input id="provider-base" dir="ltr" value="https://models.github.ai/inference"></label>
 <label>کلید API<input id="provider-key" type="password" dir="ltr" autocomplete="new-password" placeholder="توکن GitHub با دسترسی models:read"></label>
