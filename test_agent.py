@@ -181,7 +181,23 @@ class Test(unittest.TestCase):
                 result = agent.search(query, stage="category", use_ai=False)
             self.assertEqual(result["discovery_type"], "category")
             self.assertEqual(result["brand"], "سامسونگ")
-            discover.assert_called_once_with("سامسونگ", "گوشی")
+            discover.assert_called_once_with("سامسونگ", "گوشی", False, False)
+
+    def test_classified_source_options_reach_model_discovery(self):
+        with mock.patch.object(
+            agent, "discover_category",
+            return_value={"query": "گوشی سامسونگ", "category": "گوشی", "brand": "سامسونگ",
+                          "model_choices": [], "results": [], "links": {}}
+        ) as discover:
+            agent.search("گوشی سامسونگ", stage="category", use_ai=False,
+                         include_divar=True, include_sheypoor=True)
+        discover.assert_called_once_with("سامسونگ", "گوشی", True, True)
+
+    def test_model_discovery_passes_classified_source_options_to_search(self):
+        with mock.patch.object(agent, "search", return_value={"results": [], "links": {}}) as search:
+            agent.discover_category("سامسونگ", "گوشی", include_divar=True, include_sheypoor=False)
+        search.assert_called_once_with("گوشی سامسونگ", mode="name", use_ai=False,
+                                       include_divar=True, include_sheypoor=False)
 
     def test_single_brand_still_opens_brand_categories(self):
         result = agent.search("انکر", stage="category", use_ai=False)
