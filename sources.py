@@ -149,4 +149,122 @@ def basalam(q):
     return out
 
 
-SOURCES = {"دیجی‌کالا": digikala, "ترب": torob, "باسلام": basalam}
+def _money_from_listing(prices):
+    """Extract the first concrete listing price; Sheypoor amounts may be IRR or IRT."""
+    if not isinstance(prices, list):
+        return None
+    for p in prices:
+        if not isinstance(p, dict):
+            continue
+        amount = p.get("amount")
+        if amount in (None, ""):
+            continue
+        digits = "".join(ch for ch in str(amount) if ch.isdigit())
+        if not digits:
+            continue
+        value = int(digits)
+        currency = str(p.get("currency") or "").upper()
+        label = str(p.get("label") or "")
+        if currency in ("IRR", "RIAL", "ریال") or "ریال" in label:
+            value //= 10
+        elif currency in ("IRT", "TOMAN", "TOMANS", "تومان") or "تومان" in label:
+            pass
+        elif value >= 100_000_000:
+            # Unknown currency: conservative rial heuristic for Iranian listing amounts.
+            value //= 10
+        if value > 0:
+            return value
+    return None
+
+
+def sheypoor(q):
+    """Search public Sheypoor listings through its current public JSON search endpoint."""
+    data = get_json("https://www.sheypoor.com/api/v10.0.0/search/iran",
+                    {"p": 1, "q": q}, "sheypoor")
+    out = []
+    groups = data.get("data", []) if isinstance(data, dict) else []
+    for group in groups:
+        if not isinstance(group, dict):
+            continue
+        kind = group.get("type")
+        items = group.get("items", []) if kind in ("listingGroup", "vip") else [group]
+        for item in items:
+            if not isinstance(item, dict):
+                continue
+            attrs = item.get("attributes") or {}
+            if not isinstance(attrs, dict):
+                attrs = {}
+            title = str(attrs.get("title") or item.get("title") or "").strip()
+            if not title:
+                continue
+            price = _money_from_listing(attrs.get("price") or item.get("price"))
+            if not price:
+                continue
+            url = str(attrs.get("url") or item.get("url") or "")
+            if url and not url.startswith("http"):
+                url = urllib.parse.urljoin("https://www.sheypoor.com", url)
+            if not url:
+                url = f"https://www.sheypoor.com/s/iran?q={urllib.parse.quote(q)}"
+            location = attrs.get("location")
+            description = attrs.get("description") or ""
+            out.append(offer("شیپور", title, price, url,
+                             seller=(attrs.get("seller") or {}).get("name") if isinstance(attrs.get("seller"), dict) else None,
+                             description=description, status=attrs.get("status"),
+                             location=location))
+    return out
+
+
+def _walk_dicts(node):
+    if isinstance(node, dict):
+        yield node
+        for value in node.values():
+            yield from _walk_dicts(value)
+    elif isinstance(node, list):
+        for value in node:
+            yield from _walk_dicts(value)
+
+
+def divar(q):
+    """Search Divar through official Kenar API when DIVAR_API_KEY is configured."""
+    api_key = os.getenv("DIVAR_API_KEY", "").strip()
+    if not api_key:
+        return []
+    url = "https://open-api.divar.ir/v2/open-platform/finder/post"
+    body = {"city": os.getenv("DIVAR_CITY", "tehran"),
+            "query": {"brand_model": [q]}}
+    req = urllib.request.Request(
+        url, data=json.dumps(body, ensure_ascii=False).encode("utf-8"), method="POST",
+        headers={"User-Agent": UA, "Accept": "application/json",
+                 "Content-Type": "application/json", "X-API-Key": api_key})
+    with _opener.open(req, timeout=20) as response:
+        data = json.loads(response.read().decode("utf-8", "replace"))
+    out, seen = [], set()
+    for item in _walk_dicts(data):
+        token = item.get("token") or item.get("post_token")
+        title = item.get("title") or item.get("subject")
+        if not title or not token or token in seen:
+            continue
+        seen.add(token)
+        price = item.get("price") or item.get("amount")
+        if isinstance(price, dict):
+            price = price.get("value") or price.get("amount")
+        try:
+            price = int("".join(ch for ch in str(price or "") if ch.isdigit()))
+        except ValueError:
+            continue
+        if not price:
+            continue
+        # Kenar response price is generally Rial; convert only when explicitly identified.
+        currency = str(item.get("currency") or "").upper()
+        if currency in ("IRR", "RIAL") or price >= 100_000_000:
+            price //= 10
+        post_url = item.get("url") or f"https://divar.ir/v/{token}"
+        out.append(offer("دیوار", str(title), price, post_url,
+                         description=item.get("description"),
+                         status=item.get("status") or item.get("condition"),
+                         location=item.get("city")))
+    return out
+
+
+SOURCES = {"دیجی‌کالا": digikala, "ترب": torob, "باسلام": basalam,
+           "شیپور": sheypoor, "دیوار": divar}
