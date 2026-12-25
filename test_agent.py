@@ -314,6 +314,25 @@ class Test(unittest.TestCase):
             with self.assertRaisesRegex(RuntimeError, "DIVAR_API_KEY"):
                 sources.divar("گوشی سامسونگ")
 
+    def test_counterfeit_phone_offers_are_excluded_from_price_comparison(self):
+        rows = [
+            sources.offer("نمونه", "گوشی سامسونگ Galaxy S26 Ultra فیک", 5000000, "https://example.com/fake"),
+            sources.offer("نمونه", "گوشی طرح سامسونگ S26 Ultra", 6000000, "https://example.com/replica"),
+            sources.offer("نمونه", "گوشی سامسونگ Galaxy S26 Ultra ظرفیت 256", 90000000, "https://example.com/real"),
+        ]
+        self.assertTrue(rows[0]["counterfeit"])
+        self.assertTrue(rows[1]["counterfeit"])
+        self.assertFalse(rows[2]["counterfeit"])
+        ranked = agent.rank([("گوشی سامسونگ S26 Ultra", "")], rows)
+        self.assertEqual([item["url"] for item in ranked], ["https://example.com/real"])
+
+    def test_counterfeit_markers_in_persian_and_english(self):
+        for title in ("Samsung S26 Ultra fake", "سامسونگ S26 کپی", "Galaxy S26 Ultra replica",
+                      "گوشی سامسونگ S26 غیر اصل", "گوشی طرح سامسونگ S26"):
+            with self.subTest(title=title):
+                self.assertIsNotNone(sources.counterfeit_reason(title))
+        self.assertIsNone(sources.counterfeit_reason("گوشی سامسونگ Galaxy S26 Ultra اصل"))
+
     def test_used_condition_detection_is_explicit(self):
         self.assertEqual(sources.classify_condition("گوشی سامسونگ کارکرده"), "used")
         self.assertEqual(sources.classify_condition("لپ‌تاپ استوک"), "used")
