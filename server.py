@@ -1,5 +1,5 @@
 """رابط وب: python server.py  (برای دسترسی از گوشی در همان وای‌فای: python server.py --lan)"""
-import json, sys, urllib.parse
+import errno, json, os, sys, urllib.parse
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
@@ -31,5 +31,14 @@ class Handler(BaseHTTPRequestHandler):
 
 if __name__ == "__main__":
     host = "0.0.0.0" if "--lan" in sys.argv else "127.0.0.1"
-    print("آماده: http://127.0.0.1:8000")
-    ThreadingHTTPServer((host, 8000), Handler).serve_forever()
+    for port in range(int(os.getenv("PORT", "8000")), 65536):
+        try:
+            server = ThreadingHTTPServer((host, port), Handler)
+            break
+        except OSError as e:
+            if e.errno != errno.EADDRINUSE:
+                raise
+    else:
+        sys.exit("پورت آزادی پیدا نشد")
+    print(f"آماده: http://127.0.0.1:{port}")
+    server.serve_forever()
