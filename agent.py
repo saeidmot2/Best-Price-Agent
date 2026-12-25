@@ -155,6 +155,67 @@ def brand_of(title):
     return None
 
 
+
+def brand_in_text(text):
+    """برندی که کاربر صریحاً در عبارت جستجو آورده است."""
+    normalized = " " + " ".join(text.translate(FA).lower().replace("\u200c", " ").split()) + " "
+    for fa_name, en_name in BRANDS.items():
+        if f" {fa_name} " in normalized or f" {en_name} " in normalized:
+            return fa_name
+    return None
+
+
+MODEL_STOP = set("گوشی موبایل تلفن همراه هدفون هندزفری ساعت هوشمند تلویزیون لپتاپ لپ تاپ تبلت شارژر اسپیکر بلندگو دوربین ماشین لباسشویی یخچال جاروبرقی مدل ظرفیت رنگ مشکی سفید گارانتی اصلی جدید اصل نسخه پرو پلاس اولترا".split())
+
+
+def model_of(title):
+    """استخراج شناسه مدل از عنوان؛ مانند Q20i، S24 FE یا X1."""
+    text = title.translate(FA).lower().replace("\u200c", " ")
+    brand = brand_of(title)
+    if brand:
+        for part in (brand, BRANDS.get(brand, "")):
+            if part:
+                text = re.sub(rf"(?<![a-z0-9]){re.escape(part.lower())}(?![a-z0-9])", " ", text)
+    words = re.findall(r"[a-z]+\d+[a-z0-9]*|\d+[a-z]+|[a-z]+|\d+", text)
+    words = [w for w in words if w not in MODEL_STOP]
+    indexes = [i for i, w in enumerate(words) if re.search(r"\d", w)]
+    if not indexes:
+        return None
+    i = indexes[0]
+    parts = [words[i]]
+    if i + 1 < len(words) and words[i + 1] not in MODEL_STOP and words[i + 1].isalpha() and len(words[i + 1]) <= 5:
+        parts.append(words[i + 1])
+    return " ".join(parts).upper()
+
+
+def summarize_models(results):
+    """چند مدل شاخص؛ محبوبیت بر پایه رأی، امتیاز و سپس فراوانی پیشنهاد."""
+    groups = {}
+    for offer in results:
+        model = offer.get("model") or model_of(offer["title"])
+        if not model:
+            continue
+        brand = offer.get("brand") or "سایر"
+        key = (brand, model)
+        item = groups.setdefault(key, {"brand": brand, "model": model, "offers": [],
+                                       "votes": 0, "rating_sum": 0.0, "rating_count": 0})
+        item["offers"].append(offer)
+        item["votes"] += int(offer.get("votes") or 0)
+        if offer.get("rating") is not None:
+            item["rating_sum"] += float(offer["rating"])
+            item["rating_count"] += 1
+    summaries = []
+    for item in groups.values():
+        cheapest = min(item["offers"], key=lambda o: o["price"])
+        item["cheapest_price"] = cheapest["price"]
+        item["offer_count"] = len(item["offers"])
+        item["rating"] = round(item["rating_sum"] / item["rating_count"], 1) if item["rating_count"] else None
+        item["popular_score"] = item["votes"] or item["offer_count"]
+        item["url"] = cheapest["url"]
+        summaries.append({k: item[k] for k in ("brand", "model", "cheapest_price", "offer_count",
+                                               "votes", "rating", "popular_score", "url")})
+    return sorted(summaries, key=lambda x: (-x["popular_score"], -x["offer_count"], -(x["rating"] or 0)))[:6]
+
 def relevance(query, title):
     q, t = set(tokens(query)), set(tokens(title))
     if not q:
@@ -213,6 +274,11 @@ def search(description, mode="name", use_ai=True):
             errors[name] = failed.get(name, "نتیجه‌ای برنگشت")
     offers = list({o["url"]: o for o in offers}.values())  # حذف تکراری‌ها
 
+    # اگر کاربر برند را صریحاً گفته، نتایج برندهای دیگر نباید وارد پیشنهادها شوند.
+    requested_brand = brand_in_text(description)
+    if requested_brand:
+        offers = [o for o in offers if brand_of(o["title"]) == requested_brand]
+
     # فروشگاه‌های مرتبط‌ترین کالای ترب
     best = max((o for o in offers if o["key"]), key=lambda o: relevance(queries[0][0], o["title"]), default=None)
     if best and relevance(queries[0][0], best["title"]) >= 0.6:
@@ -224,6 +290,7 @@ def search(description, mode="name", use_ai=True):
     results = rank(queries, offers, by_need=by_need)
     for o in results:
         o["brand"] = brand_of(o["title"])
+        o["model"] = model_of(o["title"])
         if not o["image"] and o["source"] == "ترب ← فروشگاه" and best:
             o["image"] = best["image"]
     ai_note = None
@@ -233,6 +300,9 @@ def search(description, mode="name", use_ai=True):
         else:
             ai_note = "مدل هوش مصنوعی در دسترس نیست (ollama serve را اجرا کنید)."
 
+    # مدل‌های شاخص برای جستجوهای بدون برند مشخص
+    model_suggestions = summarize_models(results) if not requested_brand else []
+
     # لینک جستجوی دستی برای وقتی که اتصال مستقیم نداریم یا خطا می‌دهد
     q = urllib.parse.quote(query)
     links = {"دیجی‌کالا": f"https://www.digikala.com/search/?q={q}",
@@ -241,7 +311,9 @@ def search(description, mode="name", use_ai=True):
              "اسنپ‌شاپ (از گوگل)": f"https://www.google.com/search?q={q}+site%3Asnappshop.ir"}
     return {"query": query, "results": results, "ai_note": ai_note, "errors": errors, "links": links,
             "offline": len(offline) == len(sources.SOURCES),
-            "suggestions": phrases if by_need else []}
+            "suggestions": phrases if by_need else [],
+            "requested_brand": requested_brand,
+            "model_suggestions": model_suggestions}
 
 
 if __name__ == "__main__":
