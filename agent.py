@@ -214,7 +214,12 @@ def summarize_models(results):
         item["url"] = cheapest["url"]
         summaries.append({k: item[k] for k in ("brand", "model", "cheapest_price", "offer_count",
                                                "votes", "rating", "popular_score", "url")})
-    return sorted(summaries, key=lambda x: (-x["popular_score"], -x["offer_count"], -(x["rating"] or 0)))[:6]
+    popular = sorted(summaries, key=lambda x: (-x["popular_score"], -x["offer_count"], -(x["rating"] or 0)))
+    selected = popular[:6]
+    cheapest_model = min(summaries, key=lambda x: x["cheapest_price"], default=None)
+    if cheapest_model and cheapest_model not in selected:
+        selected.append(cheapest_model)
+    return selected
 
 def relevance(query, title):
     q, t = set(tokens(query)), set(tokens(title))
