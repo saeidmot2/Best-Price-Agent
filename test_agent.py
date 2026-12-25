@@ -297,6 +297,35 @@ class Test(unittest.TestCase):
         self.assertFalse(new["used"])
         self.assertEqual(new["condition"], "new")
 
+    def test_mobile_brand_taxonomy_includes_less_common_global_brands(self):
+        result = agent.search("گوشی", stage="category", use_ai=False)
+        brands = [item["brand"] for item in result["brand_choices"]]
+        for brand in ("گوگل", "وان پلاس", "ناتینگ", "اوپو", "ویوو", "تکنو", "اینفینیکس", "بلک ویو"):
+            self.assertIn(brand, brands)
+
+    def test_landline_and_voip_phone_brands_are_suggested(self):
+        for query, expected in (
+            ("تلفن ثابت", ("پاناسونیک", "گیگاست", "وی تک", "یونیدن")),
+            ("تلفن ویپ", ("گرنداستریم", "یالینک", "فنیو", "سیسکو")),
+        ):
+            result = agent.search(query, stage="category", use_ai=False)
+            self.assertEqual(result["discovery_type"], "category_brands")
+            brands = [item["brand"] for item in result["brand_choices"]]
+            for brand in expected:
+                self.assertIn(brand, brands)
+
+    def test_unbranded_clothing_and_additional_clothing_brands(self):
+        result = agent.search("لباس", stage="category", use_ai=False)
+        brands = [item["brand"] for item in result["brand_choices"]]
+        for brand in ("متفرقه / بدون برند", "تولیدی / برند متفرقه", "زارا", "یونیکلو", "جین وست"):
+            self.assertIn(brand, brands)
+
+    def test_new_category_aliases_are_discovered(self):
+        for query, category in (("موبایل", "گوشی"), ("تلفن بی سیم", "تلفن بی‌سیم")):
+            result = agent.search(query, stage="category", use_ai=False)
+            self.assertEqual(result["discovery_type"], "category_brands")
+            self.assertEqual(result["category"], category)
+
 
 if __name__ == "__main__":
     unittest.main()
