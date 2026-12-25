@@ -295,14 +295,26 @@ def brand_categories(brand):
 
 def discover_category(brand, category):
     query = f"{category} {brand}"
+    # جستجوی واقعی فروشگاه‌های ایران برای استخراج مدل‌های موجود و قیمت‌پذیر
+    market = search(query, mode="name", use_ai=False)
+    discovered = []
+    for item in summarize_models(market["results"]):
+        discovered.append({"brand": brand, "model": item["model"],
+                           "query": f"{query} {item['model']}", "label": "یافت‌شده در فروشگاه‌های ایران",
+                           "region": "ایران", "offer_count": item["offer_count"],
+                           "cheapest_price": item["cheapest_price"]})
+    curated = []
     if brand == "انکر" and category == "پاور بانک":
-        picks = ([dict(x, brand=brand, region="ایران") for x in IRAN_ANKER_POWERBANKS] +
-                 [dict(x, brand=brand, region="جهانی") for x in GLOBAL_ANKER_POWERBANKS])
-        return {"query": query, "category": category, "brand": brand, "model_choices": picks,
-                "results": [], "links": {}}
-    return {"query": query, "category": category, "brand": brand, "model_choices": [],
-            "results": [], "links": {}}
-
+        curated = ([dict(x, brand=brand, region="ایران") for x in IRAN_ANKER_POWERBANKS] +
+                   [dict(x, brand=brand, region="جهانی") for x in GLOBAL_ANKER_POWERBANKS])
+    seen, picks = set(), []
+    for item in curated + discovered:
+        key = item["model"].lower()
+        if key not in seen:
+            seen.add(key)
+            picks.append(item)
+    return {"query": query, "category": category, "brand": brand, "model_choices": picks,
+            "results": [], "links": market.get("links", {})}
 
 def search(description, mode="name", use_ai=True, stage=None):
     description = description.strip()[:500]
