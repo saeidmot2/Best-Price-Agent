@@ -110,6 +110,13 @@ class Test(unittest.TestCase):
         for brand in ("سامسونگ", "ال جی", "بوش", "پاکشوما", "اسنوا", "دوو", "زیمنس", "بکو"):
             self.assertIn("ماشین لباسشویی", agent.BRAND_CATEGORIES[brand])
 
+    def test_ai_review_empty_array_rejects_all_results(self):
+        rows = [{"title": "ماشین لباسشویی سامسونگ"}, {"title": "قطعه لباسشویی"}]
+        with mock.patch.object(agent, "llm", lambda *a: "[]"):
+            kept, note = agent.review("ماشین لباسشویی", rows)
+        self.assertEqual(kept, [])
+        self.assertIn("هیچ‌یک", note)
+
     def test_ai_review_failure_marks_results_unreviewed(self):
         rows = [{"title": "ماشین لباسشویی سامسونگ"}, {"title": "قطعه لباسشویی"}]
         with mock.patch.object(agent, "llm", lambda *a: "پاسخ نامعتبر"):
