@@ -169,9 +169,6 @@ def _money_from_listing(prices):
             value //= 10
         elif currency in ("IRT", "TOMAN", "TOMANS", "تومان") or "تومان" in label:
             pass
-        elif value >= 100_000_000:
-            # Unknown currency: conservative rial heuristic for Iranian listing amounts.
-            value //= 10
         if value > 0:
             return value
     return None
@@ -230,8 +227,7 @@ def divar(q):
     if not api_key:
         raise RuntimeError("برای جستجوی خودکار دیوار، متغیر محیطی DIVAR_API_KEY تنظیم نشده است.")
     url = "https://open-api.divar.ir/v2/open-platform/finder/post"
-    body = {"city": os.getenv("DIVAR_CITY", "tehran"),
-            "query": {"brand_model": {"value": [q]}}
+    body = {"city": os.getenv("DIVAR_CITY", "tehran"), "query_text": q[:128]}
     req = urllib.request.Request(
         url, data=json.dumps(body, ensure_ascii=False).encode("utf-8"), method="POST",
         headers={"User-Agent": UA, "Accept": "application/json",
@@ -239,7 +235,10 @@ def divar(q):
     with _opener.open(req, timeout=20) as response:
         data = json.loads(response.read().decode("utf-8", "replace"))
     out, seen = [], set()
-    for item in _walk_dicts(data):
+    posts = data.get("posts", []) if isinstance(data, dict) else []
+    for item in posts:
+        if not isinstance(item, dict):
+            continue
         token = item.get("token") or item.get("post_token")
         title = item.get("title") or item.get("subject")
         if not title or not token or token in seen:
@@ -255,7 +254,7 @@ def divar(q):
             continue
         if not price:
             continue
-        # Kenar documents this value in Toman; do not apply a rial conversion.
+        # Official Kenar docs specify the search price value in Toman.
         post_url = item.get("url") or f"https://divar.ir/v/{token}"
         out.append(offer("دیوار", str(title), price, post_url,
                          description=details.get("description") or item.get("description"),
