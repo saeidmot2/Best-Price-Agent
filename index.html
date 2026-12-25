@@ -23,9 +23,10 @@ summary{cursor:pointer;font-weight:bold}
 .switch i::after{content:"";position:absolute;top:3px;right:3px;width:20px;height:20px;border-radius:50%;background:#fff;transition:.2s}
 .switch input:checked+i{background:var(--ac)} .switch input:checked+i::after{right:25px}
 .switch input:focus-visible+i{outline:2px solid var(--ac)}
-#gear{position:fixed;left:16px;bottom:16px;width:56px;height:56px;border-radius:50%;padding:0;margin:0;font-size:26px;box-shadow:0 4px 14px #0006;z-index:5}
-dialog{position:fixed;left:16px;right:auto;top:auto;bottom:84px;margin:0;width:min(420px,calc(100vw - 32px));max-height:min(75vh,640px);overflow:auto;box-sizing:border-box;border:0;border-radius:16px;padding:16px;background:var(--card);color:var(--fg);box-shadow:0 8px 30px #0008}
-dialog::backdrop{background:transparent}
+.mode-row{display:flex;align-items:center;gap:12px;direction:ltr;margin:8px 0 10px}.mode-row .switch{flex:1;justify-content:flex-end;direction:rtl;margin:0;min-width:0}#gear{flex:none;width:48px;height:48px;border-radius:50%;padding:0;margin:0;font-size:24px;box-shadow:0 3px 10px #0003;z-index:5}
+dialog{position:fixed;left:50%;right:auto;top:50%;bottom:auto;transform:translate(-50%,-50%);margin:0;width:min(420px,calc(100vw - 32px));max-height:calc(100dvh - 32px);overflow-x:hidden;overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;touch-action:pan-y;box-sizing:border-box;border:0;border-radius:16px;padding:16px;background:var(--card);color:var(--fg);box-shadow:0 8px 30px #0008}
+dialog::backdrop{background:#0002}
+body.settings-open{overflow:hidden;overscroll-behavior:none;touch-action:none}
 dialog input,dialog select{background:var(--bg);margin-top:6px}
 .head{display:flex;justify-content:space-between;align-items:center}
 #close{width:36px;height:36px;border-radius:50%;padding:0;margin:0}
@@ -45,9 +46,9 @@ dialog input,dialog select{background:var(--bg);margin-top:6px}
 </style>
 </head>
 <body><main>
-<button type="button" id="gear" aria-label="تنظیمات">⚙️</button>
 <h2>قیمت‌یاب هوشمند</h2>
-<label class="switch"><span>نام کالا</span><input type="checkbox" id="mode" role="switch" aria-label="جستجو با شرح کالا"><i></i><span>شرح کالا</span></label>
+<div class="mode-row"><button type="button" id="gear" aria-label="تنظیمات" title="تنظیمات">⚙️</button>
+<label class="switch"><span>نام کالا</span><input type="checkbox" id="mode" role="switch" aria-label="جستجو با شرح کالا"><i></i><span>شرح کالا</span></label></div>
 <textarea id="q" rows="1" placeholder="مثلاً: هدفون بلوتوثی انکر Q20i"></textarea>
 <button id="go">جستجو کن</button>
 <div id="search-loading" role="status" aria-live="polite" hidden>
@@ -298,9 +299,28 @@ function buildFiltersBrandState(){
 $('mode').onchange = () => { $('q').placeholder = $('mode').checked
   ? 'مثلاً: چیزی که تلویزیون را رویش بگذارم و ارتفاعش قابل تنظیم باشد'
   : 'مثلاً: هدفون بلوتوثی انکر Q20i' };
-$('gear').onclick = () => { $('settings').showModal(); loadManualReports(); loadProviders(); };
-$('close').onclick = () => $('settings').close();
-$('settings').onclick = e => { if(e.target === $('settings')) $('settings').close() };
+const settingsDialog=$('settings');
+let settingsScrollY=0, settingsBodyStyles=null;
+function lockPageBehindSettings(){
+  settingsScrollY=window.scrollY||window.pageYOffset||0;
+  const body=document.body;
+  settingsBodyStyles={position:body.style.position,top:body.style.top,left:body.style.left,right:body.style.right,width:body.style.width,overflow:body.style.overflow};
+  body.classList.add('settings-open');
+  body.style.position='fixed'; body.style.top=(-settingsScrollY)+'px';
+  body.style.left='0'; body.style.right='0'; body.style.width='100%'; body.style.overflow='hidden';
+}
+function unlockPageBehindSettings(){
+  if(!settingsBodyStyles)return;
+  const body=document.body;
+  body.classList.remove('settings-open');
+  for(const [key,value] of Object.entries(settingsBodyStyles))body.style[key]=value;
+  settingsBodyStyles=null;
+  window.scrollTo(0,settingsScrollY);
+}
+$('gear').onclick = () => { if(!settingsDialog.open){settingsDialog.showModal();lockPageBehindSettings();} loadManualReports(); loadProviders(); };
+$('close').onclick = () => settingsDialog.close();
+settingsDialog.addEventListener('close',unlockPageBehindSettings);
+settingsDialog.onclick = e => { if(e.target === settingsDialog) settingsDialog.close() };
 let editingProviderId=null;
 async function loadProviders(){
   const target=$('provider-list'); if(!target)return;
