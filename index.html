@@ -344,7 +344,13 @@ async function runSearch(q, stage=null){
       extra.append(more);
     }
     for(const [name,message] of Object.entries(d.errors||{})) extra.append(el('div',name+': '+message,'mut'));
-  }catch(e){out.replaceChildren(el('p','خطا: '+e.message))}
+  }catch(e){
+    const failed = e instanceof TypeError || /failed to fetch|networkerror|load failed/i.test(String(e.message||e));
+    const message = failed
+      ? 'ارتباط مرورگر با سرور محلی برقرار نشد. آدرس صفحه باید دقیقاً با آدرس «آماده» در Termux یکسان باشد؛ معمولاً http://127.0.0.1:8001 . سرور را نبندید. اگر VPN یا فیلترشکن روشن است، یک بار آن را خاموش کنید و صفحه را دوباره باز کنید. برای آزمون، همین آدرس را باز کنید: '+location.origin+'/api/health'
+      : 'خطا: '+e.message;
+    out.replaceChildren(el('p',message,'error'));
+  }
   finally{btn.disabled=false}
 }
 btn.onclick = () => {
