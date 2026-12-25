@@ -44,6 +44,16 @@ dialog input,dialog select{background:var(--bg);margin-top:6px}
 .tv-refinements{margin-top:12px;padding:12px}.filter-group{display:flex;flex-wrap:wrap;gap:2px;margin:3px 0 9px}.filter-actions{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}.model-choice.on{border-color:var(--ac);outline:1px solid var(--ac)}
 .item{display:flex;gap:12px;color:var(--fg)} .item>div{flex:1;min-width:0;color:var(--fg);overflow-wrap:anywhere} .item img{width:96px;height:96px;object-fit:contain;background:#fff;border-radius:8px;flex:none}
 .model-choice{display:flex;align-items:center;gap:10px;text-align:right;white-space:normal;min-height:72px;margin:6px 0;padding:7px 10px;background:var(--card);color:var(--fg);border:1px solid var(--border)}.model-choice img{width:62px;height:62px;object-fit:contain;background:#fff;border-radius:8px;flex:none}.model-choice .model-info{display:flex;flex-direction:column;min-width:0}.model-choice small{font-weight:normal;color:var(--mut);font-size:.82em}
+.model-search-top{background:var(--bg);border:1px solid var(--ac);border-radius:10px;padding:10px;margin:10px 0 14px}
+.model-search-top .row{display:flex;gap:8px;align-items:center}
+.model-search-top input{flex:1;min-width:0}
+.classified-search{background:var(--card);border:1px solid var(--border);border-radius:12px;padding:11px 13px;margin:12px 0;clear:both}
+.classified-search summary{cursor:pointer;font-weight:bold;list-style-position:inside}
+.classified-search[open]{border-color:var(--ac)}
+.classified-search .mut{margin:9px 0}
+.classified-actions{display:flex;flex-wrap:wrap;gap:8px;padding-top:5px}
+.classified-actions a{display:inline-flex;margin:0;padding:8px 12px;border:1px solid var(--border);border-radius:9px;background:var(--bg)}
+
 #provider-list .card{min-width:0;overflow:hidden}#provider-list .provider-status{display:block;max-width:100%;min-width:0;white-space:pre-wrap;overflow-wrap:anywhere;word-break:break-word;direction:rtl;text-align:right;line-height:1.7;padding:8px;margin-top:8px;border:1px solid var(--border);border-radius:8px;background:var(--bg)}.used-badge{display:inline-block;background:#dc2626;color:#fff;border-radius:6px;padding:1px 9px;margin-top:6px;font-size:.82em;font-weight:bold}
 #report-menu{position:fixed;z-index:20;display:none;min-width:220px;max-width:calc(100vw - 24px);max-height:calc(100vh - 24px);overflow-y:auto;padding:8px;background:var(--card);border:1px solid var(--border);border-radius:12px;box-shadow:0 8px 28px #0007}#report-menu button{margin:0;text-align:right;background:var(--card);color:var(--fg)}.item{user-select:none;-webkit-user-select:none;touch-action:pan-y}
 </style>
@@ -448,6 +458,23 @@ async function runSearch(q, stage=null){
       box.append(el('b','مدل‌های '+d.category+' برند '+d.brand));
       box.append(el('p','مدل‌های بازار ایران و پیشنهادهای شناخته‌شده جهانی. برای دیدن قیمت، یک مدل را انتخاب کن.','mut'));
       const choices=d.model_choices||[];
+      // جستجوی مدل دلخواه همیشه بالای فهرست مدل‌های پیشنهادی قرار می‌گیرد.
+      const manual=el('div',null,'model-search-top');
+      manual.append(el('b','جستجوی مدل دیگر'));
+      manual.append(el('p','نام یا شماره مدل را وارد کن؛ جستجوی قیمت همان مدل بلافاصله انجام می‌شود.','mut'));
+      const manualRow=el('div',null,'row');
+      const manualInput=el('input'); manualInput.type='text'; manualInput.placeholder='مثلاً Galaxy S26 Ultra';
+      manualInput.setAttribute('aria-label','نام مدل دلخواه');
+      const manualSearch=el('button','جستجوی مدل','chip on'); manualSearch.type='button';
+      manualSearch.onclick=()=>{
+        const model=manualInput.value.trim();
+        if(!model){manualInput.focus();return}
+        const customQuery=[d.brand,d.category,model].filter(Boolean).join(' ');
+        $('q').value=customQuery; fitQuery(); runSearch(customQuery);
+      };
+      manualInput.addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();manualSearch.click()}});
+      manualRow.append(manualInput,manualSearch); manual.append(manualRow); box.append(manual);
+      if(!choices.length) box.append(el('p','مدلی از منابع فعلی استخراج نشد. می‌توانی نام مدل را در کادر بالا وارد کنی.','mut'));
       if(!choices.length) box.append(el('p','مدلی از منابع فعلی استخراج نشد. می‌توانی نام مدل را در کادر جستجو وارد کنی.','mut'));
       for(const item of choices){
         const detail=[item.region,item.label,item.cheapest_price?('از '+fa(item.cheapest_price)+' تومان'):null].filter(Boolean).join(' · ');
@@ -458,94 +485,12 @@ async function runSearch(q, stage=null){
         b.onclick=()=>{
           box.querySelectorAll('.model-choice').forEach(x=>x.classList.remove('on'));
           b.classList.add('on');
-          const old=box.querySelector('.tv-refinements'); if(old) old.remove();
           $('q').value=item.query; fitQuery();
-          const refine=el('div',null,'tv-refinements card');
-          refine.append(el('b','فیلترهای اختیاری — مرحله آخر'));
-          const chosen={size:'',features:[]};
-          const addGroup=(title,values,single)=>{
-            refine.append(el('div',title,'mut'));
-            const group=el('div',null,'filter-group');
-            values.forEach(value=>{
-              const chip=el('button',value,'chip'); chip.type='button';
-              chip.onclick=()=>{
-                if(single){
-                  chosen.size=chosen.size===value?'':value;
-                  [...group.children].forEach(x=>x.classList.toggle('on',x.textContent===chosen.size));
-                }else{
-                  chosen.features=chosen.features.includes(value)?chosen.features.filter(x=>x!==value):[...chosen.features,value];
-                  chip.classList.toggle('on',chosen.features.includes(value));
-                }
-              };
-              group.append(chip);
-            });
-            refine.append(group);
-          };
-          const cat=d.category;
-          if(cat==='تلویزیون'){
-            addGroup('اندازه صفحه (یک مورد)', ['۳۲','۴۳','۵۰','۵۵','۶۵','۷۵','۸۵','۹۸'].map(x=>x+' اینچ'), true);
-            addGroup('کیفیت و فناوری تصویر', ['4K','8K','OLED','QLED','Mini LED'], false);
-            addGroup('امکانات', ['هوشمند','120Hz','144Hz','HDR'], false);
-          }else if(cat==='ماشین لباسشویی'){
-            addGroup('ظرفیت شستشو (یک مورد)', ['۶ کیلو','۷ کیلو','۸ کیلو','۹ کیلو','۱۰ کیلو','۱۱ کیلو','۱۲ کیلو'], true);
-            addGroup('ویژگی‌ها', ['اینورتر','بخارشوی','درب از جلو','موتور دایرکت درایو','۱۴۰۰ دور','۱۲۰۰ دور'], false);
-          }else if(cat==='ماشین ظرفشویی'){
-            addGroup('ظرفیت (یک مورد)', ['۱۲ نفره','۱۳ نفره','۱۴ نفره','۱۵ نفره'], true);
-            addGroup('ویژگی‌ها', ['سه طبقه','کم‌مصرف','کم‌صدا','هوشمند','نیم‌شور'], false);
-          }else if(cat==='گوشی'||cat==='آیفون'){
-            addGroup('حافظه داخلی (یک مورد)', ['۱۲۸ گیگ','۲۵۶ گیگ','۵۱۲ گیگ','۱ ترابایت'], true);
-            addGroup('ویژگی‌ها', ['5G','دو سیم‌کارت','ضدآب','NFC','شارژ بی‌سیم'], false);
-          }else if(cat==='لپ تاپ'){
-            addGroup('رم (یک مورد)', ['۸ گیگ','۱۶ گیگ','۳۲ گیگ','۶۴ گیگ'], true);
-            addGroup('ویژگی‌ها', ['Core i5','Core i7','Core i9','Ryzen 5','Ryzen 7','SSD','گیمینگ'], false);
-          }else if(cat==='یخچال'){
-            addGroup('نوع/ظرفیت (یک مورد)', ['دوقلو','ساید بای ساید','چهار درب','بالای ۵۰۰ لیتر'], true);
-            addGroup('ویژگی‌ها', ['نوفراست','اینورتر','آب‌سردکن','یخ‌ساز','هوشمند'], false);
-          }else if(cat==='کولر گازی'){
-            addGroup('ظرفیت (یک مورد)', ['۹۰۰۰','۱۲۰۰۰','۱۸۰۰۰','۲۴۰۰۰','۳۰۰۰۰','۳۶۰۰۰'], true);
-            addGroup('ویژگی‌ها', ['اینورتر','سرمایش و گرمایش','T1','T3','کم‌مصرف'], false);
-          }else if(['پوشاک','لباس مردانه','لباس زنانه','لباس ورزشی'].includes(cat)){
-            addGroup('نوع لباس', ['تی‌شرت','پولوشرت','پیراهن','شلوار','جین','مانتو','هودی','سویشرت','کاپشن','بارانی','لباس زیر','ست ورزشی'], false);
-            addGroup('جنسیت (یک مورد)', ['مردانه','زنانه','بچگانه','یونیسکس'], true);
-            addGroup('سایز', ['XS','S','M','L','XL','2XL','3XL','سایز ۳۶','سایز ۳۸','سایز ۴۰','سایز ۴۲','سایز ۴۴','سایز ۴۶','سایز ۴۸','سایز ۵۰'], false);
-            addGroup('جنس پارچه', ['نخی','پنبه‌ای','پلی‌استر','ویسکوز','لینن','جین','پشمی','بافت','چرم مصنوعی'], false);
-            addGroup('فصل و کاربرد', ['تابستانی','زمستانی','چهارفصل','رسمی','روزمره','مجلسی','ورزشی','راحتی'], false);
-          }else if(cat==='کفش'||cat==='کفش چرم'){
-            addGroup('سایز (یک مورد)', ['۳۸','۳۹','۴۰','۴۱','۴۲','۴۳','۴۴','۴۵','۴۶'], true);
-            addGroup('نوع و کاربرد', ['مردانه','زنانه','اسپرت','رسمی','روزمره','پیاده‌روی','بوت','صندل'], false);
-            if(cat==='کفش چرم') addGroup('جنس چرم', ['چرم طبیعی','چرم گاوی','چرم صنعتی'], false);
-          }else if(cat==='هدفون'||cat==='هندزفری'){
-            addGroup('نوع اتصال', ['بلوتوثی','با سیم','USB-C'], false);
-            addGroup('ویژگی‌ها', ['حذف نویز ANC','میکروفون','گیمینگ','ضدآب'], false);
-          }else{
-            addGroup('ویژگی‌های دلخواه', ['هوشمند','کم‌مصرف','بی‌سیم','حرفه‌ای'], false);
-          }
-          const actions=el('div',null,'filter-actions');
-          const search=el('button','جستجوی قیمت با فیلترهای انتخاب‌شده','chip on'); search.type='button';
-          search.onclick=()=>{
-            const parts=[item.query,chosen.size,...chosen.features].filter(Boolean);
-            const q=parts.join(' '); $('q').value=q; fitQuery(); runSearch(q);
-          };
-          const plain=el('button','جستجو بدون فیلتر','chip'); plain.type='button'; plain.onclick=()=>{ $('q').value=item.query; fitQuery(); runSearch(item.query); };
-          actions.append(search,plain); refine.append(actions); box.append(refine);
+          // انتخاب مدل، جستجوی قیمت را فوراً اجرا می‌کند و نتایج در بخش اصلی نشان داده می‌شود.
+          runSearch(item.query);
         };
         box.append(b);
       }
-      const manual=el('div',null,'card');
-      manual.append(el('b','مدل دیگری مدنظرت است؟'));
-      manual.append(el('p','اگر مدل موردنظر در فهرست بالا نیست، نام یا شماره مدل را وارد کن تا قیمت همان مدل جستجو شود.','mut'));
-      const manualRow=el('div',null,'row');
-      const manualInput=el('input'); manualInput.type='text'; manualInput.placeholder='مثلاً S26 Ultra یا WH-1000XM6';
-      manualInput.setAttribute('aria-label','نام مدل دلخواه');
-      const manualSearch=el('button','جستجوی این مدل','chip on'); manualSearch.type='button';
-      manualSearch.onclick=()=>{
-        const model=manualInput.value.trim();
-        if(!model){manualInput.focus();return}
-        const customQuery=(d.query+' '+model).trim();
-        $('q').value=customQuery; fitQuery(); runSearch(customQuery);
-      };
-      manualInput.addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();manualSearch.click()}});
-      manualRow.append(manualInput,manualSearch); manual.append(manualRow); box.append(manual);
       const back=el('button','بازگشت به دسته‌بندی‌های برند '+d.brand,'chip');
       back.type='button'; back.onclick=()=>runSearch(d.brand,'brand'); box.append(back);
       out.append(box);
@@ -584,11 +529,23 @@ async function runSearch(q, stage=null){
     if(results.length) out.append(el('p','اصالت کالا از عنوان آگهی قابل تأیید نیست؛ آگهی‌های دارای نشانه صریح تقلب حذف شده‌اند. پیش از خرید، شناسه مدل و ضمانت را در صفحه فروشنده بررسی کنید.','mut'));
     buildFilters(); render();
     if(d.links && Object.keys(d.links).length){
-      const more=el('div',null,'card'); more.append(el('div','جستجوی دستی:'));
-      for(const [name,url] of Object.entries(d.links)) more.append(link(name,url),el('br'));
-      const encoded=encodeURIComponent(d.query||q);
-      more.append(el('p','آگهی‌های دیوار و شیپور نیز در صورت دسترسی منبع، در همین فهرست قیمت نمایش داده می‌شوند. آگهی‌هایی که وضعیت کارکرده بودنشان در عنوان یا مشخصات صریح باشد، برچسب قرمز «دست دوم» می‌گیرند.','mut'));
-      extra.append(more);
+      const links=Object.entries(d.links);
+      const classifieds=links.filter(([name])=>/دیوار|شیپور|divar|sheypoor/i.test(name));
+      const otherLinks=links.filter(([name])=>!/دیوار|شیپور|divar|sheypoor/i.test(name));
+      if(classifieds.length){
+        const more=el('details',null,'classified-search');
+        more.append(el('summary','جستجوی جداگانه در آگهی‌های دیوار و شیپور'));
+        more.append(el('p','این جستجوها جدا از نتایج اصلی هستند و در صفحه همان سایت باز می‌شوند.','mut'));
+        const actions=el('div',null,'classified-actions');
+        for(const [name,url] of classifieds) actions.append(link('جستجو در '+name,url));
+        more.append(actions);
+        extra.append(more);
+      }
+      if(otherLinks.length){
+        const more=el('div',null,'card'); more.append(el('div','جستجوی دستی در فروشگاه‌ها:'));
+        for(const [name,url] of otherLinks) more.append(link(name,url),el('br'));
+        extra.append(more);
+      }
     }
     for(const [name,message] of Object.entries(d.errors||{})) extra.append(el('div',name+': '+message,'mut'));
   }catch(e){
