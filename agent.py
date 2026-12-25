@@ -396,6 +396,8 @@ def search(description, mode="name", use_ai=True, stage=None):
     links = {"دیجی‌کالا": f"https://www.digikala.com/search/?q={q}",
              "ترب": f"https://torob.com/search/?query={q}",
              "باسلام": f"https://basalam.com/s?q={q}",
+             "شیپور": f"https://www.sheypoor.com/s/iran?q={q}",
+             "دیوار": f"https://divar.ir/?q={q}",
              "اسنپ‌شاپ (از گوگل)": f"https://www.google.com/search?q={q}+site%3Asnappshop.ir"}
     return {"query": query, "results": results, "ai_note": ai_note, "errors": errors, "links": links,
             "offline": len(offline) == len(sources.SOURCES),
