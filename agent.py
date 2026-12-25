@@ -135,7 +135,7 @@ BRANDS = {"سامسونگ": "samsung", "اپل": "apple", "شیائومی": "xia
           "آنر": "honor", "نوکیا": "nokia", "موتورولا": "motorola", "ریلمی": "realme", "انکر": "anker",
           "سونی": "sony", "جی بی ال": "jbl", "ایسوس": "asus", "لنوو": "lenovo", "اچ پی": "hp", "دل": "dell",
           "ایسر": "acer", "ال جی": "lg", "اسنوا": "snowa", "دوو": "daewoo", "بوش": "bosch",
-          "فیلیپس": "philips", "پاناسونیک": "panasonic", "تسکو": "tsco", "نایک": "nike", "آدیداس": "adidas"}
+          "فیلیپس": "philips", "پاناسونیک": "panasonic", "هایسنس": "hisense", "تی سی ال": "tcl", "توشیبا": "toshiba", "شارپ": "sharp", "اسکای‌ورث": "skyworth", "تسکو": "tsco", "نایک": "nike", "آدیداس": "adidas"}
 
 
 NOT_BRAND = set("تنظیم دیواری ایستاده متحرک ثابت تاشو شارژی هوشمند بلوتوثی سیم طرح رنگ تلویزیون میز پایه چرخدار".split())
@@ -269,6 +269,8 @@ BRAND_CATEGORIES = {
     "ال جی": ["تلویزیون", "مانیتور", "یخچال", "ماشین لباسشویی", "ظرفشویی", "ساندبار", "سیستم صوتی"],
     "پاناسونیک": ["تلویزیون", "دوربین", "تلفن", "مایکروویو", "سیستم صوتی"],
     "فیلیپس": ["تلویزیون", "مانیتور", "هدفون", "هندزفری", "اسپیکر", "جاروبرقی", "ریش‌تراش", "قهوه‌ساز"],
+    "هایسنس": ["تلویزیون"], "تی سی ال": ["تلویزیون"], "توشیبا": ["تلویزیون"],
+    "شارپ": ["تلویزیون"], "اسکای‌ورث": ["تلویزیون"], "اسنوا": ["تلویزیون"], "دوو": ["تلویزیون"],
 }
 
 GLOBAL_ANKER_POWERBANKS = [
@@ -337,6 +339,16 @@ def discover_category(brand, category):
 def search(description, mode="name", use_ai=True, stage=None):
     description = description.strip()[:500]
     by_need = mode == "desc"
+    # جستجوی دسته‌محور: ابتدا برندهای مطرح آن دسته را به کاربر نشان بده.
+    normalized_category = " ".join(description.translate(FA).lower().replace("\\u200c", " ").split()).strip(" ،,.-")
+    if stage in ("category", "generic_category") and normalized_category in ("تلویزیون", "tv", "television"):
+        category = "تلویزیون"
+        brands = ["سامسونگ", "ال جی", "سونی", "تی سی ال", "هایسنس", "شیائومی",
+                  "فیلیپس", "پاناسونیک", "توشیبا", "شارپ", "اسکای‌ورث", "اسنوا", "دوو"]
+        return {"query": description, "results": [], "ai_note": None, "errors": {}, "links": {},
+                "offline": False, "suggestions": [], "requested_brand": None, "model_suggestions": [],
+                "discovery_type": "category_brands", "category": category,
+                "brand_choices": [{"brand": b, "query": f"{category} {b}"} for b in brands]}
     if stage == "brand":
         brand = brand_in_text(description) or brand_only(description)
         if brand:
