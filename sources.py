@@ -228,10 +228,10 @@ def divar(q):
     """Search Divar through official Kenar API when DIVAR_API_KEY is configured."""
     api_key = os.getenv("DIVAR_API_KEY", "").strip()
     if not api_key:
-        return []
+        raise RuntimeError("برای جستجوی خودکار دیوار، متغیر محیطی DIVAR_API_KEY تنظیم نشده است.")
     url = "https://open-api.divar.ir/v2/open-platform/finder/post"
     body = {"city": os.getenv("DIVAR_CITY", "tehran"),
-            "query": {"brand_model": [q]}}
+            "query": {"brand_model": {"value": [q]}}
     req = urllib.request.Request(
         url, data=json.dumps(body, ensure_ascii=False).encode("utf-8"), method="POST",
         headers={"User-Agent": UA, "Accept": "application/json",
