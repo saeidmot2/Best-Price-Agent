@@ -105,12 +105,14 @@ def review(description, results):
                  "واقعاً نیاز کاربر را برطرف می‌کنند (لوازم جانبی و کالای متفاوت نه). فقط یک آرایه JSON مثل "
                  "[1,3] بنویس.", f"نیاز کاربر: {description}\nنتایج:\n{titles}")
     found = re.findall(r"\[[\d\s,،]*\]", (answer or "").translate(FA))
-    keep = {int(n) for n in re.findall(r"\d+", found[-1])} if found else set()
-    keep = [o for i, o in enumerate(head, 1) if i in keep]
-    if not keep:  # پاسخ خراب یا خالی: چیزی را حذف نکن، اما تأییدشده نشان نده
+    if not found:  # قالب پاسخ قابل‌خواندن نیست؛ نتیجه‌ها را نگه دار اما تأیید نکن
         for item in results:
             item["ai_reviewed"] = False
         return results, "مدل پاسخ قابل استفاده نداد؛ نتایج حفظ شده‌اند اما هیچ‌کدام تأیید هوش مصنوعی نیستند."
+    selected_numbers = {int(n) for n in re.findall(r"\d+", found[-1])}
+    keep = [o for i, o in enumerate(head, 1) if i in selected_numbers]
+    if not keep:  # آرایه خالی یا شماره‌های نامعتبر یعنی هیچ نتیجه‌ای تأیید نشده است
+        return [], "هوش مصنوعی هیچ‌یک از ۲۰ نتیجه اول را مرتبط تشخیص نداد؛ نتیجه‌ای به‌عنوان تأییدشده نمایش داده نشد."
     for o in keep:
         o["ai"] = True
         o["ai_reviewed"] = True
