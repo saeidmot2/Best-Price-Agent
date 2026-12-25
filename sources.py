@@ -3,7 +3,28 @@
 import http.cookiejar, json, os, re, urllib.error, urllib.parse, urllib.request
 
 UA = "Mozilla/5.0 (Linux; Android 13) AppleWebKit/537.36 Chrome/124 Mobile Safari/537.36"
-_opener = urllib.request.build_opener(urllib.request.ProxyHandler({}), urllib.request.HTTPCookieProcessor(http.cookiejar.CookieJar()))
+# به‌طور پیش‌فرض از HTTP_PROXY/HTTPS_PROXY سیستم استفاده می‌کنیم؛
+# در صورت خطای پروکسی، یک بار اتصال مستقیم هم امتحان می‌شود.
+_cookiejar = http.cookiejar.CookieJar()
+
+
+def _open(req, timeout=15):
+    proxy_url = os.getenv("BESTPRICE_PROXY_URL", "").strip()
+    if proxy_url:
+        proxy = urllib.request.ProxyHandler({"http": proxy_url, "https": proxy_url})
+    else:
+        proxy = urllib.request.ProxyHandler()  # احترام به تنظیمات استاندارد محیط
+    proxied = urllib.request.build_opener(proxy, urllib.request.HTTPCookieProcessor(_cookiejar))
+    direct = urllib.request.build_opener(urllib.request.ProxyHandler({}),
+                                         urllib.request.HTTPCookieProcessor(_cookiejar))
+    try:
+        return proxied.open(req, timeout=timeout)
+    except urllib.error.HTTPError:
+        raise  # پاسخ HTTP واقعی را با تلاش مجدد پنهان نکن
+    except (OSError, urllib.error.URLError):
+        if proxy_url or os.getenv("HTTP_PROXY") or os.getenv("HTTPS_PROXY"):
+            return direct.open(req, timeout=timeout)
+        raise
 
 
 def get_json(url, params=None, tag="raw", headers=None):
@@ -13,14 +34,16 @@ def get_json(url, params=None, tag="raw", headers=None):
     if headers:
         request_headers.update(headers)
     req = urllib.request.Request(url, headers=request_headers)
+    last_error = None
     for attempt in (1, 2):
         try:
-            with _opener.open(req, timeout=15) as r:
+            with _open(req, timeout=12) as r:
                 body = r.read().decode("utf-8", "replace")
             break
         except urllib.error.HTTPError:
             raise
-        except OSError:
+        except (OSError, urllib.error.URLError) as exc:
+            last_error = exc
             if attempt == 2:
                 raise
     if os.getenv("DEBUG"):
@@ -271,7 +294,7 @@ def divar(q):
         url, data=json.dumps(body, ensure_ascii=False).encode("utf-8"), method="POST",
         headers={"User-Agent": UA, "Accept": "application/json",
                  "Content-Type": "application/json", "X-API-Key": api_key})
-    with _opener.open(req, timeout=20) as response:
+    with _open(req, timeout=15) as response:
         data = json.loads(response.read().decode("utf-8", "replace"))
     out, seen = [], set()
     posts = data.get("posts", []) if isinstance(data, dict) else []
