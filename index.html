@@ -73,9 +73,10 @@ const out = document.getElementById('out'), btn = document.getElementById('go');
 function el(tag, text, cls){const e=document.createElement(tag); if(text!=null)e.textContent=text; if(cls)e.className=cls; return e}
 function link(text, url){const a=el('a',text); if(/^https?:\/\//.test(url)){a.href=url;a.target='_blank';a.rel='noopener'} return a}
 const fa = n => n.toLocaleString('fa-IR');
+const $ = id => document.getElementById(id);
+const list = $('list'), extra = $('extra');
 function fitQuery(){const q=$('q');q.style.height='auto';q.style.height=Math.min(q.scrollHeight,180)+'px';q.style.overflowY=q.scrollHeight>180?'auto':'hidden'}
 $('q').addEventListener('input',fitQuery); fitQuery();
-const $ = id => document.getElementById(id), list = $('list'), extra = $('extra');
 let results = [], picked = new Set(), selectedModel = null;
 try{ $('count').value = localStorage.getItem('count') || 10 }catch(e){}
 $('count').oninput = () => { try{ localStorage.setItem('count', $('count').value) }catch(e){} render() };
@@ -258,7 +259,7 @@ async function runSearch(q, stage=null){
 btn.onclick = () => {
   const q=$('q').value.trim();
   if(!q) return;
-  runSearch(q, $('mode').checked?'desc':(q.split(/\\s+/).length===1?'brand':null));
+  runSearch(q, $('mode').checked?'desc':(q.split(/\s+/).length===1?'brand':null));
 };
 </script>
 </body></html>
