@@ -69,6 +69,7 @@ dialog input,dialog select{background:var(--bg);margin-top:6px}
 <p class="mut">سرویس هوش مصنوعی آنلاین (سازگار با OpenAI)</p>
 <select id="preset">
 <option value="">سرویس دلخواه</option>
+<option data-base="https://models.github.ai/inference" data-model="openai/gpt-4.1-mini" value="github">GitHub Models (سهمیه رایگان محدود)</option>
 <option data-base="https://generativelanguage.googleapis.com/v1beta/openai" data-model="gemini-3.8-flash" value="gemini">Gemini</option>
 <option data-base="https://api.anthropic.com/v1" data-model="claude-haiku-5-5" value="claude">Claude</option>
 <option data-base="https://api.openai.com/v1" data-model="" value="openai">OpenAI</option>
@@ -76,7 +77,17 @@ dialog input,dialog select{background:var(--bg);margin-top:6px}
 <input id="base" dir="ltr" placeholder="https://.../v1" autocapitalize="off">
 <input id="key" dir="ltr" type="password" placeholder="API key" autocomplete="off">
 <input id="model" dir="ltr" placeholder="model" autocapitalize="off">
-<button type="button" id="save">ذخیره و تست اتصال</button><div id="msg" class="mut"></div>
+<button type="button" id="save">ذخیره و تست اتصال (تنظیم قدیمی)</button><div id="msg" class="mut"></div>
+<details class="card" open>
+<summary>مدیریت سرویس‌های API هوش مصنوعی</summary>
+<p class="mut">کلیدها رمزگذاری‌شده و فقط در سرور ذخیره می‌شوند؛ مقدار کلید ذخیره‌شده دوباره نمایش داده نمی‌شود.</p>
+<label>نام سرویس<input id="provider-name" placeholder="مثلاً GitHub Models"></label>
+<label>آدرس API<input id="provider-base" dir="ltr" value="https://models.github.ai/inference"></label>
+<label>کلید API<input id="provider-key" type="password" dir="ltr" autocomplete="new-password" placeholder="توکن GitHub با دسترسی models:read"></label>
+<label>نام مدل<input id="provider-model" dir="ltr" value="openai/gpt-4.1-mini"></label>
+<div class="row"><button type="button" id="provider-save">ثبت سرویس</button><button type="button" id="provider-refresh">به‌روزرسانی فهرست مدل‌ها</button></div>
+<div id="provider-msg" class="mut"></div><div id="provider-list"></div>
+</details>
 <details class="card" id="manual-rules"><summary>مدیریت معیارهای حذف و بازگردانی آگهی‌ها</summary>
 <p class="mut">با غیرفعال‌کردن هر قانون، آگهی‌هایی که فقط به‌دلیل همان قانون حذف شده‌اند دوباره قابل نمایش می‌شوند.</p>
 <div id="report-rules"><p class="mut">برای دریافت قوانین، این بخش را باز کنید.</p></div>
@@ -158,6 +169,8 @@ async function loadManualReports(){
       const status=el('div',rule.active?'فعال؛ آگهی‌های منطبق پنهان می‌شوند.':'غیرفعال؛ آگهی‌های منطبق قابل بازگشت‌اند.','mut');
       const toggle=el('button',rule.active?'بازگردانی آگهی‌ها':'فعال‌کردن دوباره قانون');
       toggle.type='button';
+      const remove=el('button','حذف کامل معیار از فهرست');
+      remove.type='button'; remove.style.background='#b91c1c';
       toggle.onclick=async()=>{
         toggle.disabled=true;
         try{
@@ -168,7 +181,16 @@ async function loadManualReports(){
           if(lastSearchQuery)await runSearch(lastSearchQuery,lastSearchStage);
         }catch(e){status.textContent='خطا: '+e.message;toggle.disabled=false}
       };
-      row.append(title,detail,status,toggle);
+      remove.onclick=async()=>{
+        if(!confirm('این معیار برای همیشه از فهرست حذف شود؟ آگهی‌هایی که فقط با این معیار پنهان شده‌اند دوباره قابل نمایش می‌شوند.'))return;
+        remove.disabled=true;
+        try{
+          const r=await fetch('/api/report-delete',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({id:rule.id})});
+          const d=await r.json(); if(!r.ok)throw new Error(d.error||'حذف انجام نشد');
+          await loadManualReports(); if(lastSearchQuery)await runSearch(lastSearchQuery,lastSearchStage);
+        }catch(e){status.textContent='خطا: '+e.message;remove.disabled=false}
+      };
+      row.append(title,detail,status,toggle,remove);
       return row;
     }));
   }catch(error){target.replaceChildren(el('p','خطا در دریافت قوانین: '+error.message,'mut'))}
@@ -255,11 +277,50 @@ function buildFiltersBrandState(){
 $('mode').onchange = () => { $('q').placeholder = $('mode').checked
   ? 'مثلاً: چیزی که تلویزیون را رویش بگذارم و ارتفاعش قابل تنظیم باشد'
   : 'مثلاً: هدفون بلوتوثی انکر Q20i' };
-$('gear').onclick = () => { $('settings').showModal(); loadManualReports(); };
+$('gear').onclick = () => { $('settings').showModal(); loadManualReports(); loadProviders(); };
 $('close').onclick = () => $('settings').close();
 $('settings').onclick = e => { if(e.target === $('settings')) $('settings').close() };
 $('preset').onchange = () => { const o = $('preset').selectedOptions[0];
   $('base').value = o.dataset.base||''; $('model').value = o.dataset.model||''; $('key').value = '' };
+async function loadProviders(){
+  const target=$('provider-list'); if(!target)return;
+  target.replaceChildren(el('p','در حال دریافت سرویس‌ها…','mut'));
+  try{
+    const r=await fetch('/api/providers'); if(!r.ok)throw new Error('دریافت سرویس‌ها ناموفق بود');
+    const d=await r.json(), rows=d.providers||[];
+    if(!rows.length){target.replaceChildren(el('p','هنوز سرویسی ثبت نشده است.','mut'));return}
+    target.replaceChildren(...rows.map(p=>{
+      const box=el('div',null,'card');
+      box.append(el('b',p.name+(p.id===d.active_id?' · سرویس فعال':'')));
+      box.append(el('div',p.base_url,'mut'),el('div','مدل: '+p.model+' · کلید: '+(p.has_key?'ثبت شده':'ثبت نشده'),'mut'));
+      const activate=el('button',p.id===d.active_id?'سرویس فعال':'فعال‌سازی');
+      activate.disabled=p.id===d.active_id; activate.onclick=()=>providerAction('/api/providers/activate',p.id);
+      const test=el('button','آزمایش اتصال'); test.onclick=()=>providerAction('/api/providers/test',p.id);
+      const models=el('button','دریافت مدل‌ها'); models.onclick=async()=>{try{const x=await providerAction('/api/providers/models',p.id,true);if(x.models?.length){$('provider-model').value=x.models[0];$('provider-msg').textContent='مدل‌ها: '+x.models.join('، ')}else $('provider-msg').textContent='فهرست مدل خالی بود'}catch(e){}};
+      const del=el('button','حذف سرویس'); del.style.background='#b91c1c'; del.onclick=async()=>{if(confirm('این سرویس حذف شود؟'))await providerAction('/api/providers/delete',p.id)};
+      box.append(activate,test,models,del); return box;
+    }));
+  }catch(e){target.replaceChildren(el('p','خطا: '+e.message,'mut'))}
+}
+async function providerAction(path,id,returnData=false){
+  const r=await fetch(path,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({id})});
+  const d=await r.json(); if(!r.ok)throw new Error(d.error||'عملیات ناموفق بود');
+  if(path.endsWith('/test'))$('provider-msg').textContent=d.message;
+  else if(path.endsWith('/activate'))$('provider-msg').textContent='سرویس فعال شد.';
+  await loadProviders(); return d;
+}
+$('provider-save').onclick=async()=>{
+  const b=$('provider-save'); b.disabled=true; $('provider-msg').textContent='در حال ذخیره…';
+  try{
+    const payload={name:$('provider-name').value,base_url:$('provider-base').value,api_key:$('provider-key').value,model:$('provider-model').value,kind:'openai-compatible',activate:true};
+    const r=await fetch('/api/providers',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)});
+    const d=await r.json(); if(!r.ok)throw new Error(d.error||'ثبت سرویس ناموفق بود');
+    $('provider-key').value=''; $('provider-msg').textContent='سرویس ذخیره و فعال شد. اکنون اتصال را آزمایش کنید.';
+    await loadProviders();
+  }catch(e){$('provider-msg').textContent='خطا: '+e.message}
+  b.disabled=false;
+};
+$('provider-refresh').onclick=loadProviders;
 $('save').onclick = async () => {
   $('save').disabled = true; $('msg').textContent = 'در حال تست…';
   try{
