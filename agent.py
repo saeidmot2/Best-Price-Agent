@@ -169,31 +169,50 @@ def brand_in_text(text):
     return None
 
 
-MODEL_STOP = set("گوشی موبایل تلفن همراه هدفون هندزفری ساعت هوشمند تلویزیون لپتاپ لپ تاپ تبلت شارژر اسپیکر بلندگو دوربین ماشین لباسشویی یخچال جاروبرقی مدل ظرفیت رنگ مشکی سفید گارانتی اصلی جدید اصل نسخه پرو پلاس اولترا".split())
+MODEL_STOP = set("گوشی موبایل تلفن همراه هدفون هندزفری ساعت هوشمند تلویزیون لپتاپ لپ تاپ تبلت شارژر اسپیکر بلندگو دوربین ماشین لباسشویی یخچال جاروبرقی مدل ظرفیت رنگ مشکی سفید گارانتی اصلی جدید اصل نسخه".split())
+MODEL_PREFIXES = {"galaxy", "redmi", "note", "iphone", "ipad", "thinkpad", "ideapad", "vivobook",
+                  "zenbook", "pavilion", "latitude", "inspiron", "macbook", "matebook", "legion",
+                  "rog", "tuf", "playstation", "xperia", "pixel", "realme", "reno", "find",
+                  "moto", "edge", "oneplus", "nord", "surface", "aspire", "swift", "predator"}
+MODEL_SUFFIXES = {"pro", "max", "plus", "ultra", "fe", "5g", "4g", "mini", "neo", "air", "fold",
+                  "flip", "lite", "se", "gt", "note", "prime", "gaming", "classic", "sport"}
 
 
 def model_of(title):
-    """استخراج شناسه مدل از عنوان؛ مانند Q20i، S24 FE یا X1."""
+    """شناسه مدل و پسوندهای تعیین‌کننده را نگه می‌دارد؛ نام سری و عنوان اصلی حذف نمی‌شوند."""
     text = title.translate(FA).lower().replace("\u200c", " ")
     brand = brand_of(title)
     if brand:
         for part in (brand, BRANDS.get(brand, "")):
             if part:
                 text = re.sub(rf"(?<![a-z0-9]){re.escape(part.lower())}(?![a-z0-9])", " ", text)
+    text = re.sub(r"(?<=[a-z])-(?=\d)|(?<=\d)-(?=[a-z0-9])", "", text)
     words = re.findall(r"[a-z]+\d+[a-z0-9]*|\d+[a-z]+|[a-z]+|\d+", text)
-    words = [w for w in words if w not in MODEL_STOP]
-    indexes = [i for i, w in enumerate(words) if re.search(r"\d", w)]
+    indexes = [i for i, word in enumerate(words) if re.search(r"\d", word) and word not in MODEL_STOP]
     if not indexes:
         return None
     i = indexes[0]
     parts = [words[i]]
-    if i + 1 < len(words) and words[i + 1] not in MODEL_STOP and words[i + 1].isalpha() and len(words[i + 1]) <= 5:
-        parts.append(words[i + 1])
+    # حروف سری که جدا از عدد نوشته شده‌اند: S 24، A 55 و مانند آن.
+    if i > 0 and len(words[i - 1]) <= 3 and words[i - 1].isalpha() and words[i - 1] not in MODEL_STOP:
+        parts.insert(0, words[i - 1])
+    # نام سری‌های شناخته‌شده پیش از شماره مدل، مانند Redmi Note 13 یا ThinkPad T14.
+    prefix_start = i - 1
+    while prefix_start >= 0 and words[prefix_start] in MODEL_PREFIXES:
+        prefix_start -= 1
+    prefixes = words[prefix_start + 1:i]
+    if prefixes:
+        parts = prefixes + parts
+    # پسوندهایی که نسخه دقیق دستگاه را مشخص می‌کنند، نباید از مدل حذف شوند.
+    j = i + 1
+    while j < len(words) and words[j] in MODEL_SUFFIXES:
+        parts.append(words[j])
+        j += 1
     return " ".join(parts).upper()
 
 
-def summarize_models(results):
-    """چند مدل شاخص؛ محبوبیت بر پایه رأی، امتیاز و سپس فراوانی پیشنهاد."""
+def summarize_models(results, max_models=6):
+    """مدل‌ها را جداگانه با کمترین قیمت همان مدل جمع‌بندی می‌کند؛ None یعنی همه مدل‌ها."""
     groups = {}
     for offer in results:
         model = offer.get("model") or model_of(offer["title"])
@@ -219,7 +238,9 @@ def summarize_models(results):
         summaries.append({k: item[k] for k in ("brand", "model", "cheapest_price", "offer_count",
                                                "votes", "rating", "popular_score", "url")})
     popular = sorted(summaries, key=lambda x: (-x["popular_score"], -x["offer_count"], -(x["rating"] or 0)))
-    selected = popular[:6]
+    if max_models is None:
+        return popular
+    selected = popular[:max(0, max_models)]
     cheapest_model = min(summaries, key=lambda x: x["cheapest_price"], default=None)
     if cheapest_model and cheapest_model not in selected:
         selected.append(cheapest_model)
@@ -438,7 +459,7 @@ def discover_category(brand, category):
     # جستجوی واقعی فروشگاه‌های ایران برای استخراج مدل‌های موجود و قیمت‌پذیر
     market = search(query, mode="name", use_ai=False)
     discovered = []
-    market_models = summarize_models(market["results"])
+    market_models = summarize_models(market["results"], max_models=None)
     cheapest_name = min(market_models, key=lambda x: x["cheapest_price"], default={}).get("model")
     popular_name = max(market_models, key=lambda x: (x["offer_count"], x["popular_score"]), default={}).get("model")
     for item in market_models:
