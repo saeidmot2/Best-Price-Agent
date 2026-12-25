@@ -367,6 +367,11 @@ class Test(unittest.TestCase):
                                  ["https://example.com/pro", "https://example.com/samsung"])
                 self.assertEqual(filtered["manual_hidden_count"], 3)
 
+
+    def test_persian_iphone_alias_attached_to_digits_is_normalized(self):
+        self.assertEqual(agent._model_signature(agent.model_of("آیفون۱۸ ظرفیت ۲۵۶ گیگ")),
+                         agent._model_signature(agent.model_of("Apple iPhone 18 256GB")))
+
     def test_manual_similar_fake_report_also_matches_same_model_identity(self):
         with TemporaryDirectory() as temp:
             with mock.patch.object(server, "REPORTS_FILE", Path(temp) / "reports.json"):
