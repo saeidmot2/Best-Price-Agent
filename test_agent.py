@@ -97,6 +97,11 @@ class Test(unittest.TestCase):
         self.assertEqual(agent.brand_of("تلویزیون ایکس ویژن مدل 55XYU745"), "ایکس ویژن")
         self.assertEqual(agent.brand_of("تلویزیون جی پلاس مدل GTV-55"), "جی پلاس")
 
+    def test_multiword_categories_are_discovered(self):
+        for query in ("ماشین ظرفشویی", "کفش ورزشی", "ماشین لباسشویی"):
+            result = agent.search(query, stage="category", use_ai=False)
+            self.assertEqual(result["discovery_type"], "category_brands")
+
     def test_generic_categories_build_brand_lists_from_shared_taxonomy(self):
         for query, category, expected in (
             ("گوشی", "گوشی", ("سامسونگ", "شیائومی", "اپل")),
