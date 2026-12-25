@@ -118,6 +118,8 @@ public class MainActivity extends Activity {
     private void showWebApp() {
         if (isFinishing()) return;
         webView = new WebView(this);
+        // Keep CSS loading indicators animated while native Python requests run off-thread.
+        webView.setLayerType(View.LAYER_TYPE_HARDWARE, null);
         WebSettings settings = webView.getSettings();
         settings.setJavaScriptEnabled(true);
         settings.setDomStorageEnabled(true);
