@@ -171,6 +171,18 @@ class Test(unittest.TestCase):
             for brand in expected:
                 self.assertIn(brand, brands)
 
+    def test_branded_product_search_opens_model_discovery_first(self):
+        for query in ("گوشی سامسونگ", "Samsung phone"):
+            with self.subTest(query=query), mock.patch.object(
+                agent, "discover_category",
+                return_value={"query": query, "category": "گوشی", "brand": "سامسونگ",
+                              "model_choices": [], "results": [], "links": {}}
+            ) as discover:
+                result = agent.search(query, stage="category", use_ai=False)
+            self.assertEqual(result["discovery_type"], "category")
+            self.assertEqual(result["brand"], "سامسونگ")
+            discover.assert_called_once_with("سامسونگ", "گوشی")
+
     def test_single_brand_still_opens_brand_categories(self):
         result = agent.search("انکر", stage="category", use_ai=False)
         self.assertEqual(result["discovery_type"], "brand")
