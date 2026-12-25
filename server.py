@@ -166,6 +166,12 @@ def filter_manual_suspicious(result):
             # برای مدل‌های دقیق (و گزینه «مشابه / فیک») شناسه مدل را
             # مستقل از فاصله، زبان و برچسب ناقص برند مقایسه می‌کنیم.
             # این کار اختلاف iPhone18 / iPhone 18 / آیفون ۱۸ را پوشش می‌دهد.
+            current_capacity = _capacity_tokens(title)
+            flagged_capacity = _capacity_tokens(flagged_title)
+            # برای «مشابه / فیک» ظرفیت‌های متفاوت را با هم حذف نکن؛
+            # اما گزینه «همین مدل» عمداً همه ظرفیت‌های آن مدل را پوشش می‌دهد.
+            if action != "model" and current_capacity and flagged_capacity and current_capacity.isdisjoint(flagged_capacity):
+                continue
             same_model = _same_reported_model(title, flagged_title)
             if action == "model" and same_model:
                 blocked = True
@@ -176,10 +182,6 @@ def filter_manual_suspicious(result):
                 blocked = True
                 break
             flagged = set(report.get("words") or _normalized_words(flagged_title))
-            current_capacity = _capacity_tokens(title)
-            flagged_capacity = _capacity_tokens(flagged_title)
-            if current_capacity and flagged_capacity and current_capacity.isdisjoint(flagged_capacity):
-                continue
             if not words or not flagged:
                 continue
             overlap = len(words & flagged) / max(1, min(len(words), len(flagged)))
