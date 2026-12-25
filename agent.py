@@ -194,6 +194,8 @@ BRANDS = {"سامسونگ": "samsung", "اپل": "apple", "شیائومی": "xia
 
 # املای جایگزین فارسی/انگلیسی نام برندها و خانواده‌های شناخته‌شده محصولات.
 PRODUCT_ALIASES = {
+    "مینی سنگ": "mini angle grinder", "مینی‌سنگ": "mini angle grinder",
+    "مینی فرز": "mini angle grinder", "مینی‌فرز": "mini angle grinder",
     "گالاکسی": "galaxy", "گلکسی": "galaxy", "گالکسی": "galaxy",
     "ردمی": "redmi", "نوت": "note", "آیفون": "iphone", "ایفون": "iphone",
     "آیپد": "ipad", "ایپد": "ipad", "مک بوک": "macbook", "مک‌بوک": "macbook",
