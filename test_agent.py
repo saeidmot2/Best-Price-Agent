@@ -136,5 +136,21 @@ class Test(unittest.TestCase):
             self.assertEqual(len(agent.review("پایه", rows)[0]), 2)
 
 
+    def test_used_condition_detection_is_explicit(self):
+        self.assertEqual(sources.classify_condition("گوشی سامسونگ کارکرده"), "used")
+        self.assertEqual(sources.classify_condition("لپ‌تاپ استوک"), "used")
+        self.assertEqual(sources.classify_condition("Used iPhone 13"), "used")
+        self.assertEqual(sources.classify_condition("گوشی آکبند"), "new")
+        self.assertEqual(sources.classify_condition("گوشی سامسونگ"), "unknown")
+
+    def test_offer_carries_used_flag(self):
+        used = sources.offer("دیوار", "آیفون 13 کارکرده", 10000000, "https://example.com/1")
+        new = sources.offer("شیپور", "آیفون 13 آکبند", 20000000, "https://example.com/2")
+        self.assertTrue(used["used"])
+        self.assertEqual(used["condition"], "used")
+        self.assertFalse(new["used"])
+        self.assertEqual(new["condition"], "new")
+
+
 if __name__ == "__main__":
     unittest.main()
