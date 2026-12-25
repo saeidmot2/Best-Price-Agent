@@ -77,6 +77,10 @@ dialog input,dialog select{background:var(--bg);margin-top:6px}
 <input id="key" dir="ltr" type="password" placeholder="API key" autocomplete="off">
 <input id="model" dir="ltr" placeholder="model" autocapitalize="off">
 <button type="button" id="save">ذخیره و تست اتصال</button><div id="msg" class="mut"></div>
+<details class="card" id="manual-rules"><summary>مدیریت معیارهای حذف و بازگردانی آگهی‌ها</summary>
+<p class="mut">با غیرفعال‌کردن هر قانون، آگهی‌هایی که فقط به‌دلیل همان قانون حذف شده‌اند دوباره قابل نمایش می‌شوند.</p>
+<div id="report-rules"><p class="mut">برای دریافت قوانین، این بخش را باز کنید.</p></div>
+</details>
 </dialog>
 </main>
 <script>
@@ -89,6 +93,7 @@ const list = $('list'), extra = $('extra');
 function fitQuery(){const q=$('q');q.style.height='auto';q.style.height=Math.min(q.scrollHeight,180)+'px';q.style.overflowY=q.scrollHeight>180?'auto':'hidden'}
 $('q').addEventListener('input',fitQuery); fitQuery();
 let results = [], picked = new Set(), selectedModel = null;
+let lastSearchQuery = '', lastSearchStage = null;
 try{ $('count').value = localStorage.getItem('count') || 10 }catch(e){}
 $('count').oninput = () => { try{ localStorage.setItem('count', $('count').value) }catch(e){} render() };
 // عدد فارسی، عربی یا انگلیسی با جداکننده
@@ -135,6 +140,39 @@ function render(){
 
 
 let reportTarget=null;
+const actionLabels={exact:'فقط همین آگهی',seller:'تمام آگهی‌های این فروشنده',
+  similar_price:'کالای مشابه با قیمت نزدیک (۲۰٪)',model:'تمام آگهی‌های همین مدل',
+  similar:'کالاهای مشابه / فیک',source:'این کالا از همین منبع'};
+async function loadManualReports(){
+  const target=$('report-rules');
+  if(!target)return;
+  target.replaceChildren(el('p','در حال دریافت قوانین…','mut'));
+  try{
+    const response=await fetch('/api/reports');
+    if(!response.ok)throw new Error('دریافت قوانین ناموفق بود');
+    const data=await response.json(), reports=data.reports||[];
+    if(!reports.length){target.replaceChildren(el('p','هنوز معیاری برای حذف ثبت نشده است.','mut'));return}
+    target.replaceChildren(...reports.slice().reverse().map(rule=>{
+      const row=el('div',null,'card'), title=el('div',rule.title||rule.url);
+      const detail=el('div',actionLabels[rule.action]||rule.action,'mut');
+      const status=el('div',rule.active?'فعال؛ آگهی‌های منطبق پنهان می‌شوند.':'غیرفعال؛ آگهی‌های منطبق قابل بازگشت‌اند.','mut');
+      const toggle=el('button',rule.active?'بازگردانی آگهی‌ها':'فعال‌کردن دوباره قانون');
+      toggle.type='button';
+      toggle.onclick=async()=>{
+        toggle.disabled=true;
+        try{
+          const r=await fetch('/api/report-status',{method:'POST',headers:{'Content-Type':'application/json'},
+            body:JSON.stringify({id:rule.id,active:!rule.active})});
+          const d=await r.json(); if(!r.ok)throw new Error(d.error||'تغییر قانون انجام نشد');
+          await loadManualReports();
+          if(lastSearchQuery)await runSearch(lastSearchQuery,lastSearchStage);
+        }catch(e){status.textContent='خطا: '+e.message;toggle.disabled=false}
+      };
+      row.append(title,detail,status,toggle);
+      return row;
+    }));
+  }catch(error){target.replaceChildren(el('p','خطا در دریافت قوانین: '+error.message,'mut'))}
+}
 function openReportMenu(cardNode,offer,x,y){
   reportTarget=offer;
   const menu=$('report-menu');
@@ -160,27 +198,10 @@ document.querySelectorAll('[data-report-action]').forEach(button=>{
           seller:item.seller,price:item.price})});
       const data=await response.json();
       if(!response.ok)throw new Error(data.error||'ثبت گزارش ناموفق بود');
-      const words=text=>new Set((text||'').toLowerCase().split(/[^a-z0-9\\u0600-\\u06ff]+/).filter(Boolean));
-      const capacity=title=>new Set([...String(title||'').toLowerCase().matchAll(/(?:^|\\D)(\\d{2,5})\\s*(gb|گیگ(?:ابایت)?|tb|ترابایت)/g)].map(m=>(m[2].startsWith('t')||m[2].startsWith('تر')?'tb:':'gb:')+m[1]));
-      const a=words(item.title), ca=capacity(item.title);
-      results=results.filter(o=>{
-        if(o.url===item.url)return false;
-        if(action==='exact')return true;
-        if(action==='seller')return !(item.seller && o.seller && String(o.seller).trim().toLowerCase()===String(item.seller).trim().toLowerCase());
-        if(action==='source' && String(o.source||'').toLowerCase()!==String(item.source||'').toLowerCase())return true;
-        const b=words(o.title), cb=capacity(o.title);
-        if(ca.size&&cb.size&&![...ca].some(x=>cb.has(x)))return true;
-        const common=[...a].filter(x=>b.has(x)).length;
-        const similar=a.size>0&&b.size>0&&common/Math.max(1,Math.min(a.size,b.size))>=0.72;
-        if(!similar)return true;
-        if(action==='similar_price'){
-          const p=Number(o.price)||0, ref=Number(item.price)||0;
-          return !(p>0&&ref>0&&Math.abs(p-ref)/Math.max(p,ref)<=0.20);
-        }
-        return false;
-      });
-      menu.style.display='none';render();
-      out.append(el('p','✓ گزارش ثبت شد؛ قانون حذف انتخاب‌شده در جستجوهای بعدی نیز اعمال می‌شود.','mut'));
+      menu.style.display='none';
+      await loadManualReports();
+      if(lastSearchQuery) await runSearch(lastSearchQuery,lastSearchStage);
+      out.append(el('p','✓ قانون حذف ذخیره شد؛ نتایج دوباره جستجو شدند و آگهی‌های بعدی جای موارد حذف‌شده را می‌گیرند.','mut'));
     }catch(error){out.append(el('p','خطا در ثبت گزارش: '+error.message,'mut'))}
     finally{
       document.querySelectorAll('[data-report-action]').forEach(b=>b.disabled=false);
@@ -234,7 +255,7 @@ function buildFiltersBrandState(){
 $('mode').onchange = () => { $('q').placeholder = $('mode').checked
   ? 'مثلاً: چیزی که تلویزیون را رویش بگذارم و ارتفاعش قابل تنظیم باشد'
   : 'مثلاً: هدفون بلوتوثی انکر Q20i' };
-$('gear').onclick = () => $('settings').showModal();
+$('gear').onclick = () => { $('settings').showModal(); loadManualReports(); };
 $('close').onclick = () => $('settings').close();
 $('settings').onclick = e => { if(e.target === $('settings')) $('settings').close() };
 $('preset').onchange = () => { const o = $('preset').selectedOptions[0];
@@ -254,6 +275,7 @@ $('reset').onclick = () => { buildFilters(); render() };
 
 async function runSearch(q, stage=null){
   if(!q) return;
+  lastSearchQuery=q; lastSearchStage=stage;
   btn.disabled = true; results = []; buildFilters(); render(); extra.replaceChildren();
   out.replaceChildren(el('p','در حال بررسی برند، دسته‌بندی و فروشگاه‌ها…'));
   try{
