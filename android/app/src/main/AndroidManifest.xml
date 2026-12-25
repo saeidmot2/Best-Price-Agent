@@ -2,6 +2,7 @@
     <uses-permission android:name="android.permission.INTERNET" />
     <application
         android:allowBackup="false"
+        android:hardwareAccelerated="true"
         android:label="قیمت‌یاب هوشمند"
         android:supportsRtl="true"
         android:theme="@style/AppTheme"
