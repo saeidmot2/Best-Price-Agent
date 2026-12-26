@@ -229,11 +229,24 @@ const CITY_OPTIONS=[
   ["تهران","tehran"],["مشهد","mashhad"],["اصفهان","isfahan"],["کرج","karaj"],["شیراز","shiraz"],["تبریز","tabriz"],["قم","qom"],["اهواز","ahvaz"],["کرمانشاه","kermanshah"],["ارومیه","urmia"],["رشت","rasht"],["زاهدان","zahedan"],["کرمان","kerman"],["یزد","yazd"],["اراک","arak"],["بندرعباس","bandar-abbas"],["سنندج","sanandaj"],["همدان","hamedan"],["ساری","sari"],["گرگان","gorgan"],["بیرجند","birjand"],["بجنورد","bojnurd"],["بوشهر","bushehr"],["ایلام","ilam"],["شهرکرد","shahrekord"],["یاسوج","yasuj"],["زنجان","zanjan"],["قزوین","qazvin"],["سمنان","semnan"],["خرم‌آباد","khorramabad"],["اردبیل","ardabil"],
   ...["آبادان","آمل","اسلام‌شهر","اندیشه","اندیمشک","اهر","ایذه","ایرانشهر","بابل","بانه","برازجان","بروجرد","بم","بندر انزلی","بندرماهشهر","بوکان","بهبهان","پاکدشت","تربت جام","تربت حیدریه","جهرم","جیرفت","چابهار","خرمشهر","خمینی‌شهر","خوی","دزفول","دورود","رباط کریم","رفسنجان","زابل","ساوه","سبزوار","سقز","سیرجان","شاهرود","شاهین‌شهر","شوشتر","شهرضا","شهریار","فردیس","فسا","قائم‌شهر","قدس","قرچک","قوچان","کاشان","کمال‌شهر","کاشمر","گلستان","گنبد کاووس","لاهیجان","محمدشهر","مراغه","مرند","مرودشت","مریوان","مسجدسلیمان","ملارد","ملایر","مهاباد","میاندوآب","نجف‌آباد","نسیم‌شهر","نظرآباد","نیشابور","ورامین"] .map(name=>[name,name])
 ];
+// شهرهای تکمیلی با جمعیت بیش از ۵۰ هزار نفر در سرشماری ۱۳۹۵؛ موارد خارج از فهرست نیز دستی‌پذیرند.
+const CITY_EXTRA=[
+"ابهر","میانه","پرند","دوگنبدان","کازرون","بهشهر","الوند","پارس‌آباد","سلماس","صدرا",
+"اسلام‌آباد غرب","محمدیه","الیگودرز","کوهدشت","فولادشهر","بناب","باغستان","شیروان","سهند","نقده",
+"میبد","تاکستان","لنگرود","بومهن","بهارستان","پردیس","میناب","خمین","داراب","مبارکه",
+"امیدیه","نورآباد (لرستان)","فیروزآباد","آران و بیدگل","باقرشهر","چالوس","ماهدشت","لار","مشکین‌دشت","نکا",
+"زرند","بندر کنگان","آبیک","سراوان","بابلسر","اسفراین","پیشوا","آباده","دامغان","گلپایگان",
+"صالحیه","کامیاران","بروجن","نورآباد (فارس)","دهدشت","خاش","تایباد","کوت عبدالله","زرین‌شهر","اسدآباد",
+"هشتگرد","تنکابن","خرمدره","اقبالیه","جوانرود","هشتپر","صباشهر","بندر ترکمن","علی‌آباد کتول","کهنوج",
+"حمیدیا","شهربابک","نهاوند","اردکان","رامهرمز","مشگین‌شهر","بندر گناوه"
+].map(name=>[name,name]);
+CITY_OPTIONS.push(...CITY_EXTRA);
+const CITY_OPTIONS_UNIQUE=[...new Map(CITY_OPTIONS.map(([label,value])=>[label.toLocaleLowerCase('fa'),[label,value]])).values()];
 const selectedCities=new Map();
 function renderCityOptions(){
   const query=($('city-search').value||'').trim().toLocaleLowerCase('fa');
   const box=$('city-options'); box.replaceChildren();
-  for(const [label,value] of CITY_OPTIONS){
+  for(const [label,value] of CITY_OPTIONS_UNIQUE){
     if(query && !label.toLocaleLowerCase('fa').includes(query)) continue;
     const row=el('label'); const input=el('input'); input.type='checkbox'; input.checked=selectedCities.has(value); input.style.width='auto';
     input.onchange=()=>{if(input.checked)selectedCities.set(value,label);else selectedCities.delete(value);renderSelectedCities()};
@@ -253,7 +266,7 @@ $('city-search').addEventListener('input',renderCityOptions);
 $('city-add').onclick=()=>{
   const value=$('city-manual').value.trim().replace(/\s+/g,' ');
   if(!value) return;
-  const known=CITY_OPTIONS.find(([label])=>label.toLocaleLowerCase('fa')===value.toLocaleLowerCase('fa'));
+  const known=CITY_OPTIONS_UNIQUE.find(([label])=>label.toLocaleLowerCase('fa')===value.toLocaleLowerCase('fa'));
   const key=known?known[1]:value;
   const label=known?known[0]:value;
   if(![...selectedCities.values()].some(x=>x.toLocaleLowerCase('fa')===label.toLocaleLowerCase('fa'))) selectedCities.set(key,label);
