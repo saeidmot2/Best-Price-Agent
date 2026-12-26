@@ -302,7 +302,7 @@ def normalize_product_text(value):
         if source in AMBIGUOUS_BRANDS and not _is_brand_use(source, text):
             continue
         text = re.sub(rf"(?<![A-Za-zآ-ی]){re.escape(source.lower())}(?![A-Za-zآ-ی])", target.lower(), text)
-    text = re.sub(r"(?<=[a-z])-(?=\d)|(?<=\d)-(?=[a-z0-9])", "", text)
+    text = re.sub(r"(?<=[a-z])-(?=\d)|(?<=\d)-(?=[a-z])", "", text)
     # «18pro max» و «18 pro max» یکی هستند.
     text = re.sub(r"(?<=\d)(?=(?:pro|ultra|plus)(?![a-z]))", " ", text)
     return " ".join(text.split())
@@ -370,7 +370,7 @@ def model_of(title):
     # Galaxy/گلکسی فقط نام سری سامسونگ است؛ شناسه مدل در همه شکل‌های نوشتاری یکسان می‌ماند.
     if brand == "سامسونگ":
         text = re.sub(r"(?<![a-z0-9])galaxy(?![a-z0-9])", " ", text)
-    text = re.sub(r"(?<=[a-z])-(?=\d)|(?<=\d)-(?=[a-z0-9])", "", text)
+    text = re.sub(r"(?<=[a-z])-(?=\d)|(?<=\d)-(?=[a-z])", "", text)
     words = re.findall(r"[a-z]+\d+[a-z0-9]*|\d+[a-z]+|[a-z]+|\d+", text)
     indexes = [i for i, word in enumerate(words) if re.search(r"\d", word) and word not in MODEL_STOP]
     if not indexes:

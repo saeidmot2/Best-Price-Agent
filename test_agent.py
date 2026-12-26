@@ -226,6 +226,14 @@ class Test(unittest.TestCase):
         page = Path(__file__).with_name("index.html").read_text(encoding="utf-8")
         self.assertIn("const CATEGORIES = " + json.dumps(categories.CATEGORIES, ensure_ascii=False), page)
 
+    def test_tool_model_with_size_suffix_is_found_by_base_code(self):
+        titles = ["مینی فرز دی سی ای مدل ASM04-125", "مینی فرز دی\u200cسی\u200cای ASM04-100",
+                  "فرز انگشتی DCA ASM 04-125"]
+        rows = [sources.offer("x", t, 3000000, f"https://e/{i}") for i, t in enumerate(titles)]
+        for query in ("Asm04", "ASM 04 dca"):
+            found = [o["title"] for o in agent.rank(agent.search_query_variants(query), rows)]
+            self.assertEqual(sorted(found), sorted(titles), query)
+
     def test_ambiguous_brand_names_need_context(self):
         for text in ("میله پرده", "کیف دل آرا", "ساعت دیواری بست فلزی"):
             self.assertIsNone(agent.brand_in_text(text), text)
