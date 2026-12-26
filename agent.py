@@ -963,7 +963,8 @@ def search(description, mode="name", use_ai=True, stage=None, include_divar=Fals
         include_divar = include_sheypoor = True
         by_need = True  # قطعات ممکن است بدون درج شماره مدل خودرو در عنوان آگهی شوند.
     elif search_kind == "product" and (vehicle_make or vehicle_model or vehicle_part):
-        description = " ".join(x for x in (vehicle_part, vehicle_make, vehicle_model, description) if x).strip()
+        category_term = vehicle_part if vehicle_part and vehicle_part not in description else ""
+        description = " ".join(x for x in (category_term, vehicle_make, vehicle_model, description) if x).strip()
         include_divar = include_sheypoor = True
         by_need = bool(vehicle_part and vehicle_part != "خودرو")
     # جستجوی دسته‌محور: ابتدا برندهای مطرح آن دسته را به کاربر نشان بده.
