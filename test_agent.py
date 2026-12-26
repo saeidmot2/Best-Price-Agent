@@ -184,11 +184,13 @@ class Test(unittest.TestCase):
             with mock.patch.object(agent, "llm", lambda *a, **k: answer):
                 self.assertEqual(server.api_call("GET", "/api/ai-status"), ({"connected": expected}, 200))
 
-    def test_missing_divar_key_message_is_not_shown(self):
+    def test_missing_divar_key_is_reported_in_search_errors(self):
         with mock.patch.dict(sources.SOURCES, {"دیوار": sources.divar}, clear=True), \
                 mock.patch.dict("os.environ", {}, clear=True):
             result = agent.search("iphone 13", use_ai=False, include_divar=True)
-        self.assertNotIn("دیوار", result["errors"])
+        self.assertIn("دیوار", result["errors"])
+        self.assertIn("DIVAR_API_KEY", result["errors"]["دیوار"])
+        self.assertIn("SEARCH_POST", result["errors"]["دیوار"])
 
     def test_phone_code_search_drops_unrelated_goods_entirely(self):
         good = ["گوشی موبایل سامسونگ Galaxy S25 Ultra 256GB", "Samsung Galaxy S25", "S25 FE 256GB",

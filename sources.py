@@ -322,7 +322,7 @@ def divar(q, city=None, category=None, query=None):
     """
     api_key = os.getenv("DIVAR_API_KEY", "").strip()
     if not api_key:
-        raise RuntimeError("برای جستجوی خودکار دیوار، متغیر محیطی DIVAR_API_KEY تنظیم نشده است.")
+        raise RuntimeError("کلید DIVAR_API_KEY تنظیم نشده است؛ برای جستجوی دیوار، کلید کنار با مجوز SEARCH_POST لازم است.")
     url = "https://open-api.divar.ir/v2/open-platform/finder/post"
     city_slug = (city or os.getenv("DIVAR_CITY", "")).strip().lower()
     body = {}
