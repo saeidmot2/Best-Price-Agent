@@ -247,6 +247,8 @@ class Handler(BaseHTTPRequestHandler):
                 self.json_reply({"error": "فایل index.html پیدا نشد"}, 500)
         elif url.path == "/api/health":
             self.json_reply({"ok": True, "service": "Best-Price-Agent", "port": 8001})
+        elif url.path == "/api/ai-status":
+            self.json_reply({"connected": agent.ai_connected()})
         elif url.path == "/api/providers":
             self.json_reply(providers.list_all())
         elif url.path == "/api/reports":
@@ -338,6 +340,8 @@ def api_call(method, request_path, body=""):
     path = parsed.path
     params = urllib.parse.parse_qs(parsed.query)
     try:
+        if method == "GET" and path == "/api/ai-status":
+            return {"connected": agent.ai_connected()}, 200
         if method == "GET" and path == "/api/providers":
             return providers.list_all(), 200
         if method == "GET" and path == "/api/reports":

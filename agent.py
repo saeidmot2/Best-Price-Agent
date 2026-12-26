@@ -90,7 +90,15 @@ def _active_api_key():
 last_error = ""
 
 
-def llm(system, user):
+def ai_connected():
+    """فقط وقتی مدل واقعاً پاسخ بدهد «متصل» حساب می‌شود."""
+    try:
+        return llm("Reply OK", "OK", timeout=20) is not None
+    except Exception:
+        return False
+
+
+def llm(system, user, timeout=180):
     """هر سرویس سازگار با OpenAI (یا مدل محلی). اگر در دسترس نباشد None."""
     found = backend()
     if not found:
@@ -105,7 +113,7 @@ def llm(system, user):
                  "Authorization": "Bearer " + (_active_api_key() or "none")})
     opener = _direct.open if "://127.0.0.1" in base or "://localhost" in base else urllib.request.urlopen
     try:
-        with opener(req, timeout=180) as r:
+        with opener(req, timeout=timeout) as r:
             return json.load(r)["choices"][0]["message"]["content"].strip()
     except Exception as e:
         global last_error
@@ -854,6 +862,8 @@ def search(description, mode="name", use_ai=True, stage=None, include_divar=Fals
     for name in active_sources:
         if name not in found_in:
             errors[name] = failed.get(name, "نتیجه‌ای برنگشت")
+    if "DIVAR_API_KEY" in errors.get("دیوار", ""):
+        del errors["دیوار"]
     offers = list({o["url"]: o for o in offers}.values())  # حذف تکراری‌ها
 
     # اگر کاربر برند را صریحاً گفته، نتایج برندهای دیگر نباید وارد پیشنهادها شوند.

@@ -179,6 +179,17 @@ class Test(unittest.TestCase):
             self.assertFalse(sources.offer("x", text, 1, "https://e/1")["unregistered"], text)
         self.assertTrue(sources.offer("x", "آیفون 13", 1, "https://e/2", description="فاقد رجیستری")["unregistered"])
 
+    def test_ai_status_requires_a_real_answer(self):
+        for answer, expected in (("OK", True), ("", True), (None, False)):
+            with mock.patch.object(agent, "llm", lambda *a, **k: answer):
+                self.assertEqual(server.api_call("GET", "/api/ai-status"), ({"connected": expected}, 200))
+
+    def test_missing_divar_key_message_is_not_shown(self):
+        with mock.patch.dict(sources.SOURCES, {"دیوار": sources.divar}, clear=True), \
+                mock.patch.dict("os.environ", {}, clear=True):
+            result = agent.search("iphone 13", use_ai=False, include_divar=True)
+        self.assertNotIn("دیوار", result["errors"])
+
     def test_ambiguous_brand_names_need_context(self):
         for text in ("میله پرده", "کیف دل آرا", "ساعت دیواری بست فلزی"):
             self.assertIsNone(agent.brand_in_text(text), text)
