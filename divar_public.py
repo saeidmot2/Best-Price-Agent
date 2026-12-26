@@ -109,6 +109,12 @@ def _to_offers(html, query, city, category):
     from sources import offer
     parser = _Cards()
     parser.feed(html)
+    if not parser.cards:
+        raise RuntimeError(
+            "صفحه عمومی دیوار آگهی‌ها را در HTML قابل‌خواندن ارائه نکرد؛ "
+            "احتمالاً فهرست آگهی‌ها با JavaScript بارگذاری می‌شود. "
+            "برای جلوگیری از نمایش نتیجه صفرِ گمراه‌کننده، این جستجو ناموفق اعلام شد."
+        )
     rows, seen = [], set()
     for card in parser.cards:
         token = card["token"]
@@ -132,6 +138,11 @@ def _to_offers(html, query, city, category):
                           date_label="تاریخ ثبت در صفحه عمومی دیوار"))
         if len(rows) >= 40:
             break
+    if not rows:
+        raise RuntimeError(
+            "دیوار صفحه آگهی را برگرداند، اما ساختار قیمت/عنوان آن قابل استخراج نبود؛ "
+            "قالب صفحه ممکن است تغییر کرده باشد."
+        )
     return rows
 
 
