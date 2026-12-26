@@ -326,8 +326,8 @@ class Test(unittest.TestCase):
     def test_real_estate_search_supports_multiple_cities_and_deduplicates(self):
         same = sources.offer("دیوار", "آپارتمان فروشی", 1000000000, "https://example.com/shared")
         other = sources.offer("شیپور", "آپارتمان فروشی مشهد", 1100000000, "https://example.com/mashhad")
-        with mock.patch.object(sources, "divar", side_effect=[[same], [same], []]) as divar_search, \\
-             mock.patch.object(sources, "sheypoor", side_effect=[[], [other], []]) as sheypoor_search:
+        with mock.patch.object(sources, "divar", side_effect=lambda q, city=None: [same] if city == "tehran" else [] if city is None else [same]) as divar_search, \\
+             mock.patch.object(sources, "sheypoor", side_effect=lambda q, city=None: [other] if city == "mashhad" else []) as sheypoor_search:
             result = agent.search("", use_ai=False, search_kind="real_estate",
                                   cities=["tehran", "mashhad", "tehran", "شهر دستی"])
         self.assertEqual(len(result["results"]), 2)
