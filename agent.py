@@ -927,7 +927,16 @@ def search(description, mode="name", use_ai=True, stage=None, include_divar=Fals
     if search_kind == "real_estate":
         transaction_type = "اجاره" if transaction_type == "اجاره" else "خرید"
         property_type = property_type if property_type in ("آپارتمان", "زمین", "ویلا", "منزل ویلایی") else "آپارتمان"
-        description = " ".join(x for x in (transaction_type, property_type, description) if x).strip()
+        city_names = {"tehran": "تهران", "mashhad": "مشهد", "isfahan": "اصفهان", "karaj": "کرج",
+                      "shiraz": "شیراز", "tabriz": "تبریز", "qom": "قم", "ahvaz": "اهواز",
+                      "kermanshah": "کرمانشاه", "urmia": "ارومیه", "rasht": "رشت", "zahedan": "زاهدان",
+                      "kerman": "کرمان", "yazd": "یزد", "arak": "اراک", "bandar-abbas": "بندرعباس",
+                      "sanandaj": "سنندج", "hamedan": "همدان", "sari": "ساری", "gorgan": "گرگان",
+                      "birjand": "بیرجند", "bojnurd": "بجنورد", "bushehr": "بوشهر", "ilam": "ایلام",
+                      "shahrekord": "شهرکرد", "yasuj": "یاسوج", "zanjan": "زنجان", "qazvin": "قزوین",
+                      "semnan": "سمنان", "khorramabad": "خرم‌آباد", "ardabil": "اردبیل"}
+        city_label = city_names.get(city, city)
+        description = " ".join(x for x in (transaction_type, property_type, city_label, description) if x).strip()
         include_divar = include_sheypoor = True
         by_need = False
     elif search_kind == "vehicle":
@@ -937,7 +946,7 @@ def search(description, mode="name", use_ai=True, stage=None, include_divar=Fals
     elif search_kind == "vehicle_parts":
         description = " ".join(x for x in (vehicle_part, vehicle_make, vehicle_model, description) if x).strip()
         include_divar = include_sheypoor = True
-        by_need = False
+        by_need = True  # قطعات ممکن است بدون درج شماره مدل خودرو در عنوان آگهی شوند.
     # جستجوی دسته‌محور: ابتدا برندهای مطرح آن دسته را به کاربر نشان بده.
     normalized_category = " ".join(description.translate(FA).lower().replace("\\u200c", " ").split()).strip(" ،,.-")
     category_aliases = {
@@ -1006,6 +1015,8 @@ def search(description, mode="name", use_ai=True, stage=None, include_divar=Fals
             "دیوار": (lambda query: sources.divar(query, city=city or None)),
             "شیپور": (lambda query: sources.sheypoor(query, city=city or None)),
         }
+        if search_kind == "vehicle_parts":
+            active_sources["ترب"] = sources.torob
     else:
         active_sources = {name: fn for name, fn in sources.SOURCES.items()
                           if name not in ("دیوار", "شیپور") or
@@ -1052,12 +1063,15 @@ def search(description, mode="name", use_ai=True, stage=None, include_divar=Fals
         except Exception as e:
             errors["فروشگاه‌های ترب"] = f"{type(e).__name__}: {e}"[:150]
 
-    results = rank(queries, offers, limit=150, by_need=by_need)
+    results = rank(queries, offers, limit=150, by_need=by_need or search_kind == "vehicle_parts" )
     for o in results:
         o["brand"] = brand_of(o["title"])
         o["model"] = model_of(o["title"])
         o["category"] = categories.category_of(o["title"], o["price"])
         o["vehicle_make"], o["vehicle_model"] = categories.vehicle_details(o["title"])
+        if search_kind in ("vehicle", "vehicle_parts"):
+            o["vehicle_make"] = o["vehicle_make"] or vehicle_make or None
+            o["vehicle_model"] = o["vehicle_model"] or vehicle_model or None
         if o["category"] in categories.VEHICLE_PART_TYPES:
             o["vehicle_part"] = o["category"]
         if search_kind == "real_estate":
@@ -1082,20 +1096,30 @@ def search(description, mode="name", use_ai=True, stage=None, include_divar=Fals
     links = {"دیجی‌کالا": f"https://www.digikala.com/search/?q={q}",
              "ترب": f"https://torob.com/search/?query={q}",
              "باسلام": f"https://basalam.com/s?q={q}",
-             "شیپور": (f"https://www.sheypoor.com/s/{urllib.parse.quote(city)}?q={q}" if search_kind == "real_estate" and city else f"https://www.sheypoor.com/s/iran?q={q}"),
-             "دیوار": (f"https://divar.ir/s/{urllib.parse.quote(city)}/real-estate?q={q}" if search_kind == "real_estate" and city else f"https://divar.ir/?q={q}"),
+             "شیپور": f"https://www.sheypoor.com/s/iran?q={q}",
+             "دیوار": f"https://divar.ir/?q={q}",
              "اسنپ‌شاپ (از گوگل)": f"https://www.google.com/search?q={q}+site%3Asnappshop.ir"}
     if search_kind == "real_estate":
-        links.update({
-            "کیلید": f"https://kilid.com/search?query={q}",
-            "ملک‌رادار": f"https://melkradar.com/search?query={q}",
+        links = {
+            "دیوار (از گوگل)": f"https://www.google.com/search?q={q}+site%3Adivar.ir",
+            "شیپور": f"https://www.sheypoor.com/s/iran?q={q}",
+            "کیلید (از گوگل)": f"https://www.google.com/search?q={q}+site%3Akilid.com",
+            "ملک‌رادار (از گوگل)": f"https://www.google.com/search?q={q}+site%3Amelkradar.com",
             "ایران‌فایل (از گوگل)": f"https://www.google.com/search?q={q}+site%3Airanfile.ir",
-        })
-    elif search_kind in ("vehicle", "vehicle_parts"):
-        links.update({
-            "باما": f"https://bama.ir/car?query={q}",
+        }
+    elif search_kind == "vehicle":
+        links = {
+            "دیوار": f"https://divar.ir/?q={q}", "شیپور": f"https://www.sheypoor.com/s/iran?q={q}",
+            "باما (از گوگل)": f"https://www.google.com/search?q={q}+site%3Abama.ir",
             "خودرو۴۵ (از گوگل)": f"https://www.google.com/search?q={q}+site%3Akhodro45.com",
-        })
+            "کارنامه (از گوگل)": f"https://www.google.com/search?q={q}+site%3Akarnama.ir",
+        }
+    elif search_kind == "vehicle_parts":
+        links = {
+            "دیوار": f"https://divar.ir/?q={q}", "شیپور": f"https://www.sheypoor.com/s/iran?q={q}",
+            "ترب": f"https://torob.com/search/?query={q}",
+            "باما (از گوگل)": f"https://www.google.com/search?q={q}+site%3Abama.ir",
+        }
     return {"query": query, "results": results, "ai_note": ai_note, "errors": errors, "links": links,
             "offline": len(offline) == len(active_sources),
             # هیچ فروشگاهی داده نداده و دست‌کم نیمی از آن‌ها اتصال را نپذیرفته‌اند
