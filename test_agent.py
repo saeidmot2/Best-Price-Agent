@@ -244,6 +244,57 @@ class Test(unittest.TestCase):
             with self.subTest(title=title):
                 self.assertEqual(categories.category_of(title), expected)
 
+    def test_iranian_vehicle_makes_and_models(self):
+        cases = (
+            ("پژو 206 تیپ 2", ("پژو", "206")),
+            ("پژو 207 پانوراما", ("پژو", "207")),
+            ("پژو 405 GLX", ("پژو", "405")),
+            ("سمند سورن پلاس", ("سمند", "سورن پلاس")),
+            ("بنز E200", ("بنز", "E200")),
+            ("رنو ساندرو", ("رنو", "ساندرو")),
+            ("تویوتا کمری", ("تویوتا", "کمری")),
+            ("هیوندای سانتافه", ("هیوندای", "سانتافه")),
+            ("بی ام و X5", ("بی ام و", "X5")),
+            ("ام وی ام X22", ("ام وی ام", "X22")),
+        )
+        for title, expected in cases:
+            with self.subTest(title=title):
+                self.assertEqual(categories.vehicle_details(title), expected)
+                self.assertEqual(categories.category_of(title), "خودرو")
+
+    def test_vehicle_parts_are_subcategorized_and_keep_vehicle_reference(self):
+        cases = (
+            ("لنت ترمز پژو 206", "قطعات ترمز", ("پژو", "206")),
+            ("سپر جلو سمند", "قطعات بدنه خودرو", ("سمند", None)),
+            ("گیربکس رنو L90", "قطعات موتور و گیربکس", ("رنو", "L90")),
+            ("باتری خودرو تویوتا کمری", "قطعات برق و الکترونیک خودرو", ("تویوتا", "کمری")),
+            ("لاستیک خودرو پژو 207", "لاستیک و رینگ خودرو", ("پژو", "207")),
+            ("فیلتر روغن پژو 405", "لوازم مصرفی خودرو", ("پژو", "405")),
+        )
+        for title, expected_category, expected_vehicle in cases:
+            with self.subTest(title=title):
+                self.assertEqual(categories.category_of(title), expected_category)
+                self.assertEqual(categories.vehicle_details(title), expected_vehicle)
+
+    def test_real_estate_categories_and_transaction_type(self):
+        cases = (
+            ("خرید آپارتمان ۸۰ متری تهران", "آپارتمان", ("خرید", "آپارتمان")),
+            ("اجاره آپارتمان دو خوابه", "آپارتمان", ("اجاره", "آپارتمان")),
+            ("فروش زمین مسکونی", "زمین", ("خرید", "زمین")),
+            ("اجاره ویلا استخردار", "ویلا", ("اجاره", "ویلا")),
+            ("منزل ویلایی فروشی", "منزل ویلایی", ("خرید", "منزل ویلایی")),
+        )
+        for title, expected_category, expected_details in cases:
+            with self.subTest(title=title):
+                self.assertEqual(categories.category_of(title), expected_category)
+                self.assertEqual(categories.real_estate_details(title), expected_details)
+
+    def test_offer_preserves_optional_listing_date_and_location(self):
+        item = sources.offer("دیوار", "آپارتمان", 1000000000, "https://example.com/a",
+                             posted_at="2026-12-25T10:00:00Z", location="تهران")
+        self.assertEqual(item["posted_at"], "2026-12-25T10:00:00Z")
+        self.assertEqual(item["location"], "تهران")
+
     def test_page_offers_the_same_goods_types(self):
         page = Path(__file__).with_name("index.html").read_text(encoding="utf-8")
         self.assertIn("const CATEGORIES = " + json.dumps(categories.CATEGORIES, ensure_ascii=False), page)
