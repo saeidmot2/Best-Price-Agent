@@ -336,6 +336,23 @@ class Test(unittest.TestCase):
         page = Path(__file__).with_name("index.html").read_text(encoding="utf-8")
         self.assertIn("const CATEGORIES = " + json.dumps(categories.CATEGORIES, ensure_ascii=False), page)
 
+    def test_search_scope_filters_expand_relevant_subfilters_and_allow_blank_query(self):
+        page = Path(__file__).with_name("index.html").read_text(encoding="utf-8")
+        filters_start = page.index('<details class="card" id="filters">')
+        scope_start = page.index('<div class="card" id="special-search">')
+        filters_end = page.index('</details>', filters_start)
+        self.assertLess(filters_start, scope_start)
+        self.assertLess(scope_start, filters_end)
+        for scope_id in ("scope-product", "scope-vehicle", "scope-vehicle-parts", "scope-real-estate"):
+            self.assertIn(f'id="{scope_id}"', page)
+        self.assertIn('id="property-transaction"', page)
+        self.assertIn('id="property-type"', page)
+        self.assertIn('id="search-city"', page)
+        self.assertIn('id="vehicle-make"', page)
+        self.assertIn('id="vehicle-model"', page)
+        self.assertIn("const scopeFallback=searchKind==='product'?($('product-category').value||((queryBrand||queryModel)?'':'کالا'))", page)
+        self.assertNotIn("if(!q && searchKind==='product') return;", page)
+
     def test_tool_model_with_size_suffix_is_found_by_base_code(self):
         titles = ["مینی فرز دی سی ای مدل ASM04-125", "مینی فرز دی\u200cسی\u200cای ASM04-100",
                   "فرز انگشتی DCA ASM 04-125"]
