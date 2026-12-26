@@ -263,6 +263,22 @@ class Test(unittest.TestCase):
             with self.subTest(title=title):
                 self.assertEqual(categories.category_of(title), expected)
 
+
+    def test_category_tree_separates_overlapping_domains_and_excludes_estate_transactions(self):
+        self.assertIn("پوشاک و مد", categories.CATEGORY_TREE)
+        self.assertIn("مراقبت و زیبایی مو", categories.CATEGORY_TREE["زیبایی و مراقبت شخصی"])
+        self.assertIn("سلامت و پزشکی", categories.CATEGORY_TREE["سلامت و پزشکی"])
+        self.assertNotIn("املاک - خرید", categories.CATEGORIES)
+        self.assertNotIn("املاک - اجاره", categories.CATEGORIES)
+        self.assertEqual(categories.category_of("شامپو ضدریزش مو"), "مراقبت و زیبایی مو")
+        self.assertEqual(categories.category_of("کرم ضد آفتاب صورت"), "زیبایی و بهداشت")
+        self.assertEqual(categories.category_of("فشارسنج دیجیتال امرن"), "سلامت و پزشکی")
+        self.assertEqual(categories.category_of("کت و شلوار مردانه"), "کت و شلوار")
+        self.assertEqual(categories.category_of("پیراهن زنانه"), "پیراهن")
+        self.assertEqual(categories.category_of("کفش مردانه"), "کفش")
+        self.assertEqual(categories.category_of("کمربند مردانه"), "اکسسوری مردانه")
+        self.assertEqual(categories.category_of("گوشواره زنانه"), "اکسسوری زنانه")
+
     def test_iranian_vehicle_makes_and_models(self):
         cases = (
             ("پژو 206 تیپ 2", ("پژو", "206")),
@@ -390,7 +406,7 @@ class Test(unittest.TestCase):
         filters_end = page.index('</details>', filters_start)
         self.assertLess(filters_start, scope_start)
         self.assertLess(scope_start, filters_end)
-        for scope_id in ("scope-product", "scope-vehicle", "scope-vehicle-parts", "scope-real-estate"):
+        for scope_id in ("scope-product", "scope-real-estate"):
             self.assertIn(f'id="{scope_id}"', page)
         self.assertIn('id="property-transaction"', page)
         self.assertIn('id="property-type"', page)
@@ -399,9 +415,15 @@ class Test(unittest.TestCase):
         self.assertIn('id="city-manual"', page)
         self.assertIn('cities:JSON.stringify(searchOptions.cities||[])', page)
         self.assertNotIn('id="search-city"', page)
+        self.assertIn('id="product-main-category"', page)
+        self.assertIn("CATEGORY_TREE_UI", page)
+        self.assertIn("'خودرو و حمل‌ونقل'", page)
+        self.assertNotIn('id="scope-vehicle"', page)
+        self.assertNotIn('id="scope-vehicle-parts"', page)
         self.assertIn('id="vehicle-make"', page)
         self.assertIn('id="vehicle-model"', page)
-        self.assertIn("const scopeFallback=searchKind==='product'?($('product-category').value||((queryBrand||queryModel)?'':'کالا'))", page)
+        self.assertIn("const mainFallback=", page)
+        self.assertIn("const scopeFallback=searchKind==='product'?", page)
         self.assertNotIn("if(!q && searchKind==='product') return;", page)
 
     def test_tool_model_with_size_suffix_is_found_by_base_code(self):
