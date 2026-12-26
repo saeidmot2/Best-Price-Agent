@@ -1223,6 +1223,7 @@ def search(description, mode="name", use_ai=True, stage=None, include_divar=Fals
         o["brand"] = brand_of(o["title"])
         o["model"] = model_of(o["title"])
         o["category"] = categories.category_of(o["title"], o["price"])
+        o["group"], o["sub"] = categories.shop_category(o["title"])
         o["vehicle_make"], o["vehicle_model"] = categories.vehicle_details(o["title"])
         if search_kind in ("vehicle", "vehicle_parts") or vehicle_make or vehicle_model:
             o["vehicle_make"] = o["vehicle_make"] or vehicle_make or None

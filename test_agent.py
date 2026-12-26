@@ -265,9 +265,7 @@ class Test(unittest.TestCase):
 
 
     def test_category_tree_separates_overlapping_domains_and_excludes_estate_transactions(self):
-        self.assertIn("پوشاک و مد", categories.CATEGORY_TREE)
-        self.assertIn("مراقبت و زیبایی مو", categories.CATEGORY_TREE["زیبایی و مراقبت شخصی"])
-        self.assertIn("سلامت و پزشکی", categories.CATEGORY_TREE["سلامت و پزشکی"])
+        self.assertIn("مراقبت مو", categories.SHOP_TREE["زیبایی و سلامت"])
         self.assertNotIn("املاک - خرید", categories.CATEGORIES)
         self.assertNotIn("املاک - اجاره", categories.CATEGORIES)
         self.assertEqual(categories.category_of("شامپو ضدریزش مو"), "مراقبت و زیبایی مو")
@@ -280,8 +278,8 @@ class Test(unittest.TestCase):
         self.assertEqual(categories.category_of("گوشواره زنانه"), "اکسسوری زنانه")
 
     def test_real_estate_is_not_a_product_category_and_vehicle_scope_is_unified(self):
-        self.assertNotIn("املاک", categories.CATEGORY_TREE)
-        self.assertNotIn("خودرو", categories.CATEGORY_TREE["قطعات خودرو و موتورسیکلت"])
+        self.assertNotIn("املاک", categories.SHOP_TREE)
+        self.assertNotIn("خودرو", categories.SHOP_TREE["خودرو و موتورسیکلت"])
         page = Path(__file__).with_name("index.html").read_text(encoding="utf-8")
         self.assertNotIn("<option>املاک</option>", page)
         for kind in ("product", "vehicle", "real_estate"):
@@ -475,7 +473,22 @@ class Test(unittest.TestCase):
 
     def test_page_offers_the_same_goods_types(self):
         page = Path(__file__).with_name("index.html").read_text(encoding="utf-8")
-        self.assertIn("const CATEGORIES = " + json.dumps(categories.CATEGORIES, ensure_ascii=False), page)
+        line = page.split("const CATEGORY_TREE_UI=", 1)[1].split(";\n", 1)[0]
+        expected = {group: {name: words.split("|")[0] for name, words in subs.items()}
+                    for group, subs in categories.SHOP_TREE.items()}
+        self.assertEqual(json.loads(line), expected)
+        for group in categories.SHOP_TREE:
+            self.assertIn(f"<option>{group}</option>", page)
+        self.assertNotIn('id="categories"', page)  # فهرست تکراری «نوع کالا» حذف شده است
+
+    def test_shop_category_places_titles_in_the_right_group(self):
+        cases = (("گوشی موبایل سامسونگ با قاب هدیه", "گوشی موبایل"), ("قاب گوشی آیفون 15", "قاب و کاور"),
+                 ("تلویزیون ال جی 55 اینچ", "تلویزیون"), ("مینی فرز شارژی", "ابزار شارژی"),
+                 ("روغن موتور بهران", "روغن و مواد مصرفی"), ("روغن زیتون", "خواربار"),
+                 ("عینک شنا", "شنا و ورزش آبی"), ("پژو 206 تیپ 2", "خودرو"))
+        for title, expected in cases:
+            self.assertEqual(categories.shop_category(title)[1], expected, title)
+        self.assertEqual(categories.shop_category("ASM04-125 DCA"), (None, None))
 
     def test_search_scope_filters_expand_relevant_subfilters_and_allow_blank_query(self):
         page = Path(__file__).with_name("index.html").read_text(encoding="utf-8")
@@ -506,12 +519,10 @@ class Test(unittest.TestCase):
         self.assertNotIn('id="search-city"', page)
         self.assertIn('id="product-main-category"', page)
         self.assertIn("CATEGORY_TREE_UI", page)
-        self.assertIn("'قطعات خودرو و موتورسیکلت'", page)
         self.assertNotIn('id="scope-vehicle"', page)
         self.assertNotIn('id="scope-vehicle-parts"', page)
         self.assertIn('id="vehicle-make"', page)
         self.assertIn('id="vehicle-model"', page)
-        self.assertIn("const mainFallback=", page)
         self.assertNotIn("if(!q && searchKind==='product') return;", page)
 
     def test_tool_model_with_size_suffix_is_found_by_base_code(self):
