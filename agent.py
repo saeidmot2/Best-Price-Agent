@@ -4,6 +4,7 @@ from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 import describe
+import categories
 import sources
 
 FA = str.maketrans("يكۀةأإ۰۱۲۳۴۵۶۷۸۹٠١٢٣٤٥٦٧٨٩", "یکههاا01234567890123456789")
@@ -939,6 +940,7 @@ def search(description, mode="name", use_ai=True, stage=None, include_divar=Fals
     for o in results:
         o["brand"] = brand_of(o["title"])
         o["model"] = model_of(o["title"])
+        o["category"] = categories.category_of(o["title"])
         if not o["image"] and o["source"] == "ترب ← فروشگاه" and best:
             o["image"] = best["image"]
     ai_note = None

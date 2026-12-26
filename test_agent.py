@@ -4,7 +4,7 @@ import unittest
 from unittest import mock
 from pathlib import Path
 from tempfile import TemporaryDirectory
-import agent, describe, sources, server, providers
+import agent, categories, describe, sources, server, providers
 
 FAKE = {
     "digikala": {"data": {"widgets": [{"data": {"widgets": [{"type": "product", "data": {
@@ -214,6 +214,17 @@ class Test(unittest.TestCase):
     def test_accessory_search_is_not_filtered_as_phone(self):
         for query in ("کابل s25", "قاب آیفون 13", "رژ لب s25"):
             self.assertFalse(agent.is_phone_query(query), query)
+
+    def test_results_are_classified_by_goods_type(self):
+        for title, expected in (("گوشی موبایل سامسونگ S25", "موبایل"), ("قاب گوشی آیفون 13", "لوازم جانبی موبایل"),
+                                ("کیف لپ تاپ ایسوس", "کیف و زیورآلات"), ("دوچرخه کوهستان 26", "دوچرخه و اسکوتر"),
+                                ("عروسک خرسی", "اسباب‌بازی و کودک"), ("دریل شارژی بوش", "ابزار و تجهیزات"),
+                                ("یخچال فریزر اسنوا", "لوازم خانگی برقی"), ("چیز ناشناخته", "سایر")):
+            self.assertEqual(categories.category_of(title), expected, title)
+
+    def test_page_offers_the_same_goods_types(self):
+        page = Path(__file__).with_name("index.html").read_text(encoding="utf-8")
+        self.assertIn("const CATEGORIES = " + json.dumps(categories.CATEGORIES, ensure_ascii=False), page)
 
     def test_ambiguous_brand_names_need_context(self):
         for text in ("میله پرده", "کیف دل آرا", "ساعت دیواری بست فلزی"):

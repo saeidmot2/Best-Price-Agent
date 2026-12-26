@@ -43,6 +43,7 @@ dialog input,dialog select{background:var(--bg);margin-top:6px}
 
 .chip{width:auto;margin:4px;padding:2px 12px;background:var(--card);color:var(--fg);border:1px solid var(--border)}
 .chip.on{background:var(--ac);color:var(--btn-fg);border-color:var(--ac)}
+.check-filter{margin:6px 0;border:1px solid var(--border);border-radius:10px;padding:6px 10px}.check-list{max-height:220px;overflow-y:auto;overscroll-behavior:contain}.check-list label{display:flex;align-items:center;gap:8px;padding:5px 0;margin:0}.check-list label[hidden]{display:none}.check-list input{width:auto;margin:0;flex:none}
 .tv-refinements{margin-top:12px;padding:12px}.filter-group{display:flex;flex-wrap:wrap;gap:2px;margin:3px 0 9px}.filter-actions{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}.model-choice.on{border-color:var(--ac);outline:1px solid var(--ac)}
 .item{display:flex;gap:12px;color:var(--fg)} .item>div{flex:1;min-width:0;color:var(--fg);overflow-wrap:anywhere} .item img{width:96px;height:96px;object-fit:contain;background:#fff;border-radius:8px;flex:none}
 .model-choice{display:flex;align-items:center;gap:10px;text-align:right;white-space:normal;min-height:72px;margin:6px 0;padding:7px 10px;background:var(--card);color:var(--fg);border:1px solid var(--border)}.model-choice img{width:62px;height:62px;object-fit:contain;background:#fff;border-radius:8px;flex:none}.model-choice .model-info{display:flex;flex-direction:column;min-width:0}.model-choice small{font-weight:normal;color:var(--mut);font-size:.82em}
@@ -81,8 +82,12 @@ dialog input,dialog select{background:var(--bg);margin-top:6px}
   <span>در حال جستجو...</span>
 </div>
 
-<details class="card" id="filters" hidden><summary>🔎 فیلترها</summary>
-<div>برند</div><div id="brands"></div><div id="models"></div>
+<details class="card" id="filters"><summary>🔎 فیلترها</summary>
+<details class="check-filter"><summary>نوع کالا <span id="category-count" class="mut"></span></summary>
+<input id="category-search" type="search" placeholder="جستجوی نوع کالا…" aria-label="جستجوی نوع کالا"><div id="categories" class="check-list"></div></details>
+<details class="check-filter"><summary>برند <span id="brand-count" class="mut"></span></summary>
+<input id="brand-search" type="search" placeholder="جستجوی برند…" aria-label="جستجوی برند"><div id="brands" class="check-list"></div></details>
+<div id="models"></div>
 <div class="row"><input id="min" inputmode="numeric" placeholder="از (تومان)"><input id="max" inputmode="numeric" placeholder="تا (تومان)"></div>
 <div class="row"><select id="source"></select>
 <select id="sort"><option value="cheap">ارزان‌ترین</option><option value="dear">گران‌ترین</option><option value="match">مرتبط‌ترین</option><option value="rate">بیشترین امتیاز</option></select></div>
@@ -182,6 +187,8 @@ $('font-size').onchange=applyAppearance;
 function fitQuery(){const q=$('q');q.style.height='auto';q.style.height=Math.min(q.scrollHeight,180)+'px';q.style.overflowY=q.scrollHeight>180?'auto':'hidden'}
 $('q').addEventListener('input',fitQuery); fitQuery();
 let results = [], picked = new Set(), selectedModel = null;
+const CATEGORIES = ["موبایل", "لوازم جانبی موبایل", "تبلت و کتابخوان", "لپ تاپ و کامپیوتر", "صوتی و تصویری", "ساعت و مچ‌بند", "دوربین", "کنسول و بازی", "لوازم خانگی برقی", "خانه و آشپزخانه", "ابزار و تجهیزات", "خودرو", "قطعات و لوازم خودرو", "موتورسیکلت", "دوچرخه و اسکوتر", "پوشاک", "کفش", "کیف و زیورآلات", "زیبایی و بهداشت", "اسباب‌بازی و کودک", "ورزش و سفر", "کتاب و لوازم تحریر", "خوراکی", "سایر"];
+const pickedCategories = new Set();
 let lastSearchQuery = '', lastSearchStage = null;
 try{ $('count').value = localStorage.getItem('count') || 10 }catch(e){}
 $('count').oninput = () => { try{ localStorage.setItem('count', $('count').value) }catch(e){} render() };
@@ -216,7 +223,7 @@ function card(o){
 
 function render(){
   const min = num('min'), max = num('max'), src = $('source').value, sort = $('sort').value;
-  const found = results.filter(o => (!picked.size || picked.has(o.brand||'سایر')) && (!selectedModel || selectedModel === ( (o.brand||'سایر')+'|'+(o.model||'') )) && (!min || o.price>=min)
+  const found = results.filter(o => (!pickedCategories.size || pickedCategories.has(o.category||'سایر')) && (!picked.size || picked.has(o.brand||'سایر')) && (!selectedModel || selectedModel === ( (o.brand||'سایر')+'|'+(o.model||'') )) && (!min || o.price>=min)
     && (!max || o.price<=max) && (!src || o.source===src) && (!$('clean').checked || (!o.approx && !o.suspicious)));
   const safe = (a,b) => Number(!!a.suspicious)-Number(!!b.suspicious);
   const by = {cheap:(a,b)=>safe(a,b) || a.price-b.price,
@@ -319,7 +326,7 @@ document.querySelectorAll('[data-report-action]').forEach(button=>{
 });
 
 function buildModelFilters(){
-  const brand = [...picked][0];
+  const brand = picked.size===1 ? [...picked][0] : null;
   if(!brand){ $('models').replaceChildren(); return }
   const models = [...new Set(results.filter(o=>(o.brand||'سایر')===brand && o.model).map(o=>o.model))].sort();
   const heading = el('div','مدل‌های '+brand,'mut');
@@ -331,31 +338,49 @@ function buildModelFilters(){
   $('models').replaceChildren(heading,...chips);
 }
 function chooseModel(item){
-  picked = new Set([item.brand||'سایر']);
+  picked.clear(); picked.add(item.brand||'سایر');
   selectedModel = (item.brand||'سایر')+'|'+item.model;
   buildModelFilters(); render();
+}
+// فهرست تیک‌دار و قابل جستجو برای «نوع کالا» و «برند»
+const searchText = t => String(t).replace(/ي/g,'ی').replace(/ك/g,'ک').replace(/\u200c/g,' ').toLowerCase().trim();
+function filterList(listId, inputId){
+  const term = searchText($(inputId).value);
+  for(const row of $(listId).children) row.hidden = !searchText(row.dataset.name).includes(term);
+}
+function checkList(listId, inputId, countId, items, selected, onChange){
+  const showCount = () => $(countId).textContent = selected.size ? '('+fa(selected.size)+' انتخاب)' : '';
+  $(listId).replaceChildren(...items.map(([name,count])=>{
+    const row=el('label'), box=el('input'); row.dataset.name=name;
+    box.type='checkbox'; box.checked=selected.has(name);
+    box.onchange=()=>{ box.checked ? selected.add(name) : selected.delete(name); showCount(); onChange() };
+    row.append(box, el('span', name+(count?' ('+fa(count)+')':''))); return row;
+  }));
+  showCount(); filterList(listId, inputId);
+}
+function countBy(key){
+  const counts={}; for(const o of results){ const value=o[key]||'سایر'; counts[value]=(counts[value]||0)+1 }
+  return counts;
+}
+function buildCategoryFilter(){
+  const counts=countBy('category');
+  // همه نوع‌ها همیشه قابل انتخاب‌اند؛ موارد موجود در نتایج بالاتر می‌آیند.
+  const items=CATEGORIES.map(name=>[name,counts[name]||0]).sort((a,b)=>b[1]-a[1]);
+  checkList('categories','category-search','category-count',items,pickedCategories,render);
 }
 function buildFilters(){
   picked = new Set(); selectedModel = null;
   $('min').value = $('max').value = ''; $('clean').checked = true; $('sort').value = $('mode').checked ? 'match' : 'cheap';
-  const counts = {}; for(const o of results){ const b = o.brand||'سایر'; counts[b] = (counts[b]||0)+1 }
-  $('brands').replaceChildren(...Object.entries(counts).sort((a,b)=>b[1]-a[1]).map(([b,c])=>{
-    const chip = el('button', b+' ('+fa(c)+')', 'chip'); chip.type='button';
-    chip.onclick = () => { picked = picked.has(b) ? new Set() : new Set([b]); selectedModel=null; buildFiltersBrandState(); render() };
-    return chip;
-  }));
+  $('brand-search').value='';
+  checkList('brands','brand-search','brand-count',Object.entries(countBy('brand')).sort((a,b)=>b[1]-a[1]),picked,
+    ()=>{ selectedModel=null; buildModelFilters(); render() });
+  buildCategoryFilter();
   $('models').replaceChildren();
   $('source').replaceChildren(new Option('همه فروشگاه‌ها',''), ...[...new Set(results.map(o=>o.source))].map(s=>new Option(s,s)));
-  $('filters').hidden = !results.length;
 }
-function buildFiltersBrandState(){
-  for(const chip of $('brands').children){
-    const brand=chip.textContent.replace(/ \(.*\)$/,'');
-    chip.classList.toggle('on',picked.has(brand));
-    chip.hidden = picked.size > 0 && !picked.has(brand);
-  }
-  buildModelFilters();
-}
+$('category-search').oninput=()=>filterList('categories','category-search');
+$('brand-search').oninput=()=>filterList('brands','brand-search');
+buildFilters();
 $('mode').onchange = () => { $('q').placeholder = $('mode').checked
   ? 'مثلاً: چیزی که تلویزیون را رویش بگذارم و ارتفاعش قابل تنظیم باشد'
   : 'مثلاً: هدفون بلوتوثی انکر Q20i' };
@@ -443,7 +468,7 @@ $('provider-save').onclick=async()=>{
 };
 $('provider-refresh').onclick=async()=>{try{const r=await fetch('/api/providers');const d=await r.json();if(!d.active_id)throw new Error('ابتدا یک سرویس را فعال کنید');const x=await providerAction('/api/providers/models',d.active_id,true);$('provider-msg').textContent=x.models?.length?'مدل‌های موجود: '+x.models.join('، '):'فهرست مدل خالی بود'}catch(e){$('provider-msg').textContent='خطا: '+e.message}};
 for(const id of ['min','max','source','sort','clean']) $(id).oninput = render;
-$('reset').onclick = () => { buildFilters(); render() };
+$('reset').onclick = () => { pickedCategories.clear(); $('category-search').value=''; buildFilters(); render() };
 
 async function runSearch(q, stage=null){
   if(!q) return;

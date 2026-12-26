@@ -33,7 +33,7 @@ chaquopy {
     }
 }
 
-def backendFiles = ['agent.py', 'describe.py', 'providers.py', 'server.py', 'sources.py', 'index.html']
+def backendFiles = ['agent.py', 'categories.py', 'describe.py', 'providers.py', 'server.py', 'sources.py', 'index.html']
 tasks.register('copyBackendAssets', Copy) {
     from(rootProject.projectDir.parentFile) {
         include backendFiles
