@@ -92,7 +92,7 @@ _VEHICLE_MODELS = {
     "ساینا": ("ساینا", "ساینا S", "ساینا اتوماتیک"),
 }
 VEHICLE_MAKES = tuple(_VEHICLE_MODELS)
-REAL_ESTATE_TYPES = ("آپارتمان", "زمین", "ویلا", "منزل ویلایی")
+REAL_ESTATE_TYPES = ("آپارتمان", "زمین", "منزل ویلایی", "ویلا")
 VEHICLE_PART_TYPES = ("قطعات موتور و گیربکس", "قطعات بدنه خودرو", "قطعات جلوبندی و تعلیق",
                       "قطعات ترمز", "قطعات برق و الکترونیک خودرو", "لوازم مصرفی خودرو",
                       "لاستیک و رینگ خودرو", "لوازم داخلی خودرو", "قطعات و لوازم خودرو")
@@ -100,6 +100,8 @@ VEHICLE_PART_TYPES = ("قطعات موتور و گیربکس", "قطعات بد�
 def vehicle_details(title):
     text = " ".join(str(title or "").translate(FA).lower().replace("\u200c", " ").split())
     aliases = {"مرسدس بنز": "بنز", "mercedes-benz": "بنز", "mercedes benz": "بنز",
+               "peugeot": "پژو", "samand": "سمند", "renault": "رنو", "toyota": "تویوتا",
+               "kia": "کیا", "hyundai": "هیوندای", "nissan": "نیسان",
                "bmw": "بی ام و", "mvm": "ام وی ام", "jac": "جک", "kmc": "کی ام سی"}
     make = next((value for alias, value in aliases.items() if alias in text), None)
     if not make:
@@ -128,7 +130,7 @@ CATEGORIES = [*KEYWORDS, OTHER]
 
 _PATTERNS = {name: re.compile(rf"(?<![آ-یa-z])(?:{words})(?![آ-یa-z])", re.I) for name, words in KEYWORDS.items()}
 
-_CAR = re.compile(r"(?<![آ-یa-z])(?:پراید|پژو|سمند|بنز|مرسدس|رنو|تویوتا|کیا|هیوندای|نیسان|بی\\s*ام\\s*و|bmw|benz|mercedes|renault|toyota|kia|hyundai|nissan|mazda|هوندا|سوزوکی|فولکس|volkswagen|چری|ام\\s*وی\\s*ام|mvm|جک|jac|کی\\s*ام\\s*سی|kmc|هایما|فیدلیتی|دیگنیتی|لاماری|تیگو|آریزو|دنا|تیبا|کوییک|کوئیک|شاهین|تارا|رانا|ساینا)(?![آ-یa-z])", re.I)
+_CAR = re.compile(r"(?<![آ-یa-z])(?:پراید|پژو|peugeot|سمند|samand|بنز|مرسدس|رنو|renault|تویوتا|toyota|کیا|kia|هیوندای|hyundai|نیسان|nissan|بی\\s*ام\\s*و|bmw|benz|mercedes|mazda|هوندا|سوزوکی|فولکس|volkswagen|چری|ام\\s*وی\\s*ام|mvm|جک|jac|کی\\s*ام\\s*سی|kmc|هایما|فیدلیتی|دیگنیتی|لاماری|تیگو|آریزو|دنا|تیبا|کوییک|کوئیک|شاهین|تارا|رانا|ساینا)(?![آ-یa-z])", re.I)
 _BEFORE_CAR = set("خودرو اتومبیل سواری ماشین فروش فروشی خرید فوری حواله یک دستگاه ایران خودرو سایپا صفر".split())
 _NOT_CAR_PART = {"اسباب‌بازی و کودک", "پوشاک", "لباس مردانه", "لباس زنانه", "کفش", "خوراکی"}
 CAR_MIN_PRICE = 50_000_000  # تومان
