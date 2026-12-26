@@ -289,6 +289,31 @@ class Test(unittest.TestCase):
                 self.assertEqual(categories.category_of(title), expected_category)
                 self.assertEqual(categories.real_estate_details(title), expected_details)
 
+    def test_real_estate_search_uses_selected_city_and_classified_sources(self):
+        with mock.patch.object(sources, "divar", return_value=[
+            sources.offer("دیوار", "اجاره آپارتمان دو خوابه مشهد", 15000000, "https://example.com/divar")
+        ]) as divar_search, mock.patch.object(sources, "sheypoor", return_value=[
+            sources.offer("شیپور", "اجاره آپارتمان مشهد", 14000000, "https://example.com/sheypoor")
+        ]) as sheypoor_search:
+            result = agent.search("", use_ai=False, search_kind="real_estate", city="mashhad",
+                                  transaction_type="اجاره", property_type="آپارتمان")
+        divar_search.assert_called()
+        sheypoor_search.assert_called()
+        self.assertEqual(divar_search.call_args.kwargs["city"], "mashhad")
+        self.assertEqual(sheypoor_search.call_args.kwargs["city"], "mashhad")
+        self.assertEqual(result["search_kind"], "real_estate")
+        self.assertTrue(all(x["source"] in ("دیوار", "شیپور") for x in result["results"]))
+
+    def test_vehicle_search_uses_selected_make_and_model(self):
+        with mock.patch.object(sources, "divar", return_value=[
+            sources.offer("دیوار", "پژو 206 تیپ 2", 500000000, "https://example.com/206")
+        ]) as divar_search, mock.patch.object(sources, "sheypoor", return_value=[]):
+            result = agent.search("", use_ai=False, search_kind="vehicle",
+                                  vehicle_make="پژو", vehicle_model="206")
+        self.assertIn("پژو 206", divar_search.call_args.args[0])
+        self.assertEqual(result["results"][0]["vehicle_make"], "پژو")
+        self.assertEqual(result["results"][0]["vehicle_model"], "206")
+
     def test_offer_preserves_optional_listing_date_and_location(self):
         item = sources.offer("دیوار", "آپارتمان", 1000000000, "https://example.com/a",
                              posted_at="2026-12-25T10:00:00Z", location="تهران")
