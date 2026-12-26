@@ -251,7 +251,7 @@ function renderSelectedCities(){
 function getSelectedCities(){return [...selectedCities.keys()]}
 $('city-search').addEventListener('input',renderCityOptions);
 $('city-add').onclick=()=>{
-  const value=$('city-manual').value.trim().replace(/\\s+/g,' ');
+  const value=$('city-manual').value.trim().replace(/\s+/g,' ');
   if(!value) return;
   const known=CITY_OPTIONS.find(([label])=>label.toLocaleLowerCase('fa')===value.toLocaleLowerCase('fa'));
   const key=known?known[1]:value;
