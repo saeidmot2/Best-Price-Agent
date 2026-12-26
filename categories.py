@@ -166,6 +166,7 @@ def category_of(title, price=None):
         "مراقبت و زیبایی مو": 0, "عطر و ادکلن": 0, "زیبایی و بهداشت": 0,
         "سلامت و پزشکی": 0, "لوازم شخصی برقی": 2
     }
+    priority.update({"کت و شلوار": -2, "پیراهن": -2, "کیف زنانه": -2, "کیف مردانه": -2})
     for name, pattern in _PATTERNS.items():
         match = pattern.search(text)
         if match:
