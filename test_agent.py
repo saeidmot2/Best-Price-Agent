@@ -1398,5 +1398,34 @@ class Test(unittest.TestCase):
         self.assertEqual(plus[0]["offer_count"], 1)
 
 
+    def test_divar_public_search_uses_browser_when_initial_html_has_no_cards(self):
+        rendered = """
+        <a href="/v/rendered123"><span>آپارتمان ۸۰ متری دو خوابه</span>
+        <span>۳٬۵۰۰٬۰۰۰٬۰۰۰ تومان</span></a>
+        """
+        url = "https://divar.ir/s/babol/buy-residential"
+        divar_public._CACHE.clear()
+        with mock.patch.object(divar_public, "_fetch",
+                               return_value="<html><div id='app'></div></html>"), \
+             mock.patch.object(divar_public, "_render_with_browser",
+                               return_value=rendered) as render:
+            rows = divar_public.search("خرید آپارتمان", city="babol",
+                                       category="apartment-sell")
+        render.assert_called_once_with(url)
+        self.assertEqual(len(rows), 1)
+        self.assertEqual(rows[0]["url"], "https://divar.ir/v/rendered123")
+
+    def test_divar_browser_proxy_uses_bestprice_proxy_url(self):
+        with mock.patch.dict("os.environ", {
+            "BESTPRICE_PROXY_URL": "http://user:pass@127.0.0.1:8080",
+            "HTTPS_PROXY": "http://ignored:9999",
+        }, clear=True):
+            self.assertEqual(divar_public._browser_proxy(), {
+                "server": "http://127.0.0.1:8080",
+                "username": "user",
+                "password": "pass",
+            })
+
+
 if __name__ == "__main__":
     unittest.main()
