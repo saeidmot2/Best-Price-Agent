@@ -103,7 +103,7 @@ dialog input,dialog select{background:var(--bg);margin-top:6px}
 
 </div></div>
 
-<p class="mut">با انتخاب هر حوزه، فقط زیرمجموعه‌های مرتبط نمایش داده می‌شوند. فیلترهای قیمت، برند، نوع آگهی و فروشگاه‌ها روی نتایج اعمال می‌شوند.</p></div>
+<p class="mut" id="product-scope-help">با انتخاب هر حوزه، فقط زیرمجموعه‌های مرتبط نمایش داده می‌شوند.</p></div>
 
 <div id="generic-product-filters">
 <details class="check-filter"><summary>نوع کالا <span id="category-count" class="mut"></span></summary>
@@ -113,7 +113,7 @@ dialog input,dialog select{background:var(--bg);margin-top:6px}
 <div id="models"></div>
 </div>
 <div class="row" id="generic-product-price"><label>قیمت از (تومان)<input id="min" inputmode="numeric" placeholder="حداقل قیمت"></label><label>قیمت تا (تومان)<input id="max" inputmode="numeric" placeholder="حداکثر قیمت"></label></div>
-<div class="row"><select id="source"></select>
+<div class="row" id="generic-product-source"><select id="source"></select>
 <select id="sort"><option value="cheap">ارزان‌ترین</option><option value="dear">گران‌ترین</option><option value="match">مرتبط‌ترین</option><option value="rate">بیشترین امتیاز</option></select></div>
 <button type="button" id="reset" class="small">حذف فیلترها</button></details>
 <label><input type="checkbox" id="clean" checked style="width:auto"> پنهان‌کردن نتایج تقریبی و قیمت‌های مشکوک</label>
@@ -310,6 +310,8 @@ function updateSpecialSearch(){
   $('universal-product-help').hidden=realEstate||vehicleGroup;
   $('generic-product-filters').hidden=realEstate||vehicleGroup;
   $('generic-product-price').hidden=realEstate||vehicleGroup;
+  $('generic-product-source').hidden=realEstate;
+  $('product-scope-help').hidden=realEstate;
   $('vehicle-model-wrap').hidden=!$('vehicle-make').value;
   const make=$('vehicle-make').value, model=$('vehicle-model'), selected=model.value;
   model.replaceChildren(new Option('همه مدل‌ها',''));
