@@ -989,7 +989,7 @@ def search(description, mode="name", use_ai=True, stage=None, include_divar=Fals
                   "sanandaj": "سنندج", "hamedan": "همدان", "sari": "ساری", "gorgan": "گرگان",
                   "birjand": "بیرجند", "bojnurd": "بجنورد", "bushehr": "بوشهر", "ilam": "ایلام",
                   "shahrekord": "شهرکرد", "yasuj": "یاسوج", "zanjan": "زنجان", "qazvin": "قزوین",
-                  "semnan": "سمنان", "khorramabad": "خرم‌آباد", "ardabil": "اردبیل"}
+                  "semnan": "سمنان", "khorramabad": "خرم‌آباد", "ardabil": "اردبیل", "babol": "بابل"}
     selected_cities = []
     raw_cities = cities if isinstance(cities, (list, tuple, set)) else []
     if not raw_cities and city:
