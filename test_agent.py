@@ -406,7 +406,7 @@ class Test(unittest.TestCase):
         filters_end = page.index('</details>', filters_start)
         self.assertLess(filters_start, scope_start)
         self.assertLess(scope_start, filters_end)
-        for scope_id in ("scope-product", "scope-vehicle", "scope-vehicle-parts", "scope-real-estate"):
+        for scope_id in ("scope-product", "scope-real-estate"):
             self.assertIn(f'id="{scope_id}"', page)
         self.assertIn('id="property-transaction"', page)
         self.assertIn('id="property-type"', page)
@@ -415,6 +415,11 @@ class Test(unittest.TestCase):
         self.assertIn('id="city-manual"', page)
         self.assertIn('cities:JSON.stringify(searchOptions.cities||[])', page)
         self.assertNotIn('id="search-city"', page)
+        self.assertIn('id="product-main-category"', page)
+        self.assertIn("CATEGORY_TREE_UI", page)
+        self.assertIn("'خودرو و حمل‌ونقل'", page)
+        self.assertNotIn('id="scope-vehicle"', page)
+        self.assertNotIn('id="scope-vehicle-parts"', page)
         self.assertIn('id="vehicle-make"', page)
         self.assertIn('id="vehicle-model"', page)
         self.assertIn("const scopeFallback=searchKind==='product'?($('product-category').value||((queryBrand||queryModel)?'':'کالا'))", page)
