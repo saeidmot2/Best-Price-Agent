@@ -200,6 +200,17 @@ class Test(unittest.TestCase):
             titles = {o["title"] for o in agent.rank(agent.search_query_variants(query), rows)}
             self.assertEqual(titles, set(good), query)
 
+    def test_phone_cases_are_not_listed_as_suspicious_phones(self):
+        def row(title, price, n):
+            return sources.offer("x", title, price, f"https://e/{n}")
+        rows = [row("گوشی سامسونگ Galaxy S25 256GB", 90000000, 1), row("Samsung Galaxy S25 Ultra", 120000000, 2),
+                row("گارد سامسونگ S25", 300000, 3), row("گارد گوشی Galaxy S25 Ultra", 450000, 4),
+                row("Samsung S25 silicone case", 500000, 5), row("سامسونگ S25 نانو شیلد", 600000, 6),
+                row("Galaxy S25 طرح اولیه 256GB", 15000000, 7), row("Samsung Galaxy S25 128GB", 9000000, 8)]
+        ranked = agent.rank(agent.search_query_variants("s25"), rows)
+        self.assertEqual({o["url"][-1] for o in ranked if not o["suspicious"]}, {"1", "2"})
+        self.assertEqual({o["url"][-1] for o in ranked if o["suspicious"]}, {"8"})
+
     def test_accessory_search_is_not_filtered_as_phone(self):
         for query in ("کابل s25", "قاب آیفون 13", "رژ لب s25"):
             self.assertFalse(agent.is_phone_query(query), query)
