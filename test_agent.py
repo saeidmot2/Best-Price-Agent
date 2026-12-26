@@ -880,6 +880,14 @@ class Test(unittest.TestCase):
             with self.assertRaises(RuntimeError):
                 sources.divar("مبل")
 
+    def test_divar_connection_failure_is_shown_above_results(self):
+        import urllib.error
+        failure = urllib.error.URLError("[SSL: UNEXPECTED_EOF_WHILE_READING]")
+        with mock.patch.object(sources, "divar", side_effect=failure), \
+             mock.patch.object(sources, "sheypoor", return_value=[]):
+            result = agent.search("", use_ai=False, search_kind="vehicle")
+        self.assertIn("دیوار وصل نشد", result["notice"])
+
     def test_cheap_used_or_divar_goods_are_not_suspicious(self):
         rows = [sources.offer("ترب", "مینی فرز دی سی ای ASM04-125", 22_000_000, "https://e/1"),
                 sources.offer("ترب", "مینی فرز دی سی ای ASM04-125", 23_000_000, "https://e/2"),

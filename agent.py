@@ -952,6 +952,16 @@ def _is_bare_query(text, category_aliases):
     return not [w for w in re.findall(r"\w+", rest) if w not in STOP and w not in ("برند", "مارک")]
 
 
+def _divar_notice(errors):
+    """خطای اتصال دیوار باید بالای نتایج دیده شود، نه فقط در فهرست خطاهای پایین صفحه."""
+    error = errors.get("دیوار", "")
+    if not error or error == "نتیجه‌ای برنگشت":
+        return None
+    if "SSL" in error or "URLError" in error or "timed out" in error:
+        return "⚠️ دیوار وصل نشد و نتایج آن در این فهرست نیست. فیلترشکن را کامل خاموش کنید و دوباره جستجو کنید."
+    return "⚠️ دیوار خوانده نشد و نتایج آن در این فهرست نیست: " + error
+
+
 _CAR_FILLER = set("خودرو ماشین اتومبیل سواری فروش فروشی خرید یک".split())
 
 
@@ -1002,7 +1012,7 @@ def classified_search(kind, text, use_ai, include_divar, include_sheypoor, city,
     for name in active:
         if name not in found_in:
             errors.setdefault(name, "نتیجه‌ای برنگشت")
-    notice = None
+    notice = _divar_notice(errors)
 
     results = []
     for o in {o["url"]: o for o in offers}.values():
@@ -1263,7 +1273,8 @@ def search(description, mode="name", use_ai=True, stage=None, include_divar=Fals
             "suggestions": phrases if by_need else [],
             "requested_brand": requested_brand,
             "model_suggestions": model_suggestions,
-            "discovery_type": "results", "brand_categories": [], "search_kind": search_kind, "selected_city": city}
+            "discovery_type": "results", "brand_categories": [], "search_kind": search_kind, "selected_city": city,
+            "notice": _divar_notice(errors)}
 
 
 if __name__ == "__main__":
