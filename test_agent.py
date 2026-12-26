@@ -335,6 +335,23 @@ class Test(unittest.TestCase):
                 self.assertEqual(categories.category_of(title), expected_category)
                 self.assertEqual(categories.real_estate_details(title), expected_details)
 
+    def test_divar_search_filters_use_supported_vehicle_and_property_categories(self):
+        self.assertEqual(agent._divar_search_filters(
+            "vehicle", vehicle_make="پژو", vehicle_model="206"),
+            ("light", {"brand_model": ["پژو 206"]}))
+        self.assertEqual(agent._divar_search_filters(
+            "product", vehicle_part="خودرو", vehicle_make="سمند", vehicle_model="LX"),
+            ("light", {"brand_model": ["سمند LX"]}))
+        self.assertEqual(agent._divar_search_filters(
+            "real_estate", property_type="آپارتمان", transaction_type="خرید"),
+            ("apartment-sell", None))
+        self.assertEqual(agent._divar_search_filters(
+            "real_estate", property_type="ویلا", transaction_type="اجاره"),
+            ("house-villa-rent", None))
+        self.assertEqual(agent._divar_search_filters(
+            "real_estate", property_type="زمین", transaction_type="خرید"),
+            ("plot-old", None))
+
     def test_real_estate_search_uses_selected_city_and_classified_sources(self):
         with mock.patch.object(sources, "divar", return_value=[
             sources.offer("دیوار", "اجاره آپارتمان دو خوابه مشهد", 15000000, "https://example.com/divar", location="مشهد")
@@ -351,6 +368,9 @@ class Test(unittest.TestCase):
         self.assertEqual(sheypoor_search.call_args.kwargs["city"], "mashhad")
         self.assertEqual(result["search_kind"], "real_estate")
         self.assertTrue(all(x["source"] in ("دیوار", "شیپور") for x in result["results"]))
+        self.assertIn("دیوار", result["links"])
+        self.assertIn("divar.ir", result["links"]["دیوار"])
+        self.assertNotIn("google.com", result["links"]["دیوار"])
 
     def test_real_estate_search_supports_multiple_cities_and_deduplicates(self):
         same_tehran = sources.offer("دیوار", "آپارتمان فروشی", 1000000000,
