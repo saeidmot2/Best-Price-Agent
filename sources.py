@@ -134,6 +134,16 @@ def counterfeit_reason(*values):
     return None
 
 
+def is_unregistered(*values):
+    """فقط وقتی آگهی صریحاً نوشته باشد گوشی رجیستری ندارد."""
+    text = " ".join(str(value or "") for value in values).translate(str.maketrans("يك", "یک")).lower()
+    text = " ".join(re.sub(r"[\u200c_\-]+", " ", text).split())
+    reg = r"(?:کد\s*)?(?:رجیستر(?:ی)?|ریجستر(?:ی)?)"
+    return bool(re.search(
+        rf"(?:بدون|فاقد|غیر)\s*{reg}|{reg}\s*(?:نشده|ندارد|نداره|نیست)|آن\s*رجیستر|انرجیستر|"
+        r"(?<![a-z])(?:unregistered|not registered|non registered)(?![a-z])", text))
+
+
 def offer(source, title, price, url, **extra):
     condition = extra.get("condition") or classify_condition(
         title, extra.get("description"), extra.get("status"), extra.get("attributes")
@@ -144,6 +154,8 @@ def offer(source, title, price, url, **extra):
             "votes": extra.get("votes"), "old_price": extra.get("old_price"),
             "image": extra.get("image"), "key": extra.get("key"),
             "condition": condition, "used": condition == "used",
+            "unregistered": is_unregistered(title, extra.get("description"), extra.get("status"),
+                                            extra.get("attributes")),
             "counterfeit": bool(counterfeit), "counterfeit_reason": counterfeit,
             "authenticity": "suspected_counterfeit" if counterfeit else "unverified",
             "description": extra.get("description"), "status": extra.get("status")}

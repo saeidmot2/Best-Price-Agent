@@ -171,6 +171,14 @@ class Test(unittest.TestCase):
         self.assertIn("iphone 18 pro max", variants)
         self.assertIn("iphone 18 pro", variants)
 
+    def test_unregistered_phones_are_labelled_only_when_stated(self):
+        for text in ("گوشی آیفون 13 بدون رجیستری", "آیفون 14 رجیستر نشده", "S24 کد رجیستری ندارد",
+                     "گوشی ریجستر\u200cنشده", "iPhone 15 not registered"):
+            self.assertTrue(sources.offer("x", text, 1, "https://e/1")["unregistered"], text)
+        for text in ("گوشی آیفون 13", "آیفون 13 رجیستر شده", "S24 با رجیستری", "آیفون رجیستری مسافری"):
+            self.assertFalse(sources.offer("x", text, 1, "https://e/1")["unregistered"], text)
+        self.assertTrue(sources.offer("x", "آیفون 13", 1, "https://e/2", description="فاقد رجیستری")["unregistered"])
+
     def test_ambiguous_brand_names_need_context(self):
         for text in ("میله پرده", "کیف دل آرا", "ساعت دیواری بست فلزی"):
             self.assertIsNone(agent.brand_in_text(text), text)

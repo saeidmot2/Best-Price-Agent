@@ -199,6 +199,7 @@ function card(o){
   if(o.condition==='used' || o.used===true || usedText){
     const badge=el('span','دست دوم','used-badge'); body.append(badge);
   }
+  if(o.unregistered) body.append(el('span','بدون رجیستری','used-badge'));
   if(o.approx) body.append(el('div','نتیجه تقریبی؛ مدل را بررسی کنید.','mut'));
   if(o.suspicious) body.append(el('div','⚠️ نیازمند بررسی: '+(o.suspicious_reason||'نشانه غیرعادی در آگهی یا قیمت')));
   body.append(link('مشاهده و خرید ←',o.url)); c.append(body);
