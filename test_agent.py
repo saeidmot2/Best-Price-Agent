@@ -222,6 +222,28 @@ class Test(unittest.TestCase):
                                 ("یخچال فریزر اسنوا", "لوازم خانگی برقی"), ("چیز ناشناخته", "سایر")):
             self.assertEqual(categories.category_of(title), expected, title)
 
+    def test_expanded_product_categories_and_subcategories(self):
+        cases = (
+            ("مادربرد ایسوس B650", "قطعات کامپیوتر"),
+            ("فشارسنج دیجیتال امرن", "سلامت و پزشکی"),
+            ("ماشین اصلاح صورت فیلیپس", "لوازم شخصی برقی"),
+            ("عطر مردانه دیور ساواج", "عطر و ادکلن"),
+            ("سشوار و اتو مو", "مراقبت و زیبایی مو"),
+            ("کت و شلوار مردانه هاکوپیان", "کت و شلوار"),
+            ("شلوار جین مردانه", "شلوار"),
+            ("پیراهن مردانه", "پیراهن"),
+            ("کیف دوشی زنانه", "کیف زنانه"),
+            ("کیف پول مردانه", "کیف مردانه"),
+            ("عینک آفتابی", "عینک"),
+            ("کمربند مردانه", "اکسسوری مردانه"),
+            ("گوشواره زنانه", "اکسسوری زنانه"),
+            ("دریل شارژی دی سی ای", "ابزار شارژی"),
+            ("مینی فرز برقی دی سی ای", "ابزار برقی"),
+        )
+        for title, expected in cases:
+            with self.subTest(title=title):
+                self.assertEqual(categories.category_of(title), expected)
+
     def test_page_offers_the_same_goods_types(self):
         page = Path(__file__).with_name("index.html").read_text(encoding="utf-8")
         self.assertIn("const CATEGORIES = " + json.dumps(categories.CATEGORIES, ensure_ascii=False), page)
