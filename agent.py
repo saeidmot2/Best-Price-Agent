@@ -177,10 +177,14 @@ def is_phone_query(query):
     return all(word in _PHONE_EXTRA for word in re.findall(r"[a-z]+|[آ-ی]+", re.sub(r"\d+g(?![a-z])", " ", rest)))
 
 
+def _without_bundle(text):
+    """«آیفون 13 با قاب و شارژر» خودِ گوشی است؛ هدیه همراه را کنار بگذار."""
+    return re.sub(r"(?:به ?همراه|همراه با|(?<![آ-ی])با)(?: (?:و )?(?:قاب|کاور|شارژر|کابل|گلس|کیف|هندزفری|لوازم))+",
+                  " ", text)
+
+
 def is_phone_title(title):
-    # «آیفون 13 با قاب و شارژر» خودِ گوشی است.
-    text = re.sub(r"(?:به ?همراه|همراه با|(?<![آ-ی])با)(?: (?:و )?(?:قاب|کاور|شارژر|کابل|گلس|کیف|هندزفری|لوازم))+",
-                  " ", normalize_product_text(title))
+    text = _without_bundle(normalize_product_text(title))
     if _PART.search(text) or re.search(r"(?<![آ-ی])(?:مناسب|برای)(?![آ-ی])", text):
         return False
     if re.match(r"(?:گوشی|موبایل|تلفن همراه)(?![آ-ی])", text):
@@ -529,7 +533,10 @@ def rank(queries, offers, limit=80, by_need=False):
                   and (not requested_brand or not (brand_of(o.get("title", "")) or brand_of(o.get("brand", "")))
                        or (brand_of(o.get("title", "")) or brand_of(o.get("brand", ""))) == requested_brand)]
     for o in offers:
-        best, features = max((relevance(core, o["title"]), feats) for core, feats in queries)
+        title = o["title"]
+        if not by_need and is_phone_query(queries[0][0]):
+            title = _without_bundle(normalize_product_text(title))
+        best, features = max((relevance(core, title), feats) for core, feats in queries)
         want = set(tokens(features))
         bonus = 0.3 * len(want & set(tokens(o["title"]))) / len(want) if want and best >= 0.55 else 0
         o["score"] = round(best + bonus, 2)
