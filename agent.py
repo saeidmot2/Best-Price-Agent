@@ -18,6 +18,39 @@ GENERIC = set("گوشی موبایل تلفن همراه دستگاه اصل ج�
 ACCESSORY = ["گارد", "کاور", "قاب", "گلس", "محافظ", "برچسب", "کیف", "بند", "لوازم", "یدکی", "پایه", "هولدر"]
 
 
+def _city_location_matches(location, city_label, city_slug=None):
+    """Match selected city against structured location components, never title/query text."""
+    aliases = {str(city_label or "").strip()}
+    slug_names = {
+        "tehran": "تهران", "mashhad": "مشهد", "isfahan": "اصفهان", "karaj": "کرج",
+        "shiraz": "شیراز", "tabriz": "تبریز", "qom": "قم", "ahvaz": "اهواز",
+        "kermanshah": "کرمانشاه", "urmia": "ارومیه", "rasht": "رشت", "zahedan": "زاهدان",
+        "kerman": "کرمان", "yazd": "یزد", "arak": "اراک", "bandar-abbas": "بندرعباس",
+        "sanandaj": "سنندج", "hamedan": "همدان", "sari": "ساری", "gorgan": "گرگان",
+        "babol": "بابل", "qaem-shahr": "قائم‌شهر", "ghaemshahr": "قائم‌شهر",
+    }
+    if city_slug:
+        aliases.add(str(city_slug).strip())
+        if city_slug in slug_names:
+            aliases.add(slug_names[city_slug])
+    def normalize(value):
+        value = str(value or "").translate(FA).replace("ي", "ی").replace("ك", "ک").replace("‌", " ")
+        return re.sub(r"\s+", " ", value.strip()).casefold()
+    if isinstance(location, dict):
+        parts = [location.get(key) for key in ("city", "name", "title", "label", "text", "value")]
+        location = [value for value in parts if value] or list(location.values())
+    if isinstance(location, (list, tuple, set)):
+        raw = "،".join(str(value) for value in location if value)
+    else:
+        raw = str(location or "")
+    if not raw.strip():
+        return False
+    wanted = {normalize(value) for value in aliases if normalize(value)}
+    components = [normalize(part) for part in re.split(r"[,،|/؛]+", raw)]
+    return any(component in wanted for component in components)
+
+
+
 def tokens(text):
     text = normalize_product_text(text)
     return [t for t in re.findall(r"[a-z]+|\d+|[آ-ی]+", text) if t not in STOP]
@@ -1051,21 +1084,24 @@ def search(description, mode="name", use_ai=True, stage=None, include_divar=Fals
             for city_label, city_slug in targets:
                 city_query = f"{core} {city_label}".strip() if city_label and not city_slug else core
                 for name, fn in active_sources.items():
-                    jobs_to_run.append((name, fn, city_query, city_slug))
+                    jobs_to_run.append((name, fn, city_query, city_slug, city_label))
         else:
             for name, fn in active_sources.items():
-                jobs_to_run.append((name, fn, core, city or None))
+                jobs_to_run.append((name, fn, core, city or None, ""))
     with ThreadPoolExecutor(max_workers=max(1, min(12, len(jobs_to_run)))) as pool:
         futures = []
-        for name, fn, query_text, city_filter in jobs_to_run:
+        for name, fn, query_text, city_filter, requested_city_label in jobs_to_run:
             if name in ("دیوار", "شیپور"):
                 future = pool.submit(fn, query_text, city=city_filter)
             else:
                 future = pool.submit(fn, query_text)
-            futures.append((name, future))
-        for name, job in futures:
+            futures.append((name, future, requested_city_label, city_filter))
+        for name, job, requested_city_label, requested_city_slug in futures:
             try:
                 found = job.result()
+                if search_kind == "real_estate" and requested_city_label:
+                    found = [item for item in found if _city_location_matches(
+                        item.get("location"), requested_city_label, requested_city_slug)]
                 offers += found
                 if found:
                     found_in.add(name)

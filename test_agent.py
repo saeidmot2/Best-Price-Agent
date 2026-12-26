@@ -337,9 +337,9 @@ class Test(unittest.TestCase):
 
     def test_real_estate_search_uses_selected_city_and_classified_sources(self):
         with mock.patch.object(sources, "divar", return_value=[
-            sources.offer("دیوار", "اجاره آپارتمان دو خوابه مشهد", 15000000, "https://example.com/divar")
+            sources.offer("دیوار", "اجاره آپارتمان دو خوابه مشهد", 15000000, "https://example.com/divar", location="مشهد")
         ]) as divar_search, mock.patch.object(sources, "sheypoor", return_value=[
-            sources.offer("شیپور", "اجاره آپارتمان مشهد", 14000000, "https://example.com/sheypoor")
+            sources.offer("شیپور", "اجاره آپارتمان مشهد", 14000000, "https://example.com/sheypoor", location="مشهد")
         ]) as sheypoor_search:
             result = agent.search("", use_ai=False, search_kind="real_estate", city="mashhad",
                                   transaction_type="اجاره", property_type="آپارتمان")
@@ -351,10 +351,17 @@ class Test(unittest.TestCase):
         self.assertTrue(all(x["source"] in ("دیوار", "شیپور") for x in result["results"]))
 
     def test_real_estate_search_supports_multiple_cities_and_deduplicates(self):
-        same = sources.offer("دیوار", "آپارتمان فروشی", 1000000000, "https://example.com/shared")
-        other = sources.offer("شیپور", "آپارتمان فروشی مشهد", 1100000000, "https://example.com/mashhad")
-        with mock.patch.object(sources, "divar", side_effect=lambda q, city=None: [same] if city == "tehran" else [] if city is None else [same]) as divar_search:
-            with mock.patch.object(sources, "sheypoor", side_effect=lambda q, city=None: [other] if city == "mashhad" else []) as sheypoor_search:
+        same_tehran = sources.offer("دیوار", "آپارتمان فروشی", 1000000000,
+                                    "https://example.com/shared", location="تهران")
+        same_mashhad = sources.offer("دیوار", "آپارتمان فروشی", 1000000000,
+                                     "https://example.com/shared", location="مشهد")
+        other = sources.offer("شیپور", "آپارتمان فروشی مشهد", 1100000000,
+                              "https://example.com/mashhad", location="مشهد")
+        with mock.patch.object(sources, "divar",
+                               side_effect=lambda q, city=None: [same_tehran] if city == "tehran" else
+                               [same_mashhad] if city == "mashhad" else []) as divar_search:
+            with mock.patch.object(sources, "sheypoor",
+                                   side_effect=lambda q, city=None: [other] if city == "mashhad" else []) as sheypoor_search:
                 result = agent.search("", use_ai=False, search_kind="real_estate",
                                       cities=["tehran", "mashhad", "tehran", "شهر دستی"])
         self.assertEqual(len(result["results"]), 2)
@@ -362,6 +369,23 @@ class Test(unittest.TestCase):
         self.assertEqual({call.kwargs.get("city") for call in sheypoor_search.call_args_list}, {"tehran", "mashhad", None})
         self.assertTrue(any("شهر دستی" in call.args[0] for call in divar_search.call_args_list))
         self.assertTrue(any("شهر دستی" in call.args[0] for call in sheypoor_search.call_args_list))
+
+    def test_real_estate_city_filter_uses_structured_city_not_street_or_query_text(self):
+        self.assertTrue(agent._city_location_matches("مازندران، بابل، مرکز شهر", "بابل", "babol"))
+        self.assertFalse(agent._city_location_matches("مازندران، قائم‌شهر، خیابان بابل", "بابل", "babol"))
+        self.assertFalse(agent._city_location_matches("خیابان بابل، قائم‌شهر", "بابل", "babol"))
+        self.assertFalse(agent._city_location_matches(None, "بابل", "babol"))
+        self.assertTrue(agent._city_location_matches({"city": "بابل", "district": "مرکز"}, "بابل", "babol"))
+
+    def test_real_estate_results_are_filtered_by_structured_city_for_each_source(self):
+        babol = sources.offer("شیپور", "آپارتمان خیابان بابل", 1000000000,
+                              "https://example.com/babol", location="مازندران، بابل")
+        qaem = sources.offer("شیپور", "آپارتمان خیابان بابل قائم‌شهر", 900000000,
+                             "https://example.com/qaem", location="مازندران، قائم‌شهر، خیابان بابل")
+        with mock.patch.object(sources, "divar", return_value=[]), \
+             mock.patch.object(sources, "sheypoor", return_value=[babol, qaem]):
+            result = agent.search("", use_ai=False, search_kind="real_estate", cities=["بابل"])
+        self.assertEqual([item["url"] for item in result["results"]], ["https://example.com/babol"])
 
     def test_real_estate_search_without_selected_city_has_no_city_filter(self):
         with mock.patch.object(sources, "divar", return_value=[]) as divar_search:
@@ -439,6 +463,10 @@ class Test(unittest.TestCase):
         self.assertIn("metricValue(o,'area')", page)
         self.assertIn("metricValue(o,'km')", page)
 
+        self.assertIn('id="generic-product-source"', page)
+        self.assertIn("$('generic-product-source').hidden=realEstate", page)
+        self.assertIn("$('product-scope-help').hidden=realEstate", page)
+        self.assertNotIn("فروشگاه‌ها روی نتایج اعمال می‌شوند", page)
         self.assertIn('id="city-search"', page)
         self.assertIn('id="city-options"', page)
         self.assertIn('id="city-manual"', page)
