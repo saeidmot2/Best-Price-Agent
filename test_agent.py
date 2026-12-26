@@ -271,6 +271,14 @@ class Test(unittest.TestCase):
         low = next(o for o in ranked if o["suspicious"])
         self.assertEqual(low["review_base"], 92000000)
 
+    def test_stylus_and_other_phone_parts_are_not_phones(self):
+        for title in ("قلم موبایل s23", "قلم لمسی سامسونگ S23 Ultra", "Samsung S23 Ultra S Pen",
+                      "نگهدارنده موبایل S23", "دسته گوشی S23"):
+            self.assertFalse(agent.is_phone_title(title), title)
+        for title in ("گوشی سامسونگ S23 Ultra با قلم", "فروش فوری گوشی S23", "سامسونگ گوشی S23 256GB"):
+            self.assertTrue(agent.is_phone_title(title), title)
+        self.assertEqual(categories.category_of("قلم موبایل s23"), "لوازم جانبی موبایل")
+
     def test_ambiguous_brand_names_need_context(self):
         for text in ("میله پرده", "کیف دل آرا", "ساعت دیواری بست فلزی"):
             self.assertIsNone(agent.brand_in_text(text), text)
