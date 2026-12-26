@@ -95,19 +95,130 @@ VEHICLE_PART_TYPES = ("قطعات موتور و گیربکس", "قطعات بد�
                       "قطعات ترمز", "قطعات برق و الکترونیک خودرو", "لوازم مصرفی خودرو",
                       "لاستیک و رینگ خودرو", "لوازم داخلی خودرو", "قطعات و لوازم خودرو")
 
+_DIGITS = str.maketrans("۰۱۲۳۴۵۶۷۸۹٠١٢٣٤٥٦٧٨٩", "01234567890123456789")
+
+
+def plain(text):
+    """متن یکدست برای تطبیق آگهی: ارقام انگلیسی و فاصله بین حرف فارسی و عدد (پژو206 → پژو 206)."""
+    text = str(text or "").translate(_DIGITS).translate(FA).lower().replace("\u200c", " ")
+    text = re.sub(r"(?<=[آ-ی])(?=\d)|(?<=\d)(?=[آ-ی])", " ", text)
+    return " ".join(text.split())
+
+
+# مدل‌هایی که بدون نام سازنده هم خودرو را مشخص می‌کنند
+_MODEL_ONLY = {"206": "پژو", "207": "پژو", "405": "پژو", "پرشیا": "پژو", "تندر 90": "رنو", "l90": "رنو",
+               "ساندرو": "رنو", "سورن": "سمند"}
+
+
 def vehicle_details(title):
-    text = " ".join(str(title or "").translate(FA).lower().replace("\u200c", " ").split())
+    text = plain(title)
     aliases = {"مرسدس بنز": "بنز", "mercedes-benz": "بنز", "mercedes benz": "بنز",
                "peugeot": "پژو", "samand": "سمند", "renault": "رنو", "toyota": "تویوتا",
                "kia": "کیا", "hyundai": "هیوندای", "nissan": "نیسان",
                "bmw": "بی ام و", "mvm": "ام وی ام", "jac": "جک", "kmc": "کی ام سی"}
-    make = next((value for alias, value in aliases.items() if alias in text), None)
+    make = next((value for alias, value in aliases.items()
+                 if re.search(rf"(?<![a-z]){re.escape(alias)}(?![a-z])", text)), None)
     if not make:
         make = next((m for m in sorted(VEHICLE_MAKES, key=len, reverse=True)
                      if re.search(rf"(?<![آ-یa-z]){re.escape(m.lower())}(?![آ-یa-z])", text)), None)
+    if not make:
+        make = next((value for name, value in _MODEL_ONLY.items()
+                     if re.search(rf"(?<![\w]){name}(?![\w])(?!\s*(?:هزار|میلیون|تومان|کیلومتر|متر))", text)), None)
     model = next((candidate for candidate in sorted(_VEHICLE_MODELS.get(make, ()), key=len, reverse=True)
                   if re.search(rf"(?<![\w]){re.escape(candidate.lower())}(?![\w])", text)), None) if make else None
     return make, model
+
+# آگهی‌هایی که خودِ خودرو نیستند
+_NOT_A_CAR = re.compile(
+    r"(?<![آ-ی])(?:لوازم|یدکی|قطعات|قطعه|اوراقی?|ماکت|اسباب بازی|کنترلی|شارژی|دیکست|موتور ?سیکلت|"
+    r"خریدار(?:یم)?|درخواست|استخدام|اجاره|کرایه|تعمیرگاه|تعمیرات|ماشین آلات|"
+    r"ماشین (?:لباسشویی|ظرفشویی|اصلاح)|(?:موتور|گیربکس|اتاق) (?:کامل|خالی)|"
+    r"(?<!قیمت )مناسب (?:برای|خودرو|انواع|پژو|پراید|سمند))(?![آ-ی])")
+# اگر پیش از نام خودرو بیایند، آگهی درباره قطعه یا خدمات است («سپر پژو»، نه «پژو با سپر»)
+_PART_WORD = re.compile(
+    r"(?<![آ-ی])(?:سپر|چراغ|آینه|گلگیر|کاپوت|درب|شیشه|رینگ|لاستیک|تایر|لنت|باتری|روکش|کفپوش|کف پوش|کفی|"
+    r"ضبط|مانیتور|دزدگیر|موتور|گیربکس|صندلی|اتاق|داشبورد|فرمان|رادیاتور|کمک|دیسک|صفحه|کلاچ|اگزوز|پمپ|"
+    r"فیلتر|شمع|دینام|استارت|سنسور|آمپر|چادر|سوییچ|سویچ|ریموت|زه|آرم|قالپاق|باک|کامپیوتر|ecu|ایسیو|"
+    r"سیم کشی|دسته|لوگو|کتاب|خدمات|کارشناسی|صافکاری|نقاشی|بیمه|دیاگ)(?![آ-ی])")
+
+
+def is_car_listing(title, price=None, description=""):
+    """آیا این آگهی خودِ یک خودرو است (نه قطعه، لوازم، ماکت، خدمات یا آگهی خرید و اجاره)."""
+    text = plain(title)
+    if price is not None and price < CAR_MIN_PRICE:
+        return False
+    if _NOT_A_CAR.search(text):
+        return False
+    car = _CAR.search(text)
+    make, model = vehicle_details(title)
+    if not (car or make or re.search(r"(?<![آ-ی])(?:خودرو|ماشین|اتومبیل|سواری)(?![آ-ی])", text)):
+        return False
+    return not _PART_WORD.search(text[:car.start()] if car else text)
+
+
+def car_matches(title, make="", model=""):
+    """تطبیق سازنده و مدل خواسته‌شده با عنوان آگهی."""
+    text = plain(title)
+    found_make = vehicle_details(title)[0]
+    if make:
+        same = {"مرسدس": "بنز"}
+        wanted = same.get(make, make)
+        if found_make:
+            if same.get(found_make, found_make) != wanted:
+                return False
+        elif plain(make) not in text:
+            return False
+    if model:
+        pattern = re.sub(r"(?<=[a-z])(?=\d)", r"\\s?", re.escape(plain(model)))
+        if not re.search(rf"(?<![\w]){pattern}(?![\w])", text):
+            return False
+    return True
+
+
+_PROPERTY_KINDS = {
+    "زمین": r"زمین", "ویلا": r"باغ ویلا|باغچه ویلا|ویلا|ویلایی",
+    "آپارتمان": r"آپارتمان|اپارتمان|واحد|برج|سوئیت|پنت ?هاوس",
+    "سایر": r"مغازه|تجاری|اداری|دفتر کار|سوله|کارگاه",
+}
+_NOT_PROPERTY = re.compile(r"(?<![آ-ی])(?:خریدار|درخواست|متقاضی|جویای|استخدام|روزانه|شبی|ماکت|خدمات|نقشه برداری)(?![آ-ی])")
+_RENT = re.compile(r"(?<![آ-ی])(?:رهن|اجاره|ودیعه)")
+_SALE = re.compile(r"(?<![آ-ی])(?:پیش ?فروش|فروش|خرید)")
+SALE_MIN_PRICE = 100_000_000  # تومان
+
+
+def property_kind(title):
+    """نوع ملک از اولین واژه نوع در عنوان («آپارتمان ... تعویض با زمین» آپارتمان است)."""
+    text = plain(title)
+    found = []
+    for kind, words in _PROPERTY_KINDS.items():
+        match = re.search(rf"(?<![آ-ی])(?:{words})(?![آ-ی])", text)
+        if match:
+            found.append((match.start(), kind))
+    if found:
+        return min(found)[1]
+    return "آپارتمان" if re.search(r"متر|خواب", text) else "سایر"
+
+
+def is_property_listing(title, price, description="", transaction="خرید", kind="آپارتمان"):
+    text, body = plain(title), plain(description)
+    if _NOT_PROPERTY.search(text):
+        return False
+    wanted = "ویلا" if kind == "منزل ویلایی" else kind
+    if property_kind(title) != wanted:
+        return False
+    rent, sale = bool(_RENT.search(text)), bool(_SALE.search(text))
+    if transaction == "اجاره":
+        if rent:
+            return True
+        if sale or (_SALE.search(body) and not _RENT.search(body)):
+            return False
+        return bool(_RENT.search(body)) or price < 500_000_000
+    if price < SALE_MIN_PRICE:
+        return False
+    if sale:
+        return True
+    return not rent and not (_RENT.search(body) and not _SALE.search(body))
+
 
 def vehicle_part_category(title):
     text = " ".join(str(title or "").translate(FA).lower().replace("\u200c", " ").split())
@@ -127,7 +238,7 @@ def real_estate_details(title):
 # ساختار سلسله‌مراتبی دسته‌ها برای رابط وب
 CATEGORY_TREE = {
     "موبایل و تجهیزات دیجیتال": ("موبایل", "لوازم جانبی موبایل", "تبلت و کتابخوان", "لپ تاپ و کامپیوتر", "قطعات کامپیوتر", "صوتی و تصویری", "ساعت و مچ‌بند", "دوربین", "کنسول و بازی"),
-    "خودرو و حمل‌ونقل": ("خودرو", "قطعات و لوازم خودرو", "قطعات موتور و گیربکس", "قطعات بدنه خودرو", "قطعات جلوبندی و تعلیق", "قطعات ترمز", "قطعات برق و الکترونیک خودرو", "لوازم مصرفی خودرو", "لاستیک و رینگ خودرو", "لوازم داخلی خودرو", "موتورسیکلت", "دوچرخه و اسکوتر"),
+    "قطعات خودرو و موتورسیکلت": ("قطعات و لوازم خودرو", "قطعات موتور و گیربکس", "قطعات بدنه خودرو", "قطعات جلوبندی و تعلیق", "قطعات ترمز", "قطعات برق و الکترونیک خودرو", "لوازم مصرفی خودرو", "لاستیک و رینگ خودرو", "لوازم داخلی خودرو", "موتورسیکلت", "دوچرخه و اسکوتر"),
     "پوشاک و مد": ("پوشاک", "لباس مردانه", "لباس زنانه", "کت و شلوار", "شلوار", "پیراهن", "کفش", "کیف و زیورآلات", "اکسسوری مردانه", "اکسسوری زنانه", "عینک", "کیف زنانه", "کیف مردانه"),
     "زیبایی و مراقبت شخصی": ("زیبایی و بهداشت", "مراقبت و زیبایی مو", "عطر و ادکلن", "لوازم شخصی برقی"),
     "سلامت و پزشکی": ("سلامت و پزشکی",),

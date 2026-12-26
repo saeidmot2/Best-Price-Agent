@@ -281,12 +281,11 @@ class Test(unittest.TestCase):
 
     def test_real_estate_is_not_a_product_category_and_vehicle_scope_is_unified(self):
         self.assertNotIn("املاک", categories.CATEGORY_TREE)
-        self.assertIn("خودرو و حمل‌ونقل", categories.CATEGORY_TREE)
+        self.assertNotIn("خودرو", categories.CATEGORY_TREE["قطعات خودرو و موتورسیکلت"])
         page = Path(__file__).with_name("index.html").read_text(encoding="utf-8")
         self.assertNotIn("<option>املاک</option>", page)
-        self.assertNotIn('<option value="vehicle">خودرو</option>', page)
-        self.assertIn("$kind.value=realEstate?'real_estate':'product'", page)
-        self.assertIn("vehicle_part:searchKind==='product'", page)
+        for kind in ("product", "vehicle", "real_estate"):
+            self.assertIn(f'data-kind="{kind}"', page)
         self.assertIn('<div id="vehicle-options" hidden>', page)
         self.assertNotIn('id="vehicle-part"', page)
 
@@ -424,6 +423,50 @@ class Test(unittest.TestCase):
         self.assertEqual(result["results"][0]["vehicle_make"], "پژو")
         self.assertEqual(result["results"][0]["vehicle_model"], "206")
 
+    def test_car_tab_keeps_only_whole_cars(self):
+        cars = ("پژو 206 تیپ 2 مدل 1398", "پژو206 سفید موتور سالم", "206 تیپ ۵ بدون رنگ", "فروش فوری سمند سورن پلاس",
+                "تیبا 2 قیمت مناسب", "پژو 207 دنده‌ای با سانروف")
+        for title in cars:
+            self.assertTrue(categories.is_car_listing(title, 600_000_000), title)
+        others = ("موتور کامل پژو 206", "سپر جلو بنز E200", "لوازم یدکی پراید", "پژو 405 اوراقی", "خریدار پژو 206",
+                  "اجاره خودرو سمند با راننده", "ماکت فلزی بنز", "موتورسیکلت هوندا", "گیربکس تویوتا کمری",
+                  "پراید 131 موتور کامل", "ماشین لباسشویی بوش")
+        for title in others:
+            self.assertFalse(categories.is_car_listing(title, 600_000_000), title)
+        self.assertFalse(categories.is_car_listing("پژو 206", 3_000_000))
+
+    def test_car_search_matches_make_model_and_free_words(self):
+        rows = [sources.offer("شیپور", title, price, "https://example.com/%d" % i) for i, (title, price) in enumerate((
+            ("پژو 206 سفید", 700_000_000), ("پژو 207 سفید", 900_000_000), ("پژو 206 مشکی", 650_000_000),
+            ("206 تیپ 2 سفید", 600_000_000), ("رینگ پژو 206 سفید", 60_000_000), ("سمند سفید", 500_000_000)))]
+        with mock.patch.object(sources, "divar", return_value=[]), \
+             mock.patch.object(sources, "sheypoor", return_value=rows) as sheypoor_search, \
+             mock.patch.object(sources, "torob") as torob_search:
+            result = agent.search("پژو ۲۰۶ سفید", use_ai=False, search_kind="vehicle")
+        self.assertEqual([o["title"] for o in result["results"]], ["206 تیپ 2 سفید", "پژو 206 سفید"])
+        self.assertEqual(sheypoor_search.call_args.args[0], "پژو 206")
+        torob_search.assert_not_called()
+        self.assertFalse(any(o["suspicious"] for o in result["results"]))
+
+    def test_classified_search_uses_only_chosen_source(self):
+        with mock.patch.object(sources, "divar", return_value=[]) as divar_search, \
+             mock.patch.object(sources, "sheypoor", return_value=[]) as sheypoor_search:
+            agent.search("", use_ai=False, search_kind="vehicle", include_sheypoor=True)
+        divar_search.assert_not_called()
+        sheypoor_search.assert_called()
+
+    def test_property_search_filters_type_transaction_and_neighbourhood(self):
+        rows = [sources.offer("شیپور", title, price, "https://example.com/%d" % i) for i, (title, price) in enumerate((
+            ("آپارتمان 90 متری سعادت‌آباد", 9_000_000_000), ("90 متر دو خواب سعادت آباد", 8_000_000_000),
+            ("رهن و اجاره آپارتمان سعادت آباد", 800_000_000), ("مغازه سعادت آباد", 7_000_000_000),
+            ("زمین مسکونی سعادت آباد", 6_000_000_000), ("خریدار آپارتمان سعادت آباد", 5_000_000_000),
+            ("آپارتمان پونک", 4_000_000_000)))]
+        with mock.patch.object(sources, "divar", return_value=[]), \
+             mock.patch.object(sources, "sheypoor", return_value=rows):
+            result = agent.search("سعادت آباد", use_ai=False, search_kind="real_estate")
+        self.assertEqual([o["title"] for o in result["results"]],
+                         ["90 متر دو خواب سعادت آباد", "آپارتمان 90 متری سعادت‌آباد"])
+
     def test_offer_preserves_optional_listing_date_and_location(self):
         item = sources.offer("دیوار", "آپارتمان", 1000000000, "https://example.com/a",
                              posted_at="2026-12-25T10:00:00Z", location="تهران")
@@ -437,35 +480,24 @@ class Test(unittest.TestCase):
     def test_search_scope_filters_expand_relevant_subfilters_and_allow_blank_query(self):
         page = Path(__file__).with_name("index.html").read_text(encoding="utf-8")
         filters_start = page.index('<details class="card" id="filters">')
-        scope_start = page.index('<div class="card" id="special-search">')
+        scope_start = page.index('<div id="special-search">')
         filters_end = page.index('</details>', filters_start)
         self.assertLess(filters_start, scope_start)
         self.assertLess(scope_start, filters_end)
-        for scope_id in ("scope-product", "scope-real-estate"):
-            self.assertIn(f'id="{scope_id}"', page)
-        self.assertIn('id="property-transaction"', page)
-        self.assertIn('id="property-type"', page)
-        self.assertIn('id="property-min-area"', page)
-        self.assertIn('id="property-max-area"', page)
-        self.assertIn('id="property-min-price"', page)
-        self.assertIn('id="property-max-price"', page)
-        self.assertIn('id="property-min-year"', page)
-        self.assertIn('id="property-max-year"', page)
-        self.assertIn('id="vehicle-min-km"', page)
-        self.assertIn('id="vehicle-max-km"', page)
-        self.assertIn('id="vehicle-min-year"', page)
-        self.assertIn('id="vehicle-max-year"', page)
-        self.assertIn('id="vehicle-min-price"', page)
-        self.assertIn('id="vehicle-max-price"', page)
+        for field in ("property-transaction", "property-type", "property-min-area", "property-max-area",
+                      "property-min-year", "property-max-year", "vehicle-min-km", "vehicle-max-km",
+                      "vehicle-min-year", "vehicle-max-year", "min", "max"):
+            self.assertIn(f'id="{field}"', page)
+        # قیمت و فروشگاه فقط یک بار تعریف می‌شوند و بین تب‌ها مشترک‌اند
+        for gone in ("vehicle-min-price", "vehicle-max-price", "property-min-price", "property-max-price"):
+            self.assertNotIn(gone, page)
         self.assertIn("localeCompare(b[0],'fa')", page)
         self.assertNotIn('فهرست شهرهای بزرگ بر پایه داده‌های سرشماری', page)
-        self.assertIn("$('generic-product-filters').hidden=realEstate||vehicleGroup", page)
         self.assertIn("metricValue(o,'area')", page)
         self.assertIn("metricValue(o,'km')", page)
 
         self.assertIn('id="generic-product-source"', page)
-        self.assertIn("$('generic-product-source').hidden=realEstate", page)
-        self.assertIn("$('product-scope-help').hidden=realEstate", page)
+        self.assertIn("'generic-product-filters','source','clean-row'", page)
         self.assertNotIn("فروشگاه‌ها روی نتایج اعمال می‌شوند", page)
         self.assertIn('id="city-search"', page)
         self.assertIn('id="city-options"', page)
@@ -474,13 +506,12 @@ class Test(unittest.TestCase):
         self.assertNotIn('id="search-city"', page)
         self.assertIn('id="product-main-category"', page)
         self.assertIn("CATEGORY_TREE_UI", page)
-        self.assertIn("'خودرو و حمل‌ونقل'", page)
+        self.assertIn("'قطعات خودرو و موتورسیکلت'", page)
         self.assertNotIn('id="scope-vehicle"', page)
         self.assertNotIn('id="scope-vehicle-parts"', page)
         self.assertIn('id="vehicle-make"', page)
         self.assertIn('id="vehicle-model"', page)
         self.assertIn("const mainFallback=", page)
-        self.assertIn("const scopeFallback=searchKind==='product'?", page)
         self.assertNotIn("if(!q && searchKind==='product') return;", page)
 
     def test_tool_model_with_size_suffix_is_found_by_base_code(self):

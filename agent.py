@@ -950,6 +950,110 @@ def _is_bare_query(text, category_aliases):
     return not [w for w in re.findall(r"\w+", rest) if w not in STOP and w not in ("برند", "مارک")]
 
 
+_CAR_FILLER = set("خودرو ماشین اتومبیل سواری فروش فروشی خرید یک".split())
+
+
+def classified_search(kind, text, use_ai, include_divar, include_sheypoor, city, city_targets,
+                      transaction_type, property_type, make, model):
+    """جستجوی آگهی خودرو یا ملک: منبع، شهر و فیلتر دقیق خودش را دارد و رتبه‌بندی کالا را ندارد."""
+    free = categories.plain(text)
+    if kind == "vehicle":
+        typed_make, typed_model = categories.vehicle_details(free)
+        make, model = make or typed_make or "", model or typed_model or ""
+        known = set(categories.plain(f"{make} {model}").split()) | _CAR_FILLER
+        words = [w for w in free.split() if w not in known]
+        query = " ".join(x for x in (make, model) if x) or " ".join(words) or "خودرو"
+    else:
+        transaction_type = "اجاره" if transaction_type == "اجاره" else "خرید"
+        property_type = property_type if property_type in categories.REAL_ESTATE_TYPES else "آپارتمان"
+        known = set(f"{transaction_type} {property_type} فروش رهن ملک".split())
+        words = [w for w in free.split() if w not in known]
+        query = " ".join((["اجاره"] if transaction_type == "اجاره" else []) + [property_type] + words)
+
+    chosen = [("دیوار", sources.divar)] * include_divar + [("شیپور", sources.sheypoor)] * include_sheypoor
+    active = dict(chosen or [("دیوار", sources.divar), ("شیپور", sources.sheypoor)])
+    targets = (city_targets or [("", None)]) if kind == "real_estate" else [("", None)]
+    offers, errors, offline, blocked, found_in = [], {}, set(), set(), set()
+    with ThreadPoolExecutor(max_workers=12) as pool:
+        jobs = []
+        for label, slug in targets:
+            city_query = f"{query} {label}" if label and not slug else query
+            jobs += [(name, label, slug, pool.submit(fn, city_query, city=slug or (city if not label else None) or None))
+                     for name, fn in active.items()]
+        for name, label, slug, job in jobs:
+            try:
+                found = job.result()
+                if found:
+                    found_in.add(name)
+                if label:
+                    found = [o for o in found if _city_location_matches(o.get("location"), label, slug)]
+                offers += found
+            except Exception as e:
+                if isinstance(e, OSError) and not hasattr(e, "code"):
+                    offline.add(name)
+                if (isinstance(e, OSError) and getattr(e, "code", None) in (None, 403, 451)) \
+                        or isinstance(e, json.JSONDecodeError):
+                    blocked.add(name)
+                errors[name] = f"{type(e).__name__}: {e}"[:150]
+    for name in active:
+        if name not in found_in:
+            errors.setdefault(name, "نتیجه‌ای برنگشت")
+    notice = None
+    if "DIVAR_API_KEY" in errors.get("دیوار", ""):
+        del errors["دیوار"]
+        if list(active) == ["دیوار"]:
+            notice = "دیوار بدون کلید رسمی نتیجه نمی‌دهد؛ تیک شیپور را هم بزنید."
+
+    results = []
+    for o in {o["url"]: o for o in offers}.values():
+        body = o.get("description") or ""
+        if kind == "vehicle":
+            if not (categories.is_car_listing(o["title"], o["price"], body)
+                    and categories.car_matches(o["title"], make, model)):
+                continue
+        elif not categories.is_property_listing(o["title"], o["price"], body, transaction_type, property_type):
+            continue
+        # واژه‌های آزاد (رنگ، محله و ...) باید واقعاً در آگهی باشند
+        haystack = categories.plain(f"{o['title']} {body} {o.get('location') or ''}")
+        if not all(word in haystack for word in words):
+            continue
+        o.update(score=1.0, suspicious=False, brand="", model="", classified=kind)
+        if kind == "vehicle":
+            o["category"] = "خودرو"
+            o["vehicle_make"], o["vehicle_model"] = categories.vehicle_details(o["title"])
+            o["vehicle_make"] = o["vehicle_make"] or make or None
+            o["vehicle_model"] = o["vehicle_model"] or model or None
+        else:
+            o["category"] = property_type
+            o["transaction_type"], o["property_type"] = transaction_type, property_type
+        results.append(o)
+    results = sorted(results, key=lambda o: o["price"])[:150]
+
+    ai_note = None
+    if results and use_ai:
+        if backend():
+            results, ai_note = review(f"{query} {' '.join(words)}".strip(), results)
+        else:
+            for o in results:
+                o["ai_reviewed"] = False
+            ai_note = "مدل هوش مصنوعی در دسترس نیست؛ نتایج بدون بررسی هوش مصنوعی نمایش داده می‌شوند."
+
+    q = urllib.parse.quote(query)
+    google = "https://www.google.com/search?q=" + q + "+site%3A"
+    links = {"دیوار (از گوگل)": google + "divar.ir", "شیپور": f"https://www.sheypoor.com/s/iran?q={q}"}
+    if kind == "vehicle":
+        links.update({"باما (از گوگل)": google + "bama.ir", "خودرو۴۵ (از گوگل)": google + "khodro45.com",
+                      "کارنامه (از گوگل)": google + "karnama.ir"})
+    else:
+        links.update({"کیلید (از گوگل)": google + "kilid.com", "ملک‌رادار (از گوگل)": google + "melkradar.com",
+                      "ایران‌فایل (از گوگل)": google + "iranfile.ir"})
+    return {"query": query, "results": results, "ai_note": ai_note, "errors": errors, "links": links,
+            "notice": notice, "offline": len(offline) == len(active),
+            "vpn_warning": not offers and bool(blocked) and len(blocked) * 2 >= len(active),
+            "suggestions": [], "requested_brand": None, "model_suggestions": [],
+            "discovery_type": "results", "brand_categories": [], "search_kind": kind, "selected_city": city}
+
+
 def search(description, mode="name", use_ai=True, stage=None, include_divar=False, include_sheypoor=False,
            search_kind="product", city="", cities=None, transaction_type="خرید", property_type="آپارتمان",
            vehicle_make="", vehicle_model="", vehicle_part=""):
@@ -981,17 +1085,10 @@ def search(description, mode="name", use_ai=True, stage=None, include_divar=Fals
         selected_cities.append(value)
     city_targets = [(city_names.get(value.lower(), value), value.lower() if value.lower() in city_names else None)
                     for value in selected_cities]
-    if search_kind == "real_estate":
-        transaction_type = "اجاره" if transaction_type == "اجاره" else "خرید"
-        property_type = property_type if property_type in ("آپارتمان", "زمین", "ویلا", "منزل ویلایی") else "آپارتمان"
-        description = " ".join(x for x in (transaction_type, property_type, description) if x).strip()
-        include_divar = include_sheypoor = True
-        by_need = False
-    elif search_kind == "vehicle":
-        description = " ".join(x for x in (vehicle_make, vehicle_model, description) if x).strip()
-        include_divar = include_sheypoor = True
-        by_need = False
-    elif search_kind == "vehicle_parts":
+    if search_kind in ("vehicle", "real_estate"):
+        return classified_search(search_kind, description, use_ai, include_divar, include_sheypoor, city,
+                                 city_targets, transaction_type, property_type, vehicle_make, vehicle_model)
+    if search_kind == "vehicle_parts":
         description = " ".join(x for x in (vehicle_part, vehicle_make, vehicle_model, description) if x).strip()
         include_divar = include_sheypoor = True
         by_need = True  # قطعات ممکن است بدون درج شماره مدل خودرو در عنوان آگهی شوند.
@@ -1063,13 +1160,12 @@ def search(description, mode="name", use_ai=True, stage=None, include_divar=Fals
     queries = guess_queries(description) if by_need else search_query_variants(description)
     phrases = [f"{core} {feats}".strip() for core, feats in queries]
     query = phrases[0]
-    if search_kind in ("real_estate", "vehicle", "vehicle_parts"):
+    if search_kind == "vehicle_parts":
         active_sources = {
             "دیوار": sources.divar,
             "شیپور": sources.sheypoor,
+            "ترب": sources.torob,
         }
-        if search_kind == "vehicle_parts":
-            active_sources["ترب"] = sources.torob
     else:
         active_sources = {name: fn for name, fn in sources.SOURCES.items()
                           if name not in ("دیوار", "شیپور") or
@@ -1077,31 +1173,18 @@ def search(description, mode="name", use_ai=True, stage=None, include_divar=Fals
                           (name == "شیپور" and include_sheypoor)}
     offers, errors, offline, failed, found_in = [], {}, set(), {}, set()
     blocked = set()  # فروشگاه‌هایی که اتصال را قطع یا رد کرده‌اند (نشانه فیلترشکن)
-    jobs_to_run = []
-    for core, _ in queries:
-        if search_kind == "real_estate":
-            targets = city_targets or [("", None)]
-            for city_label, city_slug in targets:
-                city_query = f"{core} {city_label}".strip() if city_label and not city_slug else core
-                for name, fn in active_sources.items():
-                    jobs_to_run.append((name, fn, city_query, city_slug, city_label))
-        else:
-            for name, fn in active_sources.items():
-                jobs_to_run.append((name, fn, core, city or None, ""))
+    jobs_to_run = [(name, fn, core, city or None, "") for core, _ in queries for name, fn in active_sources.items()]
     with ThreadPoolExecutor(max_workers=max(1, min(12, len(jobs_to_run)))) as pool:
         futures = []
-        for name, fn, query_text, city_filter, requested_city_label in jobs_to_run:
+        for name, fn, query_text, city_filter, _ in jobs_to_run:
             if name in ("دیوار", "شیپور"):
                 future = pool.submit(fn, query_text, city=city_filter)
             else:
                 future = pool.submit(fn, query_text)
-            futures.append((name, future, requested_city_label, city_filter))
-        for name, job, requested_city_label, requested_city_slug in futures:
+            futures.append((name, future))
+        for name, job in futures:
             try:
                 found = job.result()
-                if search_kind == "real_estate" and requested_city_label:
-                    found = [item for item in found if _city_location_matches(
-                        item.get("location"), requested_city_label, requested_city_slug)]
                 offers += found
                 if found:
                     found_in.add(name)
@@ -1146,9 +1229,6 @@ def search(description, mode="name", use_ai=True, stage=None, include_divar=Fals
             o["vehicle_model"] = o["vehicle_model"] or vehicle_model or None
         if o["category"] in categories.VEHICLE_PART_TYPES:
             o["vehicle_part"] = o["category"]
-        if search_kind == "real_estate":
-            o["transaction_type"], o["property_type"] = categories.real_estate_details(o["title"])
-            o["selected_city"] = city
         if not o["image"] and o["source"] == "ترب ← فروشگاه" and best:
             o["image"] = best["image"]
     ai_note = None
@@ -1171,22 +1251,7 @@ def search(description, mode="name", use_ai=True, stage=None, include_divar=Fals
              "شیپور": f"https://www.sheypoor.com/s/iran?q={q}",
              "دیوار": f"https://divar.ir/?q={q}",
              "اسنپ‌شاپ (از گوگل)": f"https://www.google.com/search?q={q}+site%3Asnappshop.ir"}
-    if search_kind == "real_estate":
-        links = {
-            "دیوار (از گوگل)": f"https://www.google.com/search?q={q}+site%3Adivar.ir",
-            "شیپور": f"https://www.sheypoor.com/s/iran?q={q}",
-            "کیلید (از گوگل)": f"https://www.google.com/search?q={q}+site%3Akilid.com",
-            "ملک‌رادار (از گوگل)": f"https://www.google.com/search?q={q}+site%3Amelkradar.com",
-            "ایران‌فایل (از گوگل)": f"https://www.google.com/search?q={q}+site%3Airanfile.ir",
-        }
-    elif search_kind == "vehicle" or (search_kind == "product" and vehicle_part == "خودرو"):
-        links = {
-            "دیوار": f"https://divar.ir/?q={q}", "شیپور": f"https://www.sheypoor.com/s/iran?q={q}",
-            "باما (از گوگل)": f"https://www.google.com/search?q={q}+site%3Abama.ir",
-            "خودرو۴۵ (از گوگل)": f"https://www.google.com/search?q={q}+site%3Akhodro45.com",
-            "کارنامه (از گوگل)": f"https://www.google.com/search?q={q}+site%3Akarnama.ir",
-        }
-    elif search_kind == "vehicle_parts" or (search_kind == "product" and vehicle_part and vehicle_part != "خودرو"):
+    if search_kind == "vehicle_parts" or (search_kind == "product" and vehicle_part and vehicle_part != "خودرو"):
         links = {
             "دیوار": f"https://divar.ir/?q={q}", "شیپور": f"https://www.sheypoor.com/s/iran?q={q}",
             "ترب": f"https://torob.com/search/?query={q}",
