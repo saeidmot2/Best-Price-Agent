@@ -907,8 +907,8 @@ class Test(unittest.TestCase):
     def test_divar_uses_public_category_page_without_api_key(self):
         row = sources.offer("دیوار", "آپارتمان ۸۰ متری", 3500000000,
                             "https://divar.ir/v/abc12345", location="babol")
-        with mock.patch.dict("os.environ", {}, clear=True), \\
-             mock.patch.object(divar_public, "search", return_value=[row]) as public_search:
+        with (mock.patch.dict("os.environ", {}, clear=True),
+              mock.patch.object(divar_public, "search", return_value=[row]) as public_search):
             rows = sources.divar("خرید آپارتمان", city="babol", category="apartment-sell")
         public_search.assert_called_once_with("خرید آپارتمان", city="babol",
                                               category="apartment-sell")
