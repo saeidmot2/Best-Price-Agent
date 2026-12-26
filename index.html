@@ -71,42 +71,34 @@ dialog input,dialog select{background:var(--bg);margin-top:6px}
 </div>
 <p class="mut" style="margin:3px 2px 8px">برند و مدل برای تمام دسته‌ها قابل ورود است؛ اگر فهرست پیشنهادی کافی نبود، نام دلخواه را تایپ کنید.</p>
 
-<div class="card" id="special-search">
-<label>حوزه جستجو
-<select id="search-kind">
-<option value="product">کالا و محصولات</option>
-<option value="vehicle">خودرو</option>
-<option value="vehicle_parts">قطعات خودرو</option>
-<option value="real_estate">املاک</option>
-</select></label>
-<div id="real-estate-options" hidden>
-<div class="row">
-<label>نوع معامله<select id="property-transaction"><option value="خرید">خرید</option><option value="اجاره">اجاره / رهن</option></select></label>
-<label>نوع ملک<select id="property-type"><option>آپارتمان</option><option>زمین</option><option>ویلا</option><option>منزل ویلایی</option></select></label>
-</div>
-<label>شهر
-<select id="search-city">
-<option value="tehran">تهران</option><option value="mashhad">مشهد</option><option value="isfahan">اصفهان</option><option value="karaj">کرج</option><option value="shiraz">شیراز</option><option value="tabriz">تبریز</option><option value="qom">قم</option><option value="ahvaz">اهواز</option><option value="kermanshah">کرمانشاه</option><option value="urmia">ارومیه</option><option value="rasht">رشت</option><option value="zahedan">زاهدان</option><option value="kerman">کرمان</option><option value="yazd">یزد</option><option value="arak">اراک</option><option value="bandar-abbas">بندرعباس</option><option value="sanandaj">سنندج</option><option value="hamedan">همدان</option><option value="sari">ساری</option><option value="gorgan">گرگان</option><option value="birjand">بیرجند</option><option value="bojnurd">بجنورد</option><option value="bushehr">بوشهر</option><option value="ilam">ایلام</option><option value="shahrekord">شهرکرد</option><option value="yasuj">یاسوج</option><option value="zanjan">زنجان</option><option value="qazvin">قزوین</option><option value="semnan">سمنان</option><option value="khorramabad">خرم‌آباد</option><option value="ardabil">اردبیل</option>
-</select></label>
-</div>
-<div id="vehicle-options" hidden>
-<div class="row">
-<label>برند خودرو<select id="vehicle-make"><option value="">همه برندها</option><option>پژو</option><option>سمند</option><option>پراید</option><option>بنز</option><option>رنو</option><option>تویوتا</option><option>کیا</option><option>هیوندای</option><option>نیسان</option><option>بی ام و</option><option>مزدا</option><option>هوندا</option><option>سوزوکی</option><option>چری</option><option>ام وی ام</option><option>جک</option><option>کی ام سی</option><option>هایما</option><option>فیدلیتی</option><option>دیگنیتی</option><option>لاماری</option><option>دنا</option><option>تیبا</option><option>کوییک</option><option>شاهین</option><option>تارا</option><option>رانا</option><option>ساینا</option></select></label>
-<label id="vehicle-model-wrap">مدل خودرو<select id="vehicle-model"><option value="">همه مدل‌ها</option></select></label>
-</div>
-<div id="vehicle-part-wrap" hidden>
-<label>گروه قطعه<select id="vehicle-part"><option value="">همه قطعات</option><option>قطعات موتور و گیربکس</option><option>قطعات بدنه خودرو</option><option>قطعات جلوبندی و تعلیق</option><option>قطعات ترمز</option><option>قطعات برق و الکترونیک خودرو</option><option>لوازم مصرفی خودرو</option><option>لاستیک و رینگ خودرو</option><option>لوازم داخلی خودرو</option></select></label>
-<p class="mut">با انتخاب برند و مدل، جستجوی قطعه به همان خودرو محدود می‌شود.</p>
-</div>
-</div>
-<p class="mut">در جستجوی املاک و خودرو، دیوار و شیپور به‌صورت خودکار در اولویت قرار می‌گیرند.</p>
-</div>
-
 <div class="search-source-options" aria-label="منابع جستجوی آگهی">
 <label><input type="checkbox" id="search-divar" style="width:auto"> جستجو در دیوار</label>
 <label><input type="checkbox" id="search-sheypoor" style="width:auto"> جستجو در شیپور</label>
 </div>
 <details class="card" id="filters"><summary>🔎 فیلترها</summary>
+<div class="card" id="special-search">
+<strong>حوزه جستجو</strong>
+<div role="group" aria-label="انتخاب حوزه جستجو" style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:8px 0">
+<label><input type="checkbox" class="scope-choice" id="scope-product" checked style="width:auto"> کالا و محصولات</label>
+<label><input type="checkbox" class="scope-choice" id="scope-vehicle" style="width:auto"> خودرو</label>
+<label><input type="checkbox" class="scope-choice" id="scope-vehicle-parts" style="width:auto"> قطعات خودرو</label>
+<label><input type="checkbox" class="scope-choice" id="scope-real-estate" style="width:auto"> املاک</label>
+</div>
+<select id="search-kind" hidden aria-hidden="true"><option value="product">کالا و محصولات</option><option value="vehicle">خودرو</option><option value="vehicle_parts">قطعات خودرو</option><option value="real_estate">املاک</option></select>
+<div id="product-options"><label>دسته کالا<select id="product-category">
+<option value="">همه کالاها</option><option>موبایل</option><option>لوازم جانبی موبایل</option><option>لپ تاپ و کامپیوتر</option><option>قطعات کامپیوتر</option><option>صوتی و تصویری</option><option>لوازم خانگی برقی</option><option>خانه و آشپزخانه</option><option>ابزار و تجهیزات</option><option>ابزار برقی</option><option>ابزار شارژی</option><option>پوشاک</option><option>کفش</option><option>زیبایی و بهداشت</option><option>عطر و ادکلن</option><option>سلامت و پزشکی</option><option>ورزش و سفر</option><option>کتاب و لوازم تحریر</option>
+</select></label><p class="mut">اگر نام کالا خالی باشد، جستجو بر اساس دسته انتخاب‌شده انجام می‌شود؛ «همه کالاها» جستجوی عمومی کالا را اجرا می‌کند.</p></div>
+<div id="real-estate-options" hidden>
+<div class="row"><label>نوع معامله<select id="property-transaction"><option value="خرید">خرید</option><option value="اجاره">اجاره / رهن</option></select></label><label>نوع ملک<select id="property-type"><option>آپارتمان</option><option>زمین</option><option>ویلا</option><option>منزل ویلایی</option></select></label></div>
+<label>شهر<select id="search-city">
+<option value="tehran">تهران</option><option value="mashhad">مشهد</option><option value="isfahan">اصفهان</option><option value="karaj">کرج</option><option value="shiraz">شیراز</option><option value="tabriz">تبریز</option><option value="qom">قم</option><option value="ahvaz">اهواز</option><option value="kermanshah">کرمانشاه</option><option value="urmia">ارومیه</option><option value="rasht">رشت</option><option value="zahedan">زاهدان</option><option value="kerman">کرمان</option><option value="yazd">یزد</option><option value="arak">اراک</option><option value="bandar-abbas">بندرعباس</option><option value="sanandaj">سنندج</option><option value="hamedan">همدان</option><option value="sari">ساری</option><option value="gorgan">گرگان</option><option value="birjand">بیرجند</option><option value="bojnurd">بجنورد</option><option value="bushehr">بوشهر</option><option value="ilam">ایلام</option><option value="shahrekord">شهرکرد</option><option value="yasuj">یاسوج</option><option value="zanjan">زنجان</option><option value="qazvin">قزوین</option><option value="semnan">سمنان</option><option value="khorramabad">خرم‌آباد</option><option value="ardabil">اردبیل</option>
+</select></label></div>
+<div id="vehicle-options" hidden><div class="row">
+<label>برند خودرو<select id="vehicle-make"><option value="">همه برندها</option><option>پژو</option><option>سمند</option><option>پراید</option><option>بنز</option><option>رنو</option><option>تویوتا</option><option>کیا</option><option>هیوندای</option><option>نیسان</option><option>بی ام و</option><option>مزدا</option><option>هوندا</option><option>سوزوکی</option><option>چری</option><option>ام وی ام</option><option>جک</option><option>کی ام سی</option><option>هایما</option><option>فیدلیتی</option><option>دیگنیتی</option><option>لاماری</option><option>دنا</option><option>تیبا</option><option>کوییک</option><option>شاهین</option><option>تارا</option><option>رانا</option><option>ساینا</option></select></label>
+<label id="vehicle-model-wrap">مدل خودرو<select id="vehicle-model"><option value="">همه مدل‌ها</option></select></label></div>
+<div id="vehicle-part-wrap" hidden><label>گروه قطعه<select id="vehicle-part"><option value="">همه قطعات</option><option>قطعات موتور و گیربکس</option><option>قطعات بدنه خودرو</option><option>قطعات جلوبندی و تعلیق</option><option>قطعات ترمز</option><option>قطعات برق و الکترونیک خودرو</option><option>لوازم مصرفی خودرو</option><option>لاستیک و رینگ خودرو</option><option>لوازم داخلی خودرو</option></select></label></div></div>
+<p class="mut">با انتخاب هر حوزه، فقط زیرمجموعه‌های مرتبط نمایش داده می‌شوند. فیلترهای قیمت، برند، نوع آگهی و فروشگاه‌ها روی نتایج اعمال می‌شوند.</p></div>
+
 <details class="check-filter"><summary>نوع کالا <span id="category-count" class="mut"></span></summary>
 <input id="category-search" type="search" placeholder="جستجوی نوع کالا…" aria-label="جستجوی نوع کالا"><div id="categories" class="check-list"></div></details>
 <details class="check-filter"><summary>برند <span id="brand-count" class="mut"></span></summary>
@@ -228,6 +220,10 @@ $('q').addEventListener('input',fitQuery); fitQuery();
 let results = [], picked = new Set(), selectedModel = null;
 
 const $kind=$('search-kind'), $real=$('real-estate-options'), $vehicle=$('vehicle-options'), $partWrap=$('vehicle-part-wrap');
+const $product=$('product-options');
+const scopeInputs={product:$('scope-product'),vehicle:$('scope-vehicle'),vehicle_parts:$('scope-vehicle-parts'),real_estate:$('scope-real-estate')};
+function setSearchScope(kind){$kind.value=kind;for(const [name,input] of Object.entries(scopeInputs))input.checked=name===kind;updateSpecialSearch()}
+Object.entries(scopeInputs).forEach(([kind,input])=>input.addEventListener('change',()=>{if(input.checked)setSearchScope(kind);else if(!Object.values(scopeInputs).some(x=>x.checked))setSearchScope('product')}));
 const vehicleModels={
 "پژو":["206","207","405","پارس","پرشیا","2008","301","508","407","روآ","آردی"],
 "سمند":["LX","EF7","SE","سورن","سورن پلاس"],"بنز":["C200","C300","E200","E250","E300","S500","GLA","GLC","GLE","ML"],
@@ -247,7 +243,7 @@ const vehicleModels={
 };
 function updateSpecialSearch(){
   const k=$kind.value;
-  $real.hidden=k!=='real_estate';$vehicle.hidden=!(k==='vehicle'||k==='vehicle_parts');
+  $product.hidden=k!=='product';$real.hidden=k!=='real_estate';$vehicle.hidden=!(k==='vehicle'||k==='vehicle_parts');
   $partWrap.hidden=k!=='vehicle_parts';
   $('vehicle-model-wrap').hidden=!$('vehicle-make').value;
   const make=$('vehicle-make').value, model=$('vehicle-model'), selected=model.value;
@@ -549,7 +545,7 @@ $('provider-save').onclick=async()=>{
 };
 $('provider-refresh').onclick=async()=>{try{const r=await fetch('/api/providers');const d=await r.json();if(!d.active_id)throw new Error('ابتدا یک سرویس را فعال کنید');const x=await providerAction('/api/providers/models',d.active_id,true);$('provider-msg').textContent=x.models?.length?'مدل‌های موجود: '+x.models.join('، '):'فهرست مدل خالی بود'}catch(e){$('provider-msg').textContent='خطا: '+e.message}};
 for(const id of ['min','max','source','sort','clean']) $(id).oninput = render;
-$('reset').onclick = () => { pickedCategories.clear(); picked.clear(); $('category-search').value=$('brand-search').value=$('min').value=$('max').value=$('source').value=''; $('sort').value='cheap'; buildFilters(); render() };
+$('reset').onclick = () => { pickedCategories.clear(); picked.clear(); $('category-search').value=$('brand-search').value=$('min').value=$('max').value=$('source').value=''; $('product-category').value=''; $('sort').value='cheap'; buildFilters(); render() };
 
 async function runSearch(q, stage=null, searchOptions={}){
   if(!q && !searchOptions.search_kind) return;
@@ -693,17 +689,17 @@ btn.onclick = () => {
   const baseQuery=$('q').value.trim();
   const queryBrand=$('query-brand').value.trim();
   const queryModel=$('query-model').value.trim();
-  const q=[baseQuery,queryBrand,queryModel].filter(Boolean).join(' ').trim();
   const searchKind=$('search-kind').value;
+  const scopeFallback=searchKind==='product'?($('product-category').value||((queryBrand||queryModel)?'':'کالا')):searchKind==='vehicle'?'خودرو':searchKind==='vehicle_parts'?'قطعات خودرو':'';
+  const q=[baseQuery||scopeFallback,queryBrand,queryModel].filter(Boolean).join(' ').trim();
   const options={search_kind:searchKind,city:$('search-city').value,transaction_type:$('property-transaction').value,
     property_type:$('property-type').value,vehicle_make:$('vehicle-make').value,vehicle_model:$('vehicle-model').value,
     vehicle_part:$('vehicle-part').value};
-  if(!q && searchKind==='product') return;
   const normalized=baseQuery.trim().toLowerCase().replace(/\s+/g,' ');
   const categoryWords=['تلویزیون','tv','television','phone','mobile','mobile phone','iphone','آیفون','smart phone','laptop','notebook','headphones','earbuds','smartwatch','لباسشویی','ماشین لباسشویی','ماشین رختشویی','washing machine','washer','ظرفشویی','ماشین ظرفشویی','dishwasher','گوشی','گوشی موبایل','موبایل','تلفن همراه','اسمارت فون','smartphone','تلفن ثابت','تلفن بی سیم','تلفن بی‌سیم','تلفن ویپ','تلفن تحت شبکه','لپتاپ','لپ تاپ','لپ‌تاپ','پاوربانک','پاور بانک','یخچال','یخچال فریزر','جاروبرقی','هدفون','هندزفری','اسپیکر','ساعت هوشمند','تبلت','مانیتور','دوربین','کفش','کتانی','کفش ورزشی','کفش چرم','کفش چرمی','لباس','پوشاک','لباس مردانه','لباس زنانه','پوشاک مردانه','پوشاک زنانه','لباس ورزشی','دریل','مینی فرز','فرز','ابزار برقی','اره','کارواش','کولر','کولر گازی','اسپلیت','پکیج','رادیاتور','آبگرمکن','بخاری','فریزر','مودم','روتر','کیبورد','ماوس','شارژر','تلفن','مایکروویو','قهوه‌ساز','ریش‌تراش','کنسول بازی','پرینتر','اسکنر','وبکم','پردازنده','کارت گرافیک','مادربرد','خودرو','دوچرخه','لوازم خانگی','قطعات کامپیوتر','سلامت و پزشکی','تجهیزات پزشکی','لوازم شخصی برقی','عطر و ادکلن','مراقبت و زیبایی مو','لباس مردانه','لباس زنانه','اکسسوری مردانه','اکسسوری زنانه','عینک','کیف زنانه','کیف مردانه','کت و شلوار','شلوار','پیراهن','ابزار برقی','ابزار شارژی','دریل شارژی','پیچ گوشتی شارژی','اره شارژی','مینی فرز شارژی','عینک آفتابی','فشارسنج','تب سنج','سشوار','اتو مو','عطر','ادکلن'];
   const hasCategoryWord=categoryWords.some(word=>normalized===word || normalized.startsWith(word+' ') || normalized.endsWith(' '+word) || normalized.includes(' '+word+' '));
   const hasBrandAndCategory=hasCategoryWord && q.split(/\s+/).length>1;
-  const stage=$('mode').checked?'desc':(categoryWords.includes(normalized)||q.split(/\s+/).length===1||hasBrandAndCategory?'category':null);
+  const stage=$('mode').checked?'desc':(baseQuery && (categoryWords.includes(normalized)||q.split(/\s+/).length===1||hasBrandAndCategory)?'category':null);
   runSearch(q,searchKind==='product'?stage:null,options);
 };
 </script>
