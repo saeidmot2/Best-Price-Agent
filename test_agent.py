@@ -263,6 +263,22 @@ class Test(unittest.TestCase):
             with self.subTest(title=title):
                 self.assertEqual(categories.category_of(title), expected)
 
+
+    def test_category_tree_separates_overlapping_domains_and_excludes_estate_transactions(self):
+        self.assertIn("پوشاک و مد", categories.CATEGORY_TREE)
+        self.assertIn("مراقبت و زیبایی مو", categories.CATEGORY_TREE["زیبایی و مراقبت شخصی"])
+        self.assertIn("سلامت و پزشکی", categories.CATEGORY_TREE["سلامت و پزشکی"])
+        self.assertNotIn("املاک - خرید", categories.CATEGORIES)
+        self.assertNotIn("املاک - اجاره", categories.CATEGORIES)
+        self.assertEqual(categories.category_of("شامپو ضدریزش مو"), "مراقبت و زیبایی مو")
+        self.assertEqual(categories.category_of("کرم ضد آفتاب صورت"), "زیبایی و بهداشت")
+        self.assertEqual(categories.category_of("فشارسنج دیجیتال امرن"), "سلامت و پزشکی")
+        self.assertEqual(categories.category_of("کت و شلوار مردانه"), "کت و شلوار")
+        self.assertEqual(categories.category_of("پیراهن زنانه"), "پیراهن")
+        self.assertEqual(categories.category_of("کفش مردانه"), "کفش")
+        self.assertEqual(categories.category_of("کمربند مردانه"), "اکسسوری مردانه")
+        self.assertEqual(categories.category_of("گوشواره زنانه"), "اکسسوری زنانه")
+
     def test_iranian_vehicle_makes_and_models(self):
         cases = (
             ("پژو 206 تیپ 2", ("پژو", "206")),
