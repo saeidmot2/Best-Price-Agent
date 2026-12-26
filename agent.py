@@ -962,6 +962,10 @@ def search(description, mode="name", use_ai=True, stage=None, include_divar=Fals
         description = " ".join(x for x in (vehicle_part, vehicle_make, vehicle_model, description) if x).strip()
         include_divar = include_sheypoor = True
         by_need = True  # قطعات ممکن است بدون درج شماره مدل خودرو در عنوان آگهی شوند.
+    elif search_kind == "product" and (vehicle_make or vehicle_model or vehicle_part):
+        description = " ".join(x for x in (vehicle_part, vehicle_make, vehicle_model, description) if x).strip()
+        include_divar = include_sheypoor = True
+        by_need = bool(vehicle_part and vehicle_part != "خودرو")
     # جستجوی دسته‌محور: ابتدا برندهای مطرح آن دسته را به کاربر نشان بده.
     normalized_category = " ".join(description.translate(FA).lower().replace("\\u200c", " ").split()).strip(" ،,.-")
     category_aliases = {
@@ -1100,7 +1104,7 @@ def search(description, mode="name", use_ai=True, stage=None, include_divar=Fals
         o["model"] = model_of(o["title"])
         o["category"] = categories.category_of(o["title"], o["price"])
         o["vehicle_make"], o["vehicle_model"] = categories.vehicle_details(o["title"])
-        if search_kind in ("vehicle", "vehicle_parts"):
+        if search_kind in ("vehicle", "vehicle_parts") or vehicle_make or vehicle_model:
             o["vehicle_make"] = o["vehicle_make"] or vehicle_make or None
             o["vehicle_model"] = o["vehicle_model"] or vehicle_model or None
         if o["category"] in categories.VEHICLE_PART_TYPES:
@@ -1138,14 +1142,14 @@ def search(description, mode="name", use_ai=True, stage=None, include_divar=Fals
             "ملک‌رادار (از گوگل)": f"https://www.google.com/search?q={q}+site%3Amelkradar.com",
             "ایران‌فایل (از گوگل)": f"https://www.google.com/search?q={q}+site%3Airanfile.ir",
         }
-    elif search_kind == "vehicle":
+    elif search_kind == "vehicle" or (search_kind == "product" and vehicle_part == "خودرو"):
         links = {
             "دیوار": f"https://divar.ir/?q={q}", "شیپور": f"https://www.sheypoor.com/s/iran?q={q}",
             "باما (از گوگل)": f"https://www.google.com/search?q={q}+site%3Abama.ir",
             "خودرو۴۵ (از گوگل)": f"https://www.google.com/search?q={q}+site%3Akhodro45.com",
             "کارنامه (از گوگل)": f"https://www.google.com/search?q={q}+site%3Akarnama.ir",
         }
-    elif search_kind == "vehicle_parts":
+    elif search_kind == "vehicle_parts" or (search_kind == "product" and vehicle_part and vehicle_part != "خودرو"):
         links = {
             "دیوار": f"https://divar.ir/?q={q}", "شیپور": f"https://www.sheypoor.com/s/iran?q={q}",
             "ترب": f"https://torob.com/search/?query={q}",
