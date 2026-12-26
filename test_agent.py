@@ -465,9 +465,12 @@ class Test(unittest.TestCase):
                 with self.assertRaises(ValueError):
                     providers.save({"id": saved["id"], "name": "a", "base_url": "https://two.example/v1", "model": "m"})
 
-    def test_description_mode_is_sent_by_the_page(self):
+    def test_product_search_uses_name_mode_only(self):
         page = Path(__file__).with_name("index.html").read_text(encoding="utf-8")
-        self.assertIn("mode:stage==='desc'?'desc':'name'", page)
+        self.assertIn("mode:'name'", page)
+        self.assertNotIn('id="mode"', page)
+        self.assertNotIn("شرح کالا", page)
+        self.assertNotIn("$('mode')", page)
 
     def test_single_non_brand_word_still_searches_products(self):
         with mock.patch.dict(sources.SOURCES, {}, clear=True):
