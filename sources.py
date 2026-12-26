@@ -327,7 +327,7 @@ def divar(q, city=None, category=None, query=None):
         rows = divar_public.search(q, city=city, category=category)
         if rows is None:
             raise RuntimeError(
-                "برای این دسته هنوز استخراج عمومی دیوار فعال نیست؛ "
+                "برای این دسته استخراج عمومی دیوار فعال نیست و DIVAR_API_KEY با مجوز SEARCH_POST هم تنظیم نشده است؛ "
                 "می‌توان از کلید کنار با مجوز SEARCH_POST استفاده کرد."
             )
         return rows
