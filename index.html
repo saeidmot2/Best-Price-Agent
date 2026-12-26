@@ -68,7 +68,7 @@ dialog input,dialog select{background:var(--bg);margin-top:6px}
 <label>برند (اختیاری)<input id="query-brand" type="search" dir="auto" autocomplete="off" placeholder="مثلاً: اخوان، بوش، شیرآلات شودر"></label>
 <label>مدل / سری (اختیاری)<input id="query-model" type="search" dir="auto" autocomplete="off" placeholder="مثلاً: H30 یا سری آوا"></label>
 </div>
-<p class="mut" style="margin:3px 2px 8px">برند و مدل برای تمام دسته‌ها قابل ورود است؛ اگر فهرست پیشنهادی کافی نبود، نام دلخواه را تایپ کنید.</p>
+<p id="universal-product-help" class="mut" style="margin:3px 2px 8px">برند و مدل برای تمام دسته‌ها قابل ورود است؛ اگر فهرست پیشنهادی کافی نبود، نام دلخواه را تایپ کنید.</p>
 
 <div class="search-source-options" aria-label="منابع جستجوی آگهی">
 <label><input type="checkbox" id="search-divar" style="width:auto"> جستجو در دیوار</label>
@@ -306,6 +306,8 @@ function updateSpecialSearch(){
   $kind.value=realEstate?'real_estate':'product';
   $product.hidden=realEstate;$real.hidden=!realEstate;
   $vehicle.hidden=realEstate||!vehicleGroup;
+  $('universal-product-identifiers').hidden=realEstate||vehicleGroup;
+  $('universal-product-help').hidden=realEstate||vehicleGroup;
   $('generic-product-filters').hidden=realEstate||vehicleGroup;
   $('generic-product-price').hidden=realEstate||vehicleGroup;
   $('vehicle-model-wrap').hidden=!$('vehicle-make').value;
@@ -384,21 +386,22 @@ function rangePass(value,minId,maxId){
   return (!min&&!max)||(value!==null&&value!==undefined&&(!min||value>=min)&&(!max||value<=max));
 }
 function metricValue(offer,kind){
-  const text=[offer.title,offer.description,offer.status].filter(Boolean).join(' ').replace(/[۰-۹٠-٩]/g,d=>String('۰۱۲۳۴۵۶۷۸۹'.indexOf(d)%10));
+  const text=[offer.title,offer.description,offer.status].filter(Boolean).join(' ').replace(/[۰-۹٠-٩]/g,d=>String(d.charCodeAt(0)-(d>='٠'?1632:1776)));
   let match;
   if(kind==='area'){
-    const values=[...text.matchAll(/(\\d{2,4})\\s*(?:متر\\s*مربع|مترمربع|متر|متری)/g)].map(x=>Number(x[1]));
+    const values=[...text.matchAll(/(\d{2,4})\s*(?:متر\s*مربع|مترمربع|متر|متری)/g)].map(x=>Number(x[1]));
     return values.length?values[0]:null;
   }
   if(kind==='year'){
-    match=text.match(/(?:سال\\s*ساخت|ساخت|مدل|سال)\\s*[:：-]?\\s*((?:13|14|19|20)\\d{2})/);
-    if(!match)match=text.match(/\\b((?:13|14)\\d{2})\\b/);
+    match=text.match(/(?:سال\s*ساخت|ساخت|مدل|سال)\s*[:：-]?\s*((?:13|14|19|20)\d{2})/);
+    if(!match)match=text.match(/\b((?:13|14)\d{2})\b/);
     return match?Number(match[1]):null;
   }
   if(kind==='km'){
-    match=text.match(/(?:کارکرد|کیلومتر|km)\\s*[:：-]?\\s*([\\d,٬،.]+)\\s*(هزار)?/i);
+    match=text.match(/(?:کارکرد|کیلومتر|km)\s*[:：-]?\s*([\d,٬،.]+)\s*(هزار)?|([\d,٬،.]+)\s*(هزار)?\s*(?:کیلومتر|km)/i);
     if(!match)return null;
-    const value=Number(match[1].replace(/[,٬،.]/g,''))*(match[2]?1000:1);
+    const raw=match[1]||match[3], thousands=match[2]||match[4];
+    const value=Number(raw.replace(/[,٬،.]/g,''))*(thousands?1000:1);
     return Number.isFinite(value)?value:null;
   }
   return null;
@@ -408,8 +411,9 @@ function render(){
   const vehicle=!estate&&$('product-main-category').value==='خودرو و حمل‌ونقل';
   const priceMin=estate?'property-min-price':vehicle?'vehicle-min-price':'min';
   const priceMax=estate?'property-max-price':vehicle?'vehicle-max-price':'max';
+  const genericFilters=!estate&&!vehicle;
   const src = $('source').value, sort = $('sort').value;
-  const found = results.filter(o => (!pickedCategories.size || pickedCategories.has(o.category||'سایر')) && (!picked.size || picked.has(o.brand||'سایر')) && (!selectedModel || selectedModel === ( (o.brand||'سایر')+'|'+(o.model||'') )) && rangePass(o.price,priceMin,priceMax)
+  const found = results.filter(o => (!genericFilters||!pickedCategories.size || pickedCategories.has(o.category||'سایر')) && (!genericFilters||!picked.size || picked.has(o.brand||'سایر')) && (!genericFilters||!selectedModel || selectedModel === ( (o.brand||'سایر')+'|'+(o.model||'') )) && rangePass(o.price,priceMin,priceMax)
     && (!estate||rangePass(metricValue(o,'area'),'property-min-area','property-max-area'))
     && (!estate||rangePass(metricValue(o,'year'),'property-min-year','property-max-year'))
     && (!vehicle||rangePass(metricValue(o,'year'),'vehicle-min-year','vehicle-max-year'))
