@@ -296,10 +296,12 @@ function updateSpecialSearch(){
   const realEstate=$('scope-real-estate').checked;
   const selectedCategory=$('product-category').value;
   const parts=['قطعات و لوازم خودرو','قطعات موتور و گیربکس','قطعات بدنه خودرو','قطعات جلوبندی و تعلیق','قطعات ترمز','قطعات برق و الکترونیک خودرو','لوازم مصرفی خودرو','لاستیک و رینگ خودرو','لوازم داخلی خودرو'];
-  const k=realEstate?'real_estate':selectedCategory==='خودرو'?'vehicle':parts.includes(selectedCategory)?'vehicle_parts':'product';
+  const vehicleGroup=$('product-main-category').value==='خودرو و حمل‌ونقل';
+  const k=realEstate?'real_estate':(selectedCategory==='خودرو'||(vehicleGroup&&!selectedCategory))?'vehicle':parts.includes(selectedCategory)?'vehicle_parts':'product';
   $kind.value=k;
   $product.hidden=realEstate;$real.hidden=!realEstate;$vehicle.hidden=realEstate||!(k==='vehicle'||k==='vehicle_parts');
-  $partWrap.hidden=k!=='vehicle_parts';
+  $partWrap.hidden=true;
+  const partSelect=$('vehicle-part');if([...partSelect.options].some(option=>option.value===selectedCategory))partSelect.value=selectedCategory;else partSelect.value='';
   $('vehicle-model-wrap').hidden=!$('vehicle-make').value;
   const make=$('vehicle-make').value, model=$('vehicle-model'), selected=model.value;
   model.replaceChildren(new Option('همه مدل‌ها',''));
