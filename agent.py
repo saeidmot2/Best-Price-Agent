@@ -1085,6 +1085,17 @@ def search(description, mode="name", use_ai=True, stage=None, include_divar=Fals
              "شیپور": (f"https://www.sheypoor.com/s/{urllib.parse.quote(city)}?q={q}" if search_kind == "real_estate" and city else f"https://www.sheypoor.com/s/iran?q={q}"),
              "دیوار": (f"https://divar.ir/s/{urllib.parse.quote(city)}/real-estate?q={q}" if search_kind == "real_estate" and city else f"https://divar.ir/?q={q}"),
              "اسنپ‌شاپ (از گوگل)": f"https://www.google.com/search?q={q}+site%3Asnappshop.ir"}
+    if search_kind == "real_estate":
+        links.update({
+            "کیلید": f"https://kilid.com/search?query={q}",
+            "ملک‌رادار": f"https://melkradar.com/search?query={q}",
+            "ایران‌فایل (از گوگل)": f"https://www.google.com/search?q={q}+site%3Airanfile.ir",
+        })
+    elif search_kind in ("vehicle", "vehicle_parts"):
+        links.update({
+            "باما": f"https://bama.ir/car?query={q}",
+            "خودرو۴۵ (از گوگل)": f"https://www.google.com/search?q={q}+site%3Akhodro45.com",
+        })
     return {"query": query, "results": results, "ai_note": ai_note, "errors": errors, "links": links,
             "offline": len(offline) == len(active_sources),
             # هیچ فروشگاهی داده نداده و دست‌کم نیمی از آن‌ها اتصال را نپذیرفته‌اند
