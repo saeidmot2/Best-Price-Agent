@@ -314,16 +314,26 @@ def _walk_dicts(node):
             yield from _walk_dicts(value)
 
 
-def divar(q, city=None):
-    """Search Divar through official Kenar API when DIVAR_API_KEY is configured."""
+def divar(q, city=None, category=None, query=None):
+    """Search Divar through the official Kenar Finder v2 API.
+
+    For vehicle/property searches use the documented category/city/query schema.
+    Keep query_text as a compatibility path for older free-text product searches.
+    """
     api_key = os.getenv("DIVAR_API_KEY", "").strip()
     if not api_key:
         raise RuntimeError("برای جستجوی خودکار دیوار، متغیر محیطی DIVAR_API_KEY تنظیم نشده است.")
     url = "https://open-api.divar.ir/v2/open-platform/finder/post"
     city_slug = (city or os.getenv("DIVAR_CITY", "")).strip().lower()
-    body = {"query_text": q[:128]}
+    body = {}
+    if category:
+        body["category"] = str(category)
     if city_slug:
         body["city"] = city_slug
+    if query:
+        body["query"] = query
+    if not category and not query:
+        body["query_text"] = q[:128]
     req = urllib.request.Request(
         url, data=json.dumps(body, ensure_ascii=False).encode("utf-8"), method="POST",
         headers={"User-Agent": UA, "Accept": "application/json",
