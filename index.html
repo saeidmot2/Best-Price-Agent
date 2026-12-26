@@ -210,7 +210,8 @@ function card(o){
   }
   if(o.unregistered) body.append(el('span','بدون رجیستری','unreg-badge'));
   if(o.suspicious) body.append(el('span','مشکوک','suspicious-badge'));
-  if(o.needs_review) body.append(el('span','قابل بررسی بیشتر','review-badge'), el('div','قیمت مبنا: '+fa(o.review_base)+' تومان','mut'));
+  if(o.needs_review) body.append(el('span','قابل بررسی بیشتر','review-badge'));
+  if((o.needs_review||o.suspicious) && o.review_base) body.append(el('div','قیمت مبنا: '+fa(o.review_base)+' تومان','mut'));
   if(o.approx) body.append(el('div','نتیجه تقریبی؛ مدل را بررسی کنید.','mut'));
   body.append(link('مشاهده و خرید ←',o.url)); c.append(body);
   c.dataset.offerTitle=o.title||''; c.dataset.offerUrl=o.url||'';

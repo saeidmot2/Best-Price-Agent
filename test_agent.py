@@ -264,6 +264,13 @@ class Test(unittest.TestCase):
         labelled = sorted(o["price"] // 1000000 for o in ranked if o["needs_review"])
         self.assertEqual(labelled, [15, 16, 17])
 
+    def test_suspicious_offers_show_the_base_price(self):
+        rows = [sources.offer("x", "گوشی سامسونگ Galaxy S25", p, f"https://e/{p}")
+                for p in (90000000, 92000000, 94000000, 9000000)]
+        ranked = agent.rank(agent.search_query_variants("s25"), rows)
+        low = next(o for o in ranked if o["suspicious"])
+        self.assertEqual(low["review_base"], 92000000)
+
     def test_ambiguous_brand_names_need_context(self):
         for text in ("میله پرده", "کیف دل آرا", "ساعت دیواری بست فلزی"):
             self.assertIsNone(agent.brand_in_text(text), text)

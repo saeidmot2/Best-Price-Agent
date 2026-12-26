@@ -543,6 +543,21 @@ def mark_needs_review(offers):
                 o["review_base"] = base
 
 
+def add_base_price_to_suspicious(offers):
+    """قیمت مبنای آگهی مشکوک: میانه آگهی‌های سالم و نوِ همان مدل، وگرنه همان نوع کالا."""
+    healthy = [o for o in offers if not (o.get("suspicious") or o.get("used") or _INSTALLMENT.search(
+        " ".join(str(o.get(k) or "") for k in ("title", "description", "status"))))]
+    for o in offers:
+        if not o.get("suspicious"):
+            continue
+        signature = _model_signature(model_of(o["title"]))
+        category = categories.category_of(o["title"])
+        same = [p["price"] for p in healthy if signature and _model_signature(model_of(p["title"])) == signature]
+        same = same or [p["price"] for p in healthy if categories.category_of(p["title"]) == category]
+        if same:
+            o["review_base"] = int(statistics.median(same))
+
+
 def rank(queries, offers, limit=80, by_need=False):
     # نشانه‌های صریح تقلب، مستقل از قیمت، از مقایسه حذف می‌شوند.
     offers = [o for o in offers if not (
@@ -630,6 +645,8 @@ def rank(queries, offers, limit=80, by_need=False):
         o["suspicious_reason"] = "؛ ".join(o["suspicious_reasons"])
     if not by_need and not is_phone_query(queries[0][0]):
         mark_needs_review(good)
+    if not by_need:
+        add_base_price_to_suspicious(good)
     return sorted(good, key=lambda o: (-o["score"], o["suspicious"], o["price"]) if by_need
                   else (o["suspicious"], o["price"]))[:limit]
 
