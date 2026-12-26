@@ -870,7 +870,7 @@ def discover_category(brand, category, include_divar=False, include_sheypoor=Fal
                 item["image"] = category_image
             picks.append(item)
     return {"query": query, "category": category, "brand": brand, "model_choices": picks,
-            "results": [], "links": market.get("links", {})}
+            "results": [], "links": market.get("links", {}), "vpn_warning": market.get("vpn_warning", False)}
 
 def _is_bare_query(text, category_aliases):
     """آیا عبارت فقط از نام دسته و برند تشکیل شده است (بدون مدل یا ویژگی)؟"""
@@ -955,6 +955,7 @@ def search(description, mode="name", use_ai=True, stage=None, include_divar=Fals
                       (name == "دیوار" and include_divar) or
                       (name == "شیپور" and include_sheypoor)}
     offers, errors, offline, failed, found_in = [], {}, set(), {}, set()
+    blocked = set()  # فروشگاه‌هایی که اتصال را قطع یا رد کرده‌اند (نشانه فیلترشکن)
     with ThreadPoolExecutor(max_workers=max(1, min(9, len(active_sources) * len(queries)))) as pool:
         # با هسته نام جستجو می‌شود تا ویژگی‌ها نتیجه را صفر نکنند
         jobs = [(name, pool.submit(fn, core)) for core, _ in queries for name, fn in active_sources.items()]
@@ -967,6 +968,9 @@ def search(description, mode="name", use_ai=True, stage=None, include_divar=Fals
             except Exception as e:
                 if isinstance(e, OSError) and not hasattr(e, "code"):
                     offline.add(name)
+                if (isinstance(e, OSError) and getattr(e, "code", None) in (None, 403, 451)) \
+                        or isinstance(e, json.JSONDecodeError):  # صفحه مسدودسازی به‌جای داده
+                    blocked.add(name)
                 failed[name] = f"{type(e).__name__}: {e}"[:150]
     for name in active_sources:
         if name not in found_in:
@@ -1020,6 +1024,8 @@ def search(description, mode="name", use_ai=True, stage=None, include_divar=Fals
              "اسنپ‌شاپ (از گوگل)": f"https://www.google.com/search?q={q}+site%3Asnappshop.ir"}
     return {"query": query, "results": results, "ai_note": ai_note, "errors": errors, "links": links,
             "offline": len(offline) == len(active_sources),
+            # هیچ فروشگاهی داده نداده و دست‌کم نیمی از آن‌ها اتصال را نپذیرفته‌اند
+            "vpn_warning": not found_in and bool(blocked) and len(blocked) * 2 >= len(active_sources),
             "suggestions": phrases if by_need else [],
             "requested_brand": requested_brand,
             "model_suggestions": model_suggestions,

@@ -44,6 +44,7 @@ dialog input,dialog select{background:var(--bg);margin-top:6px}
 .chip{width:auto;margin:4px;padding:2px 12px;background:var(--card);color:var(--fg);border:1px solid var(--border)}
 .chip.on{background:var(--ac);color:var(--btn-fg);border-color:var(--ac)}
 #reset{display:block;width:auto;min-height:0;margin:6px auto 0;padding:3px 12px;font-size:.82em;background:var(--card);color:var(--fg);border:1px solid var(--border)}
+.vpn-warning{background:#fef3c7;color:#92400e;border:2px solid #d97706;border-radius:10px;padding:10px 12px;margin:10px 0;font-weight:bold;line-height:1.8}
 .check-filter{margin:6px 0;border:1px solid var(--border);border-radius:10px;padding:6px 10px}.check-list{max-height:220px;overflow-y:auto;overscroll-behavior:contain}.check-list label{display:flex;align-items:center;gap:8px;padding:5px 0;margin:0}.check-list label[hidden]{display:none}.check-list input{width:auto;margin:0;flex:none}
 .tv-refinements{margin-top:12px;padding:12px}.filter-group{display:flex;flex-wrap:wrap;gap:2px;margin:3px 0 9px}.filter-actions{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}.model-choice.on{border-color:var(--ac);outline:1px solid var(--ac)}
 .item{display:flex;gap:12px;color:var(--fg)} .item>div{flex:1;min-width:0;color:var(--fg);overflow-wrap:anywhere} .item img{width:96px;height:96px;object-fit:contain;background:#fff;border-radius:8px;flex:none}
@@ -487,6 +488,10 @@ async function runSearch(q, stage=null){
     if(!response.ok) throw new Error('خطای سرور: '+response.status);
     const d=await response.json();
     out.replaceChildren(el('p','عبارت جستجو: '+(d.query||q),'mut'));
+    if(d.vpn_warning){
+      const warning=el('div','⚠️ فروشگاه‌ها اتصال را نپذیرفتند. اگر فیلترشکن (VPN) روشن است، آن را خاموش کنید یا برنامه را از آن خارج کنید و دوباره جستجو کنید. اگر خاموش است، اینترنت را بررسی کنید.','vpn-warning');
+      warning.setAttribute('role','alert'); out.append(warning);
+    }
 
     if(d.discovery_type==='brand'){
       const box=el('div',null,'card');
@@ -582,7 +587,7 @@ async function runSearch(q, stage=null){
       }
       out.append(box);
     }
-    if(!d.results.length) out.append(el('p', d.offline ? 'اتصال به هیچ فروشگاهی برقرار نشد (مشکل شبکه، نه اسم کالا). Termux را از فیلترشکن خارج کنید.' : 'نتیجه‌ای پیدا نشد.'));
+    if(!d.results.length && !d.vpn_warning) out.append(el('p','نتیجه‌ای پیدا نشد.'));
     results = d.results||[];
     buildFilters(); render();
     if(d.links && Object.keys(d.links).length){

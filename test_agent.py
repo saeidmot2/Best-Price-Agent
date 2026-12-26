@@ -279,6 +279,14 @@ class Test(unittest.TestCase):
             self.assertTrue(agent.is_phone_title(title), title)
         self.assertEqual(categories.category_of("قلم موبایل s23"), "لوازم جانبی موبایل")
 
+    def test_vpn_warning_only_when_stores_refuse_the_connection(self):
+        def refused(q):
+            raise OSError("EOF occurred in violation of protocol")
+        for stores, expected in (({"a": refused, "b": refused}, True), ({"a": lambda q: [], "b": lambda q: []}, False),
+                                 ({"a": refused, "b": lambda q: [sources.offer("b", "هدفون Q20i", 1000, "https://e/1")]}, False)):
+            with mock.patch.dict(sources.SOURCES, stores, clear=True):
+                self.assertEqual(agent.search("هدفون Q20i", use_ai=False)["vpn_warning"], expected)
+
     def test_ambiguous_brand_names_need_context(self):
         for text in ("میله پرده", "کیف دل آرا", "ساعت دیواری بست فلزی"):
             self.assertIsNone(agent.brand_in_text(text), text)
