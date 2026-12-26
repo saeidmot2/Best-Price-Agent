@@ -226,6 +226,75 @@ class Test(unittest.TestCase):
         page = Path(__file__).with_name("index.html").read_text(encoding="utf-8")
         self.assertIn("const CATEGORIES = " + json.dumps(categories.CATEGORIES, ensure_ascii=False), page)
 
+    def test_tool_model_with_size_suffix_is_found_by_base_code(self):
+        titles = ["مینی فرز دی سی ای مدل ASM04-125", "مینی فرز دی\u200cسی\u200cای ASM04-100",
+                  "فرز انگشتی DCA ASM 04-125"]
+        rows = [sources.offer("x", t, 3000000, f"https://e/{i}") for i, t in enumerate(titles)]
+        for query in ("Asm04", "ASM 04 dca"):
+            found = [o["title"] for o in agent.rank(agent.search_query_variants(query), rows)]
+            self.assertEqual(sorted(found), sorted(titles), query)
+
+    def test_cheaper_tool_offers_are_not_marked_suspicious(self):
+        prices = [15000000, 15500000, 22000000, 23000000, 55000000, 60000000, 65000000]
+        rows = [sources.offer("x", "مینی فرز DCA ASM04-125", price, f"https://e/{i}") for i, price in enumerate(prices)]
+        ranked = agent.rank(agent.search_query_variants("asm04"), rows)
+        self.assertEqual([o["price"] for o in ranked if o["suspicious"]], [])
+        rows.append(sources.offer("x", "مینی فرز DCA ASM04-125", 1500000, "https://e/low"))
+        ranked = agent.rank(agent.search_query_variants("asm04"), rows)
+        self.assertEqual([o["price"] for o in ranked if o["suspicious"]], [1500000])
+
+    def test_repeated_cheaper_offers_are_labelled_for_review_but_kept(self):
+        def rows(title, prices):
+            return [sources.offer("x", title, p, f"https://e/{i}") for i, p in enumerate(prices)]
+        offers = rows("مینی فرز DCA ASM04-125", [15000000, 15500000, 22000000, 23000000, 55000000, 60000000])
+        offers.append(sources.offer("x", "مینی فرز DCA ASM04-125 قسطی", 16000000, "https://e/q"))
+        offers.append(sources.offer("x", "مینی فرز DCA ASM04-125 دست دوم", 15200000, "https://e/u"))
+        ranked = agent.rank(agent.search_query_variants("asm04"), offers)
+        self.assertEqual(len(ranked), 8)
+        self.assertEqual(sorted(o["price"] for o in ranked if o["needs_review"]), [15000000, 15500000])
+        phones = rows("گوشی سامسونگ Galaxy S25", [60000000, 61000000, 90000000, 91000000])
+        ranked = agent.rank(agent.search_query_variants("s25"), phones)
+        self.assertFalse(any(o.get("needs_review") for o in ranked))
+
+    def test_review_label_is_consistent_for_equal_and_nearby_prices(self):
+        prices = [8, 15, 16, 17, 21, 22, 23, 24, 25, 40]
+        rows = [sources.offer("x", f"مینی فرز DCA ASM{i:02d}", p * 1000000, f"https://e/{i}")
+                for i, p in enumerate(prices)]
+        ranked = agent.rank(agent.search_query_variants("asm"), rows)
+        labelled = sorted(o["price"] // 1000000 for o in ranked if o["needs_review"])
+        self.assertEqual(labelled, [15, 16, 17])
+
+    def test_suspicious_offers_show_the_base_price(self):
+        rows = [sources.offer("x", "گوشی سامسونگ Galaxy S25", p, f"https://e/{p}")
+                for p in (90000000, 92000000, 94000000, 9000000)]
+        ranked = agent.rank(agent.search_query_variants("s25"), rows)
+        low = next(o for o in ranked if o["suspicious"])
+        self.assertEqual(low["review_base"], 92000000)
+
+    def test_stylus_and_other_phone_parts_are_not_phones(self):
+        for title in ("قلم موبایل s23", "قلم لمسی سامسونگ S23 Ultra", "Samsung S23 Ultra S Pen",
+                      "نگهدارنده موبایل S23", "دسته گوشی S23"):
+            self.assertFalse(agent.is_phone_title(title), title)
+        for title in ("گوشی سامسونگ S23 Ultra با قلم", "فروش فوری گوشی S23", "سامسونگ گوشی S23 256GB"):
+            self.assertTrue(agent.is_phone_title(title), title)
+        self.assertEqual(categories.category_of("قلم موبایل s23"), "لوازم جانبی موبایل")
+
+    def test_vpn_warning_only_when_stores_refuse_the_connection(self):
+        def refused(q):
+            raise OSError("EOF occurred in violation of protocol")
+        for stores, expected in (({"a": refused, "b": refused}, True), ({"a": lambda q: [], "b": lambda q: []}, False),
+                                 ({"a": refused, "b": lambda q: [sources.offer("b", "هدفون Q20i", 1000, "https://e/1")]}, False)):
+            with mock.patch.dict(sources.SOURCES, stores, clear=True):
+                self.assertEqual(agent.search("هدفون Q20i", use_ai=False)["vpn_warning"], expected)
+
+    def test_car_parts_are_not_listed_as_cars(self):
+        for title in ("آینه بغل سمند", "کاور صندلی سمند", "چراغ جلو سمند", "دسته راهنما سمند"):
+            self.assertEqual(categories.category_of(title), "قطعات و لوازم خودرو", title)
+        self.assertEqual(categories.category_of("سمند سورن", 2000000), "قطعات و لوازم خودرو")
+        self.assertEqual(categories.category_of("ماکت سمند", 500000), "اسباب‌بازی و کودک")
+        for title in ("سمند LX مدل 1399", "فروش فوری سمند سورن"):
+            self.assertEqual(categories.category_of(title, 700000000), "خودرو", title)
+
     def test_ambiguous_brand_names_need_context(self):
         for text in ("میله پرده", "کیف دل آرا", "ساعت دیواری بست فلزی"):
             self.assertIsNone(agent.brand_in_text(text), text)

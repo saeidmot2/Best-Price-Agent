@@ -166,7 +166,7 @@ _PHONE_EXTRA = set("samsung galaxy apple iphone گوشی موبایل تلفن �
 _NOT_PHONE = re.compile(
     r"(?<![آ-یa-z])(?:کابل|شارژر|آداپتور|اداپتور|مبدل|قاب|کاور|کیف|گلس|محافظ|برچسب|هولدر|پایه|بند|لوازم|یدکی|"
     r"گارد|کیس|case|cover|کاورگوشی|پوسته|جلد|فریم|استیکر|اسکین|استند|پاوربانک|پاور بانک|کارت حافظه|رم ریدر|"
-    r"رژ|آچار|اچار|بکس|پیچ|هندزفری|هدفون|ایرپاد|airpods|ساعت|watch|تبلت|tab|مناسب|برای)(?![آ-یa-z])")
+    r"قلم|استایلوس|stylus|pen|رژ|آچار|اچار|بکس|پیچ|هندزفری|هدفون|ایرپاد|airpods|ساعت|watch|تبلت|tab|مناسب|برای)(?![آ-یa-z])")
 _PART = re.compile(r"^(?:باتری|دوربین|برد|فلت|تاچ|ال سی دی|lcd|صفحه|درب|اسپیکر)(?![آ-یa-z])")
 
 
@@ -181,8 +181,11 @@ def is_phone_query(query):
 
 def _without_bundle(text):
     """«آیفون 13 با قاب و شارژر» خودِ گوشی است؛ هدیه همراه را کنار بگذار."""
-    return re.sub(r"(?:به ?همراه|همراه با|(?<![آ-ی])با)(?: (?:و )?(?:قاب|کاور|گارد|کیس|شارژر|کابل|گلس|کیف|هندزفری|لوازم))+",
+    return re.sub(r"(?:به ?همراه|همراه با|(?<![آ-ی])با)(?: (?:و )?(?:قاب|کاور|گارد|کیس|شارژر|کابل|گلس|کیف|هندزفری|قلم|لوازم))+",
                   " ", text)
+
+
+_BEFORE_PHONE = set("خرید فروش فروشی فوری حراج یک اصل نو آکبند پلمپ پلمب گوشی موبایل تلفن همراه".split())
 
 
 def is_phone_title(title):
@@ -192,6 +195,10 @@ def is_phone_title(title):
     if re.match(r"(?:گوشی|موبایل|تلفن همراه)(?![آ-ی])", text):
         return True  # «گوشی ... همراه با شارژر» همچنان گوشی است
     if _NOT_PHONE.search(text):
+        return False
+    # «قلم موبایل» یا «باتری گوشی»: اسم دیگری پیش از «گوشی/موبایل» یعنی لوازم آن.
+    word = re.search(r"(?<![آ-ی])(?:گوشی|موبایل)(?![آ-ی])", text)
+    if word and set(re.findall(r"[آ-ی]+", text[:word.start()])) - _BEFORE_PHONE:
         return False
     return bool(re.search(r"گوشی|موبایل|samsung|galaxy|iphone|apple|حافظه|ظرفیت|\d ?(?:gb|tb|گیگ|ترابایت)", text))
 
@@ -302,7 +309,7 @@ def normalize_product_text(value):
         if source in AMBIGUOUS_BRANDS and not _is_brand_use(source, text):
             continue
         text = re.sub(rf"(?<![A-Za-zآ-ی]){re.escape(source.lower())}(?![A-Za-zآ-ی])", target.lower(), text)
-    text = re.sub(r"(?<=[a-z])-(?=\d)|(?<=\d)-(?=[a-z0-9])", "", text)
+    text = re.sub(r"(?<=[a-z])-(?=\d)|(?<=\d)-(?=[a-z])", "", text)
     # «18pro max» و «18 pro max» یکی هستند.
     text = re.sub(r"(?<=\d)(?=(?:pro|ultra|plus)(?![a-z]))", " ", text)
     return " ".join(text.split())
@@ -370,7 +377,7 @@ def model_of(title):
     # Galaxy/گلکسی فقط نام سری سامسونگ است؛ شناسه مدل در همه شکل‌های نوشتاری یکسان می‌ماند.
     if brand == "سامسونگ":
         text = re.sub(r"(?<![a-z0-9])galaxy(?![a-z0-9])", " ", text)
-    text = re.sub(r"(?<=[a-z])-(?=\d)|(?<=\d)-(?=[a-z0-9])", "", text)
+    text = re.sub(r"(?<=[a-z])-(?=\d)|(?<=\d)-(?=[a-z])", "", text)
     words = re.findall(r"[a-z]+\d+[a-z0-9]*|\d+[a-z]+|[a-z]+|\d+", text)
     indexes = [i for i, word in enumerate(words) if re.search(r"\d", word) and word not in MODEL_STOP]
     if not indexes:
@@ -517,6 +524,47 @@ def _requested_model(queries, by_need=False):
     return signature
 
 
+_INSTALLMENT = re.compile(r"(?<![آ-ی])(?:قسطی|اقساط|اقساطی|قسط|پیش ?پرداخت)(?![آ-ی])")
+
+
+def mark_needs_review(offers):
+    """برچسب «قابل بررسی بیشتر» برای قیمت‌های بین ۵۰ تا ۸۰ درصد «قیمت مبنا».
+
+    قیمت مبنا میانه آگهی‌های همان نوع کالا در همین جستجو است؛ پس دو قیمت برابر
+    همیشه یک نتیجه می‌گیرند. گوشی، دست دوم و قسطی بررسی نمی‌شوند و چیزی حذف نمی‌شود.
+    """
+    groups = {}
+    for o in offers:
+        o["needs_review"] = False
+        text = " ".join(str(o.get(k) or "") for k in ("title", "description", "status"))
+        category = categories.category_of(o["title"])
+        if not (o.get("used") or o.get("suspicious") or _INSTALLMENT.search(text) or category == "موبایل"):
+            groups.setdefault(category, []).append(o)
+    for group in groups.values():
+        if len(group) < 4:
+            continue  # با آگهی‌های کم، قیمت مبنا قابل اتکا نیست
+        base = int(statistics.median(o["price"] for o in group))
+        for o in group:
+            if base * 0.5 <= o["price"] < base * 0.8:
+                o["needs_review"] = True
+                o["review_base"] = base
+
+
+def add_base_price_to_suspicious(offers):
+    """قیمت مبنای آگهی مشکوک: میانه آگهی‌های سالم و نوِ همان مدل، وگرنه همان نوع کالا."""
+    healthy = [o for o in offers if not (o.get("suspicious") or o.get("used") or _INSTALLMENT.search(
+        " ".join(str(o.get(k) or "") for k in ("title", "description", "status"))))]
+    for o in offers:
+        if not o.get("suspicious"):
+            continue
+        signature = _model_signature(model_of(o["title"]))
+        category = categories.category_of(o["title"])
+        same = [p["price"] for p in healthy if signature and _model_signature(model_of(p["title"])) == signature]
+        same = same or [p["price"] for p in healthy if categories.category_of(p["title"]) == category]
+        if same:
+            o["review_base"] = int(statistics.median(same))
+
+
 def rank(queries, offers, limit=80, by_need=False):
     # نشانه‌های صریح تقلب، مستقل از قیمت، از مقایسه حذف می‌شوند.
     offers = [o for o in offers if not (
@@ -564,7 +612,11 @@ def rank(queries, offers, limit=80, by_need=False):
                 if not peer_prices:
                     continue
                 peer_reference = statistics.median(peer_prices)
-                if peer_reference and offer["price"] < peer_reference * 0.5:
+                # برای کالای غیر از گوشی، قیمتی که فروشنده دیگری هم نزدیک آن می‌دهد قیمت بازار است.
+                corroborated = not is_phone_query(queries[0][0]) and any(
+                    abs(other["price"] - offer["price"]) <= offer["price"] * 0.15
+                    for other in priced if other is not offer)
+                if peer_reference and offer["price"] < peer_reference * 0.5 and not corroborated:
                     offer["suspicious_score"] += 2
                     offer["suspicious_reasons"].append(
                         "ریسک شدید قیمت: بیش از ۵۰٪ ارزان‌تر از پیشنهادهای دیگرِ همین مدل؛ قیمت و اصالت فروشنده را بررسی کنید"
@@ -572,12 +624,11 @@ def rank(queries, offers, limit=80, by_need=False):
 
     # وقتی بیشتر آگهی‌ها فیک‌اند میانه هم فیک است؛ مرجع، دومین قیمت بالای همان خانواده است
     # (دومی، تا یک قیمت اشتباه و خیلی بالا بقیه را مشکوک نکند).
-    if requested_model and len(good) >= 3:
+    if requested_model and len(good) >= 3 and is_phone_query(queries[0][0]):
         reference = sorted((o["price"] for o in good), reverse=True)[1]
-        if is_phone_query(queries[0][0]):
-            # قیمت زیر ۵٪ گوشی یعنی لوازم جانبی است، حتی اگر نام آن در فهرست بالا نباشد.
-            good = [o for o in good if o["price"] >= reference * 0.05
-                    or re.match(r"(?:گوشی|موبایل)(?![آ-ی])", normalize_product_text(o["title"]))]
+        # قیمت زیر ۵٪ گوشی یعنی لوازم جانبی است، حتی اگر نام آن در فهرست بالا نباشد.
+        good = [o for o in good if o["price"] >= reference * 0.05
+                or re.match(r"(?:گوشی|موبایل)(?![آ-ی])", normalize_product_text(o["title"]))]
         for o in good:
             if o["price"] < reference * 0.3:
                 o["suspicious_score"] += 2
@@ -599,6 +650,10 @@ def rank(queries, offers, limit=80, by_need=False):
     for o in good:
         o["suspicious"] = o["suspicious_score"] >= 2
         o["suspicious_reason"] = "؛ ".join(o["suspicious_reasons"])
+    if not by_need and not is_phone_query(queries[0][0]):
+        mark_needs_review(good)
+    if not by_need:
+        add_base_price_to_suspicious(good)
     return sorted(good, key=lambda o: (-o["score"], o["suspicious"], o["price"]) if by_need
                   else (o["suspicious"], o["price"]))[:limit]
 
@@ -815,7 +870,7 @@ def discover_category(brand, category, include_divar=False, include_sheypoor=Fal
                 item["image"] = category_image
             picks.append(item)
     return {"query": query, "category": category, "brand": brand, "model_choices": picks,
-            "results": [], "links": market.get("links", {})}
+            "results": [], "links": market.get("links", {}), "vpn_warning": market.get("vpn_warning", False)}
 
 def _is_bare_query(text, category_aliases):
     """آیا عبارت فقط از نام دسته و برند تشکیل شده است (بدون مدل یا ویژگی)؟"""
@@ -900,6 +955,7 @@ def search(description, mode="name", use_ai=True, stage=None, include_divar=Fals
                       (name == "دیوار" and include_divar) or
                       (name == "شیپور" and include_sheypoor)}
     offers, errors, offline, failed, found_in = [], {}, set(), {}, set()
+    blocked = set()  # فروشگاه‌هایی که اتصال را قطع یا رد کرده‌اند (نشانه فیلترشکن)
     with ThreadPoolExecutor(max_workers=max(1, min(9, len(active_sources) * len(queries)))) as pool:
         # با هسته نام جستجو می‌شود تا ویژگی‌ها نتیجه را صفر نکنند
         jobs = [(name, pool.submit(fn, core)) for core, _ in queries for name, fn in active_sources.items()]
@@ -912,6 +968,9 @@ def search(description, mode="name", use_ai=True, stage=None, include_divar=Fals
             except Exception as e:
                 if isinstance(e, OSError) and not hasattr(e, "code"):
                     offline.add(name)
+                if (isinstance(e, OSError) and getattr(e, "code", None) in (None, 403, 451)) \
+                        or isinstance(e, json.JSONDecodeError):  # صفحه مسدودسازی به‌جای داده
+                    blocked.add(name)
                 failed[name] = f"{type(e).__name__}: {e}"[:150]
     for name in active_sources:
         if name not in found_in:
@@ -940,7 +999,7 @@ def search(description, mode="name", use_ai=True, stage=None, include_divar=Fals
     for o in results:
         o["brand"] = brand_of(o["title"])
         o["model"] = model_of(o["title"])
-        o["category"] = categories.category_of(o["title"])
+        o["category"] = categories.category_of(o["title"], o["price"])
         if not o["image"] and o["source"] == "ترب ← فروشگاه" and best:
             o["image"] = best["image"]
     ai_note = None
@@ -965,6 +1024,8 @@ def search(description, mode="name", use_ai=True, stage=None, include_divar=Fals
              "اسنپ‌شاپ (از گوگل)": f"https://www.google.com/search?q={q}+site%3Asnappshop.ir"}
     return {"query": query, "results": results, "ai_note": ai_note, "errors": errors, "links": links,
             "offline": len(offline) == len(active_sources),
+            # هیچ فروشگاهی داده نداده و دست‌کم نیمی از آن‌ها اتصال را نپذیرفته‌اند
+            "vpn_warning": not found_in and bool(blocked) and len(blocked) * 2 >= len(active_sources),
             "suggestions": phrases if by_need else [],
             "requested_brand": requested_brand,
             "model_suggestions": model_suggestions,
