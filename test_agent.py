@@ -222,6 +222,25 @@ class Test(unittest.TestCase):
                                 ("یخچال فریزر اسنوا", "لوازم خانگی برقی"), ("چیز ناشناخته", "سایر")):
             self.assertEqual(categories.category_of(title), expected, title)
 
+    def test_hand_powered_and_cordless_tools_are_separate_categories(self):
+        cases = (
+            ("ابزار و تجهیزات دستی", "ابزار و تجهیزات دستی"),
+            ("مجموعه آچار و پیچ گوشتی دستی", "ابزار و تجهیزات دستی"),
+            ("آچار فرانسه صنعتی", "ابزار و تجهیزات دستی"),
+            ("دریل شارژی بوش", "ابزار شارژی"),
+            ("پیچ گوشتی شارژی دی سی ای", "ابزار شارژی"),
+            ("مینی فرز شارژی", "ابزار شارژی"),
+            ("دریل برقی چکشی", "ابزار برقی"),
+            ("مینی فرز برقی دی سی ای", "ابزار برقی"),
+            ("اره گردبر برقی", "ابزار برقی"),
+        )
+        for title, expected in cases:
+            with self.subTest(title=title):
+                self.assertEqual(categories.category_of(title), expected)
+
+        self.assertIn("ابزار و تجهیزات دستی", categories.CATEGORIES)
+        self.assertNotIn("ابزار و تجهیزات", categories.CATEGORIES)
+
     def test_expanded_product_categories_and_subcategories(self):
         cases = (
             ("مادربرد ایسوس B650", "قطعات کامپیوتر"),
