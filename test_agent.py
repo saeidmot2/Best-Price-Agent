@@ -384,7 +384,7 @@ class Test(unittest.TestCase):
                              "https://example.com/qaem", location="مازندران، قائم‌شهر، خیابان بابل")
         with mock.patch.object(sources, "divar", return_value=[]), \
              mock.patch.object(sources, "sheypoor", return_value=[babol, qaem]):
-            result = agent.search("", use_ai=False, search_kind="real_estate", cities=["babol"])
+            result = agent.search("", use_ai=False, search_kind="real_estate", cities=["بابل"])
         self.assertEqual([item["url"] for item in result["results"]], ["https://example.com/babol"])
 
     def test_real_estate_search_without_selected_city_has_no_city_filter(self):
