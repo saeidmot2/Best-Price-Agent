@@ -346,6 +346,8 @@ class Test(unittest.TestCase):
         divar_search.assert_called()
         sheypoor_search.assert_called()
         self.assertEqual(divar_search.call_args.kwargs["city"], "mashhad")
+        self.assertEqual(divar_search.call_args.kwargs["category"], "apartment-rent")
+        self.assertIsNone(divar_search.call_args.kwargs["query"])
         self.assertEqual(sheypoor_search.call_args.kwargs["city"], "mashhad")
         self.assertEqual(result["search_kind"], "real_estate")
         self.assertTrue(all(x["source"] in ("دیوار", "شیپور") for x in result["results"]))
@@ -358,7 +360,8 @@ class Test(unittest.TestCase):
         other = sources.offer("شیپور", "آپارتمان فروشی مشهد", 1100000000,
                               "https://example.com/mashhad", location="مشهد")
         with mock.patch.object(sources, "divar",
-                               side_effect=lambda q, city=None: [same_tehran] if city == "tehran" else
+                               side_effect=lambda q, city=None, category=None, query=None:
+                               [same_tehran] if city == "tehran" else
                                [same_mashhad] if city == "mashhad" else []) as divar_search:
             with mock.patch.object(sources, "sheypoor",
                                    side_effect=lambda q, city=None: [other] if city == "mashhad" else []) as sheypoor_search:
@@ -421,6 +424,8 @@ class Test(unittest.TestCase):
             result = agent.search("", use_ai=False, search_kind="vehicle",
                                   vehicle_make="پژو", vehicle_model="206")
         self.assertIn("پژو 206", divar_search.call_args.args[0])
+        self.assertEqual(divar_search.call_args.kwargs["category"], "light")
+        self.assertEqual(divar_search.call_args.kwargs["query"], {"brand_model": ["پژو 206"]})
         self.assertEqual(result["results"][0]["vehicle_make"], "پژو")
         self.assertEqual(result["results"][0]["vehicle_model"], "206")
 
@@ -467,6 +472,7 @@ class Test(unittest.TestCase):
         self.assertIn("$('generic-product-source').hidden=realEstate", page)
         self.assertIn("$('product-scope-help').hidden=realEstate", page)
         self.assertNotIn("فروشگاه‌ها روی نتایج اعمال می‌شوند", page)
+        self.assertIn("links.filter(([name])=>!/شیپور|sheypoor/i.test(name))", page)
         self.assertIn('id="city-search"', page)
         self.assertIn('id="city-options"', page)
         self.assertIn('id="city-manual"', page)
@@ -816,6 +822,26 @@ class Test(unittest.TestCase):
         self.assertEqual(rows[0]["url"], "https://divar.ir/v/abc12345")
         self.assertIn("query_text", captured["body"])
         self.assertNotIn("brand_model", captured["body"])
+
+    def test_divar_sends_documented_structured_vehicle_request(self):
+        class Response:
+            def __enter__(self): return self
+            def __exit__(self, *args): return False
+            def read(self):
+                return b'{"posts":[{"token":"car123","title":"پژو 206 تیپ 2","city":"tehran","price":{"value":"500000000"}}]}'
+        captured = {}
+        def fake_open(request, timeout=0):
+            captured["body"] = json.loads(request.data.decode("utf-8"))
+            return Response()
+        with mock.patch.dict("os.environ", {"DIVAR_API_KEY": "test-key"}, clear=True), \
+             mock.patch.object(sources, "_open", fake_open):
+            rows = sources.divar("پژو 206", city="tehran", category="light",
+                                 query={"brand_model": ["پژو 206"]})
+        self.assertEqual(captured["body"], {
+            "category": "light", "city": "tehran", "query": {"brand_model": ["پژو 206"]}
+        })
+        self.assertEqual(rows[0]["source"], "دیوار")
+        self.assertEqual(rows[0]["price"], 500000000)
 
     def test_divar_requires_api_key_without_network(self):
         with mock.patch.dict("os.environ", {}, clear=True):
