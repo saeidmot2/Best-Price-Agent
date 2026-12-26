@@ -1148,8 +1148,6 @@ def search(description, mode="name", use_ai=True, stage=None, include_divar=Fals
     for name in active_sources:
         if name not in found_in:
             errors[name] = failed.get(name, "نتیجه‌ای برنگشت")
-    if "DIVAR_API_KEY" in errors.get("دیوار", ""):
-        del errors["دیوار"]
     offers = list({o["url"]: o for o in offers}.values())  # حذف تکراری‌ها
 
     # اگر کاربر برند را صریحاً گفته، نتایج برندهای دیگر نباید وارد پیشنهادها شوند.
