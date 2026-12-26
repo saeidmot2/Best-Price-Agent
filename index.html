@@ -80,7 +80,7 @@ dialog input,dialog select{background:var(--bg);margin-top:6px}
 <p id="universal-product-help" class="mut" style="margin:3px 2px 8px">برند و مدل برای تمام دسته‌ها قابل ورود است؛ اگر فهرست پیشنهادی کافی نبود، نام دلخواه را تایپ کنید.</p>
 
 <div class="search-source-options" aria-label="منابع جستجوی آگهی">
-<label><input type="checkbox" id="search-divar" style="width:auto"> جستجو در دیوار</label>
+<label><input type="checkbox" id="search-divar" checked style="width:auto"> جستجو در دیوار</label>
 <label><input type="checkbox" id="search-sheypoor" style="width:auto"> جستجو در شیپور</label>
 </div>
 <details class="card" id="filters"><summary>🔎 فیلترها</summary>
@@ -284,7 +284,7 @@ renderCityOptions(); renderSelectedCities();
 
 const PLACEHOLDERS={product:$('q').placeholder,vehicle:'مثلاً: پژو 206 سفید (اختیاری)',real_estate:'مثلاً: نام محله (اختیاری)'};
 // برای کالا دیوار و شیپور منبع اضافه‌اند؛ برای خودرو و املاک تنها منبع‌اند.
-const sourceChoice={product:[false,false],vehicle:[true,true],real_estate:[true,true]};
+const sourceChoice={product:[true,false],vehicle:[true,true],real_estate:[true,true]};
 function setSearchKind(kind){
   const previous=$kind.value;
   if(kind===previous) return;

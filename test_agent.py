@@ -184,12 +184,6 @@ class Test(unittest.TestCase):
             with mock.patch.object(agent, "llm", lambda *a, **k: answer):
                 self.assertEqual(server.api_call("GET", "/api/ai-status"), ({"connected": expected}, 200))
 
-    def test_missing_divar_key_message_is_not_shown(self):
-        with mock.patch.dict(sources.SOURCES, {"دیوار": sources.divar}, clear=True), \
-                mock.patch.dict("os.environ", {}, clear=True):
-            result = agent.search("iphone 13", use_ai=False, include_divar=True)
-        self.assertNotIn("دیوار", result["errors"])
-
     def test_phone_code_search_drops_unrelated_goods_entirely(self):
         good = ["گوشی موبایل سامسونگ Galaxy S25 Ultra 256GB", "Samsung Galaxy S25", "S25 FE 256GB",
                 "گوشی سامسونگ S25 همراه با شارژر", "Galaxy S25 با قاب و شارژر"]
@@ -859,10 +853,40 @@ class Test(unittest.TestCase):
         self.assertIn("query_text", captured["body"])
         self.assertNotIn("brand_model", captured["body"])
 
-    def test_divar_requires_api_key_without_network(self):
-        with mock.patch.dict("os.environ", {}, clear=True):
-            with self.assertRaisesRegex(RuntimeError, "DIVAR_API_KEY"):
-                sources.divar("گوشی سامسونگ")
+    def test_divar_without_key_reads_the_public_search_page(self):
+        card = ('<a href="/v/{t}/{t}"><article class="kt-post-card"><div><h2 class="kt-post-card__title">{title}</h2>'
+                '<div class="kt-post-card__description">{a}</div><div class="kt-post-card__description">{b}</div>'
+                '<span class="kt-post-card__bottom-description">لحظاتی پیش</span></div>'
+                '<img data-src="https://s100.divarcdn.com/{t}.jpg"></article></a>')
+        page = (card.format(t="AAA", title="پژو 206", a="۱۲۰,۰۰۰ کیلومتر", b="۷۰۰,۰۰۰,۰۰۰ تومان")
+                + card.format(t="BBB", title="آپارتمان ۸۰ متری", a="ودیعه: ۵۰۰,۰۰۰,۰۰۰ تومان", b="اجاره: ۱۰,۰۰۰,۰۰۰ تومان")
+                + card.format(t="CCC", title="مبل", a="نو", b="توافقی"))
+        response = mock.MagicMock()
+        response.__enter__.return_value.read.return_value = page.encode()
+        with mock.patch.dict("os.environ", {}, clear=True), \
+             mock.patch.object(sources, "_open", return_value=response) as opened:
+            offers = sources.divar("پژو 206", city="tehran", category="car")
+        self.assertIn("https://divar.ir/s/tehran/car?q=", opened.call_args.args[0].full_url)
+        self.assertEqual([o["price"] for o in offers], [700_000_000, 500_000_000])
+        self.assertEqual(offers[0]["url"], "https://divar.ir/v/AAA/AAA")
+        self.assertTrue(offers[0]["used"])
+        self.assertEqual(offers[0]["location"], "تهران")
+        self.assertIn("کیلومتر", offers[0]["description"])
+
+    def test_divar_unreadable_page_is_reported(self):
+        response = mock.MagicMock()
+        response.__enter__.return_value.read.return_value = b"<html>blocked</html>"
+        with mock.patch.dict("os.environ", {}, clear=True), mock.patch.object(sources, "_open", return_value=response):
+            with self.assertRaises(RuntimeError):
+                sources.divar("مبل")
+
+    def test_cheap_used_or_divar_goods_are_not_suspicious(self):
+        rows = [sources.offer("ترب", "مینی فرز دی سی ای ASM04-125", 22_000_000, "https://e/1"),
+                sources.offer("ترب", "مینی فرز دی سی ای ASM04-125", 23_000_000, "https://e/2"),
+                sources.offer("دیوار", "مینی فرز دی سی ای ASM04-125 کارکرده", 8_000_000, "https://e/3", condition="used")]
+        results = agent.rank([("مینی فرز دی سی ای ASM04-125", "")], rows)
+        self.assertEqual(len(results), 3)
+        self.assertFalse(any(o["suspicious"] for o in results))
 
     def test_manual_suspicious_report_hides_matching_similar_ads(self):
         with TemporaryDirectory() as temp:

@@ -640,8 +640,10 @@ def rank(queries, offers, limit=80, by_need=False):
         if len(priced) >= 2:
             signatures = [_model_signature(model_of(o["title"])) for o in priced]
             for offer, signature in zip(priced, signatures):
+                if offer.get("used") or offer.get("source") == "دیوار":
+                    continue
                 peer_prices = [other["price"] for other, theirs in zip(priced, signatures)
-                               if other is not offer and theirs == signature]
+                               if other is not offer and theirs == signature and not other.get("used")]
                 if not peer_prices:
                     continue
                 peer_reference = statistics.median(peer_prices)
@@ -663,7 +665,7 @@ def rank(queries, offers, limit=80, by_need=False):
         good = [o for o in good if o["price"] >= reference * 0.05
                 or re.match(r"(?:گوشی|موبایل)(?![آ-ی])", normalize_product_text(o["title"]))]
         for o in good:
-            if o["price"] < reference * 0.3:
+            if o["price"] < reference * 0.3 and not o.get("used"):
                 o["suspicious_score"] += 2
                 o["suspicious_reasons"].append("قیمت کمتر از ۳۰٪ قیمت این مدل در آگهی‌های دیگر است؛ احتمالاً فیک، لوازم جانبی یا قیمت نادرست")
 
@@ -978,8 +980,10 @@ def classified_search(kind, text, use_ai, include_divar, include_sheypoor, city,
         jobs = []
         for label, slug in targets:
             city_query = f"{query} {label}" if label and not slug else query
-            jobs += [(name, label, slug, pool.submit(fn, city_query, city=slug or (city if not label else None) or None))
-                     for name, fn in active.items()]
+            for name, fn in active.items():
+                extra = {"category": "car"} if kind == "vehicle" and name == "دیوار" else {}
+                town = slug or (None if label else city or None)
+                jobs.append((name, label, slug, pool.submit(fn, city_query, city=town, **extra)))
         for name, label, slug, job in jobs:
             try:
                 found = job.result()
@@ -999,10 +1003,6 @@ def classified_search(kind, text, use_ai, include_divar, include_sheypoor, city,
         if name not in found_in:
             errors.setdefault(name, "نتیجه‌ای برنگشت")
     notice = None
-    if "DIVAR_API_KEY" in errors.get("دیوار", ""):
-        del errors["دیوار"]
-        if list(active) == ["دیوار"]:
-            notice = "دیوار بدون کلید رسمی نتیجه نمی‌دهد؛ تیک شیپور را هم بزنید."
 
     results = []
     for o in {o["url"]: o for o in offers}.values():
@@ -1198,8 +1198,6 @@ def search(description, mode="name", use_ai=True, stage=None, include_divar=Fals
     for name in active_sources:
         if name not in found_in:
             errors[name] = failed.get(name, "نتیجه‌ای برنگشت")
-    if "DIVAR_API_KEY" in errors.get("دیوار", ""):
-        del errors["دیوار"]
     offers = list({o["url"]: o for o in offers}.values())  # حذف تکراری‌ها
 
     # اگر کاربر برند را صریحاً گفته، نتایج برندهای دیگر نباید وارد پیشنهادها شوند.

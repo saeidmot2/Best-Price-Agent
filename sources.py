@@ -1,6 +1,6 @@
 """اتصال به فروشگاه‌ها. همه قیمت‌ها به «تومان» برگردانده می‌شوند.
 این APIها رسمی و مستند نیستند و ممکن است تغییر کنند؛ با DEBUG=1 پاسخ خام ذخیره می‌شود."""
-import http.cookiejar, json, os, re, urllib.error, urllib.parse, urllib.request
+import html.parser, http.cookiejar, json, os, re, urllib.error, urllib.parse, urllib.request
 
 UA = "Mozilla/5.0 (Linux; Android 13) AppleWebKit/537.36 Chrome/124 Mobile Safari/537.36"
 # به‌طور پیش‌فرض از HTTP_PROXY/HTTPS_PROXY سیستم استفاده می‌کنیم؛
@@ -314,11 +314,122 @@ def _walk_dicts(node):
             yield from _walk_dicts(value)
 
 
-def divar(q, city=None):
-    """Search Divar through official Kenar API when DIVAR_API_KEY is configured."""
+class _DivarCards(html.parser.HTMLParser):
+    """کارت‌های آگهی صفحه عمومی جستجوی دیوار: لینک /v/ و متن‌های داخل آن."""
+    _FIELDS = {"kt-post-card__title": "title", "kt-post-card__description": "lines",
+               "kt-post-card__bottom-description": "bottom", "kt-post-card__red-text": "lines"}
+
+    def __init__(self):
+        super().__init__()
+        self.cards, self.card, self.field, self.depth = [], None, None, 0
+
+    def handle_starttag(self, tag, attrs):
+        attrs = dict(attrs)
+        if tag == "a" and str(attrs.get("href") or "").startswith("/v/"):
+            self.card = {"href": attrs["href"], "title": "", "lines": [], "bottom": "", "image": None}
+            self.field = None
+            return
+        if self.card is None:
+            return
+        if tag == "img":
+            src = attrs.get("data-src") or attrs.get("src") or ""
+            if src.startswith("https://"):
+                self.card["image"] = self.card["image"] or src
+            return
+        if self.field:
+            if tag == self.field[1]:
+                self.depth += 1
+            return
+        for name in str(attrs.get("class") or "").split():
+            if name in self._FIELDS:
+                self.field, self.depth = (self._FIELDS[name], tag), 1
+                if self.field[0] == "lines":
+                    self.card["lines"].append("")
+                return
+
+    def handle_endtag(self, tag):
+        if self.field and tag == self.field[1]:
+            self.depth -= 1
+            if not self.depth:
+                self.field = None
+        if tag == "a" and self.card is not None:
+            self.cards.append(self.card)
+            self.card = self.field = None
+
+    def handle_data(self, data):
+        if not self.field:
+            return
+        name = self.field[0]
+        if name == "lines":
+            self.card["lines"][-1] += data
+        else:
+            self.card[name] += data
+
+
+_FA_DIGITS = str.maketrans("۰۱۲۳۴۵۶۷۸۹٠١٢٣٤٥٦٧٨٩", "01234567890123456789")
+
+
+def _divar_price(lines):
+    """قیمت تومانی کارت؛ در اجاره، ودیعه و اگر نبود مبلغ اجاره. «توافقی» قیمت ندارد."""
+    for label in ("ودیعه", "", "اجاره"):
+        for line in lines:
+            text = line.translate(_FA_DIGITS)
+            if "تومان" not in text or (label and label not in text):
+                continue
+            if not label and ("ودیعه" in text or "اجاره" in text):
+                continue
+            match = re.search(r"\d[\d,٬،]*", text)
+            if match:
+                value = int(re.sub(r"\D", "", match.group(0)))
+                if value:
+                    return value
+    return None
+
+
+def parse_divar_page(page, city_label=None):
+    parser = _DivarCards()
+    parser.feed(page)
+    out = {}
+    for card in parser.cards:
+        title, price = card["title"].strip(), _divar_price(card["lines"])
+        if not title or not price:
+            continue
+        url = urllib.parse.urljoin("https://divar.ir", card["href"])
+        details = " | ".join(x.strip() for x in card["lines"] + [card["bottom"]] if x.strip())
+        used = bool(re.search(r"کارکرده|کارکرد|در حد نو|دست دوم|[1-9][\d,٬]*\s*کیلومتر",
+                              f"{title} {details}".translate(_FA_DIGITS)))
+        out[url] = offer("دیوار", title, price, url, description=details, image=card["image"],
+                         condition="used" if used else None, location=city_label)
+    return list(out.values()), len(parser.cards)
+
+
+_DIVAR_CITY_NAMES = {"tehran": "تهران", "mashhad": "مشهد", "isfahan": "اصفهان", "karaj": "کرج",
+                     "shiraz": "شیراز", "tabriz": "تبریز", "qom": "قم", "ahvaz": "اهواز"}
+
+
+def divar_web(q, city=None, category=None):
+    """جستجوی صفحه عمومی دیوار، بدون کلید و ورود؛ فقط صفحه اول نتایج."""
+    slug = (city or os.getenv("DIVAR_CITY", "")).strip().lower()
+    if not re.fullmatch(r"[a-z-]+", slug):
+        slug = "iran"
+    path = f"/s/{slug}" + (f"/{category}" if category else "")
+    url = f"https://divar.ir{path}?" + urllib.parse.urlencode({"q": q[:128]})
+    req = urllib.request.Request(url, headers={"User-Agent": UA, "Accept": "text/html",
+                                               "Accept-Language": "fa-IR,fa;q=0.9"})
+    with _open(req, timeout=20) as response:
+        page = response.read().decode("utf-8", "replace")
+    label = None if slug == "iran" else _DIVAR_CITY_NAMES.get(slug, slug)
+    offers, cards = parse_divar_page(page, label)
+    if not cards and "kt-post-card" not in page:
+        raise RuntimeError("آگهی‌ای در صفحه دیوار خوانده نشد (شاید ساختار صفحه تغییر کرده یا دسترسی محدود است).")
+    return offers
+
+
+def divar(q, city=None, category=None):
+    """دیوار: با DIVAR_API_KEY از API رسمی کنار، وگرنه از صفحه عمومی سایت."""
     api_key = os.getenv("DIVAR_API_KEY", "").strip()
     if not api_key:
-        raise RuntimeError("برای جستجوی خودکار دیوار، متغیر محیطی DIVAR_API_KEY تنظیم نشده است.")
+        return divar_web(q, city=city, category=category)
     url = "https://open-api.divar.ir/v2/open-platform/finder/post"
     city_slug = (city or os.getenv("DIVAR_CITY", "")).strip().lower()
     body = {"query_text": q[:128]}
