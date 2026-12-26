@@ -808,6 +808,39 @@ _extra_categories = {
 for _brand, _categories in _extra_categories.items():
     BRAND_CATEGORIES[_brand] = list(dict.fromkeys(BRAND_CATEGORIES.get(_brand, []) + _categories))
 
+
+# دسته‌بندی‌های تکمیلی برای جستجوی برندمحور
+_expanded_brand_categories = {
+    "متفرقه / بدون برند": ["قطعات کامپیوتر", "سلامت و پزشکی", "لوازم شخصی برقی", "عطر و ادکلن", "مراقبت و زیبایی مو", "لباس مردانه", "لباس زنانه", "کت و شلوار", "شلوار", "پیراهن", "اکسسوری مردانه", "اکسسوری زنانه", "عینک", "کیف زنانه", "کیف مردانه", "ابزار برقی", "ابزار شارژی"],
+    "تولیدی / برند متفرقه": ["لباس مردانه", "لباس زنانه", "کت و شلوار", "شلوار", "پیراهن", "اکسسوری مردانه", "اکسسوری زنانه", "کیف زنانه", "کیف مردانه"],
+    "اینتل": ["قطعات کامپیوتر", "پردازنده"], "ای ام دی": ["قطعات کامپیوتر", "پردازنده", "کارت گرافیک"],
+    "ایسوس": ["قطعات کامپیوتر", "مادربرد", "کارت گرافیک"], "ام اس آی": ["قطعات کامپیوتر", "مادربرد", "کارت گرافیک"],
+    "کالرفول": ["قطعات کامپیوتر", "کارت گرافیک"], "کینگستون": ["قطعات کامپیوتر", "حافظه رم", "حافظه ssd"],
+    "کورسر": ["قطعات کامپیوتر", "حافظه رم", "پاور کامپیوتر"], "کروشیال": ["قطعات کامپیوتر", "حافظه رم", "حافظه ssd"],
+    "سیلیکون پاور": ["قطعات کامپیوتر", "حافظه رم", "حافظه ssd"],
+    "دیوالت": ["ابزار برقی", "ابزار شارژی"], "ماکیتا": ["ابزار برقی", "ابزار شارژی"],
+    "بوش": ["ابزار برقی", "ابزار شارژی"], "متابو": ["ابزار برقی", "ابزار شارژی"],
+    "میلواکی": ["ابزار برقی", "ابزار شارژی"], "هیلتی": ["ابزار برقی", "ابزار شارژی"],
+    "رونیکس": ["ابزار برقی", "ابزار شارژی"], "توسن": ["ابزار برقی", "ابزار شارژی"],
+    "آروا": ["ابزار برقی", "ابزار شارژی"], "کنزاکس": ["ابزار برقی", "ابزار شارژی"],
+    "دی سی ای": ["ابزار برقی", "ابزار شارژی"],
+    "فیلیپس": ["لوازم شخصی برقی", "مراقبت و زیبایی مو", "سلامت و پزشکی"],
+    "براون": ["لوازم شخصی برقی", "مراقبت و زیبایی مو"], "پاناسونیک": ["لوازم شخصی برقی", "مراقبت و زیبایی مو", "سلامت و پزشکی"],
+    "رمینگتون": ["لوازم شخصی برقی", "مراقبت و زیبایی مو"], "بابیلیس": ["لوازم شخصی برقی", "مراقبت و زیبایی مو"],
+    "شیائومی": ["لوازم شخصی برقی", "سلامت و پزشکی"],
+    "دیور": ["عطر و ادکلن"], "شنل": ["عطر و ادکلن"], "ورساچه": ["عطر و ادکلن"],
+    "گوچی": ["عطر و ادکلن"], "لالیک": ["عطر و ادکلن"], "ژک ساف": ["عطر و ادکلن"],
+    "پژو": ["خودرو"], "سمند": ["خودرو"], "بنز": ["خودرو"], "مرسدس": ["خودرو"], "رنو": ["خودرو"],
+    "تویوتا": ["خودرو"], "کیا": ["خودرو"], "هیوندای": ["خودرو"], "نیسان": ["خودرو"],
+    "بی ام و": ["خودرو"], "مزدا": ["خودرو"], "هوندا": ["خودرو"], "سوزوکی": ["خودرو"],
+    "چری": ["خودرو"], "ام وی ام": ["خودرو"], "جک": ["خودرو"], "کی ام سی": ["خودرو"],
+    "هایما": ["خودرو"], "فیدلیتی": ["خودرو"], "دیگنیتی": ["خودرو"], "لاماری": ["خودرو"],
+    "پراید": ["خودرو"], "دنا": ["خودرو"], "تیبا": ["خودرو"], "کوییک": ["خودرو"],
+    "شاهین": ["خودرو"], "تارا": ["خودرو"], "رانا": ["خودرو"], "ساینا": ["خودرو"],
+}
+for _brand, _categories in _expanded_brand_categories.items():
+    BRAND_CATEGORIES[_brand] = list(dict.fromkeys(BRAND_CATEGORIES.get(_brand, []) + _categories))
+
 GLOBAL_ANKER_POWERBANKS = [
     {"model": "Nano Power Bank 10K 30W", "query": "Anker Nano Power Bank 10000mAh 30W", "label": "محبوب جهانی"},
     {"model": "MagGo Power Bank 10K Slim", "query": "Anker MagGo Power Bank 10000mAh Slim", "label": "محبوب جهانی"},
@@ -884,9 +917,27 @@ def _is_bare_query(text, category_aliases):
     return not [w for w in re.findall(r"\w+", rest) if w not in STOP and w not in ("برند", "مارک")]
 
 
-def search(description, mode="name", use_ai=True, stage=None, include_divar=False, include_sheypoor=False):
+def search(description, mode="name", use_ai=True, stage=None, include_divar=False, include_sheypoor=False,
+           search_kind="product", city="", transaction_type="خرید", property_type="آپارتمان",
+           vehicle_make="", vehicle_model="", vehicle_part=""):
     description = description.strip()[:500]
     by_need = mode == "desc"
+    search_kind = search_kind if search_kind in ("product", "vehicle", "vehicle_parts", "real_estate") else "product"
+    city = str(city or "").strip().lower()
+    if search_kind == "real_estate":
+        transaction_type = "اجاره" if transaction_type == "اجاره" else "خرید"
+        property_type = property_type if property_type in ("آپارتمان", "زمین", "ویلا", "منزل ویلایی") else "آپارتمان"
+        description = " ".join(x for x in (transaction_type, property_type, description) if x).strip()
+        include_divar = include_sheypoor = True
+        by_need = False
+    elif search_kind == "vehicle":
+        description = " ".join(x for x in (vehicle_make, vehicle_model, description) if x).strip()
+        include_divar = include_sheypoor = True
+        by_need = False
+    elif search_kind == "vehicle_parts":
+        description = " ".join(x for x in (vehicle_part, vehicle_make, vehicle_model, description) if x).strip()
+        include_divar = include_sheypoor = True
+        by_need = False
     # جستجوی دسته‌محور: ابتدا برندهای مطرح آن دسته را به کاربر نشان بده.
     normalized_category = " ".join(description.translate(FA).lower().replace("\\u200c", " ").split()).strip(" ،,.-")
     category_aliases = {
@@ -950,10 +1001,16 @@ def search(description, mode="name", use_ai=True, stage=None, include_divar=Fals
     queries = guess_queries(description) if by_need else search_query_variants(description)
     phrases = [f"{core} {feats}".strip() for core, feats in queries]
     query = phrases[0]
-    active_sources = {name: fn for name, fn in sources.SOURCES.items()
-                      if name not in ("دیوار", "شیپور") or
-                      (name == "دیوار" and include_divar) or
-                      (name == "شیپور" and include_sheypoor)}
+    if search_kind in ("real_estate", "vehicle", "vehicle_parts"):
+        active_sources = {
+            "دیوار": (lambda query: sources.divar(query, city=city or None)),
+            "شیپور": (lambda query: sources.sheypoor(query, city=city or None)),
+        }
+    else:
+        active_sources = {name: fn for name, fn in sources.SOURCES.items()
+                          if name not in ("دیوار", "شیپور") or
+                          (name == "دیوار" and include_divar) or
+                          (name == "شیپور" and include_sheypoor)}
     offers, errors, offline, failed, found_in = [], {}, set(), {}, set()
     blocked = set()  # فروشگاه‌هایی که اتصال را قطع یا رد کرده‌اند (نشانه فیلترشکن)
     with ThreadPoolExecutor(max_workers=max(1, min(9, len(active_sources) * len(queries)))) as pool:
@@ -1000,6 +1057,12 @@ def search(description, mode="name", use_ai=True, stage=None, include_divar=Fals
         o["brand"] = brand_of(o["title"])
         o["model"] = model_of(o["title"])
         o["category"] = categories.category_of(o["title"], o["price"])
+        o["vehicle_make"], o["vehicle_model"] = categories.vehicle_details(o["title"])
+        if o["category"] in categories.VEHICLE_PART_TYPES:
+            o["vehicle_part"] = o["category"]
+        if search_kind == "real_estate":
+            o["transaction_type"], o["property_type"] = categories.real_estate_details(o["title"])
+            o["selected_city"] = city
         if not o["image"] and o["source"] == "ترب ← فروشگاه" and best:
             o["image"] = best["image"]
     ai_note = None
@@ -1019,9 +1082,20 @@ def search(description, mode="name", use_ai=True, stage=None, include_divar=Fals
     links = {"دیجی‌کالا": f"https://www.digikala.com/search/?q={q}",
              "ترب": f"https://torob.com/search/?query={q}",
              "باسلام": f"https://basalam.com/s?q={q}",
-             "شیپور": f"https://www.sheypoor.com/s/iran?q={q}",
-             "دیوار": f"https://divar.ir/?q={q}",
+             "شیپور": (f"https://www.sheypoor.com/s/{urllib.parse.quote(city)}?q={q}" if search_kind == "real_estate" and city else f"https://www.sheypoor.com/s/iran?q={q}"),
+             "دیوار": (f"https://divar.ir/s/{urllib.parse.quote(city)}/real-estate?q={q}" if search_kind == "real_estate" and city else f"https://divar.ir/?q={q}"),
              "اسنپ‌شاپ (از گوگل)": f"https://www.google.com/search?q={q}+site%3Asnappshop.ir"}
+    if search_kind == "real_estate":
+        links.update({
+            "کیلید": f"https://kilid.com/search?query={q}",
+            "ملک‌رادار": f"https://melkradar.com/search?query={q}",
+            "ایران‌فایل (از گوگل)": f"https://www.google.com/search?q={q}+site%3Airanfile.ir",
+        })
+    elif search_kind in ("vehicle", "vehicle_parts"):
+        links.update({
+            "باما": f"https://bama.ir/car?query={q}",
+            "خودرو۴۵ (از گوگل)": f"https://www.google.com/search?q={q}+site%3Akhodro45.com",
+        })
     return {"query": query, "results": results, "ai_note": ai_note, "errors": errors, "links": links,
             "offline": len(offline) == len(active_sources),
             # هیچ فروشگاهی داده نداده و دست‌کم نیمی از آن‌ها اتصال را نپذیرفته‌اند
@@ -1029,7 +1103,7 @@ def search(description, mode="name", use_ai=True, stage=None, include_divar=Fals
             "suggestions": phrases if by_need else [],
             "requested_brand": requested_brand,
             "model_suggestions": model_suggestions,
-            "discovery_type": "results", "brand_categories": []}
+            "discovery_type": "results", "brand_categories": [], "search_kind": search_kind, "selected_city": city}
 
 
 if __name__ == "__main__":

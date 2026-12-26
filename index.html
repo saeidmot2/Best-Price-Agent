@@ -65,6 +65,38 @@ dialog input,dialog select{background:var(--bg);margin-top:6px}
 <div class="mode-row"><button type="button" id="gear" aria-label="تنظیمات" title="تنظیمات">⚙️</button>
 <label class="switch"><span>نام کالا</span><input type="checkbox" id="mode" role="switch" aria-label="جستجو با شرح کالا"><i></i><span>شرح کالا</span></label></div>
 <textarea id="q" dir="auto" rows="1" placeholder="مثلاً: هدفون بلوتوثی انکر Q20i"></textarea>
+
+<div class="card" id="special-search">
+<label>حوزه جستجو
+<select id="search-kind">
+<option value="product">کالا و محصولات</option>
+<option value="vehicle">خودرو</option>
+<option value="vehicle_parts">قطعات خودرو</option>
+<option value="real_estate">املاک</option>
+</select></label>
+<div id="real-estate-options" hidden>
+<div class="row">
+<label>نوع معامله<select id="property-transaction"><option value="خرید">خرید</option><option value="اجاره">اجاره / رهن</option></select></label>
+<label>نوع ملک<select id="property-type"><option>آپارتمان</option><option>زمین</option><option>ویلا</option><option>منزل ویلایی</option></select></label>
+</div>
+<label>شهر
+<select id="search-city">
+<option value="tehran">تهران</option><option value="mashhad">مشهد</option><option value="isfahan">اصفهان</option><option value="karaj">کرج</option><option value="shiraz">شیراز</option><option value="tabriz">تبریز</option><option value="qom">قم</option><option value="ahvaz">اهواز</option><option value="kermanshah">کرمانشاه</option><option value="urmia">ارومیه</option><option value="rasht">رشت</option><option value="zahedan">زاهدان</option><option value="kerman">کرمان</option><option value="yazd">یزد</option><option value="arak">اراک</option><option value="bandar-abbas">بندرعباس</option><option value="sanandaj">سنندج</option><option value="hamedan">همدان</option><option value="sari">ساری</option><option value="gorgan">گرگان</option><option value="birjand">بیرجند</option><option value="bojnurd">بجنورد</option><option value="bushehr">بوشهر</option><option value="ilam">ایلام</option><option value="shahrekord">شهرکرد</option><option value="yasuj">یاسوج</option><option value="zanjan">زنجان</option><option value="qazvin">قزوین</option><option value="semnan">سمنان</option><option value="khorramabad">خرم‌آباد</option><option value="ardabil">اردبیل</option>
+</select></label>
+</div>
+<div id="vehicle-options" hidden>
+<div class="row">
+<label>برند خودرو<select id="vehicle-make"><option value="">همه برندها</option><option>پژو</option><option>سمند</option><option>پراید</option><option>بنز</option><option>رنو</option><option>تویوتا</option><option>کیا</option><option>هیوندای</option><option>نیسان</option><option>بی ام و</option><option>مزدا</option><option>هوندا</option><option>سوزوکی</option><option>چری</option><option>ام وی ام</option><option>جک</option><option>کی ام سی</option><option>هایما</option><option>فیدلیتی</option><option>دیگنیتی</option><option>لاماری</option><option>دنا</option><option>تیبا</option><option>کوییک</option><option>شاهین</option><option>تارا</option><option>رانا</option><option>ساینا</option></select></label>
+<label id="vehicle-model-wrap">مدل خودرو<select id="vehicle-model"><option value="">همه مدل‌ها</option></select></label>
+</div>
+<div id="vehicle-part-wrap" hidden>
+<label>گروه قطعه<select id="vehicle-part"><option value="">همه قطعات</option><option>قطعات موتور و گیربکس</option><option>قطعات بدنه خودرو</option><option>قطعات جلوبندی و تعلیق</option><option>قطعات ترمز</option><option>قطعات برق و الکترونیک خودرو</option><option>لوازم مصرفی خودرو</option><option>لاستیک و رینگ خودرو</option><option>لوازم داخلی خودرو</option></select></label>
+<p class="mut">با انتخاب برند و مدل، جستجوی قطعه به همان خودرو محدود می‌شود.</p>
+</div>
+</div>
+<p class="mut">در جستجوی املاک و خودرو، دیوار و شیپور به‌صورت خودکار در اولویت قرار می‌گیرند.</p>
+</div>
+
 <div class="search-source-options" aria-label="منابع جستجوی آگهی">
 <label><input type="checkbox" id="search-divar" style="width:auto"> جستجو در دیوار</label>
 <label><input type="checkbox" id="search-sheypoor" style="width:auto"> جستجو در شیپور</label>
@@ -189,7 +221,38 @@ $('font-size').onchange=applyAppearance;
 function fitQuery(){const q=$('q');q.style.height='auto';q.style.height=Math.min(q.scrollHeight,180)+'px';q.style.overflowY=q.scrollHeight>180?'auto':'hidden'}
 $('q').addEventListener('input',fitQuery); fitQuery();
 let results = [], picked = new Set(), selectedModel = null;
-const CATEGORIES = ["موبایل", "لوازم جانبی موبایل", "تبلت و کتابخوان", "لپ تاپ و کامپیوتر", "صوتی و تصویری", "ساعت و مچ‌بند", "دوربین", "کنسول و بازی", "لوازم خانگی برقی", "خانه و آشپزخانه", "ابزار و تجهیزات", "خودرو", "قطعات و لوازم خودرو", "موتورسیکلت", "دوچرخه و اسکوتر", "پوشاک", "کفش", "کیف و زیورآلات", "زیبایی و بهداشت", "اسباب‌بازی و کودک", "ورزش و سفر", "کتاب و لوازم تحریر", "خوراکی", "سایر"];
+
+const $kind=$('search-kind'), $real=$('real-estate-options'), $vehicle=$('vehicle-options'), $partWrap=$('vehicle-part-wrap');
+const vehicleModels={
+"پژو":["206","207","405","پارس","پرشیا","2008","301","508","407","روآ","آردی"],
+"سمند":["LX","EF7","SE","سورن","سورن پلاس"],"بنز":["C200","C300","E200","E250","E300","S500","GLA","GLC","GLE","ML"],
+"رنو":["L90","تندر 90","ساندرو","مگان","کولیوس","کپچر","فلوئنس","داستر"],
+"تویوتا":["کرولا","کمری","یاریس","لندکروزر","پرادو","RAV4","هایلوکس","C-HR"],
+"کیا":["سراتو","اسپورتیج","سورنتو","ریو","اپتیما","موهاوی","پیکانتو"],
+"هیوندای":["النترا","سوناتا","توسان","سانتافه","اکسنت","i20","i30","آزرا"],
+"نیسان":["ماکسیما","تیانا","ایکس تریل","قشقایی","پاترول","جوک"],
+"بی ام و":["سری 1","سری 3","سری 5","سری 7","X1","X3","X5","X6"],
+"مزدا":["مزدا 2","مزدا 3","مزدا 3 نیو"],"هوندا":["سیویک","آکورد","CR-V"],
+"سوزوکی":["ویتارا","کیزاشی","بالنو"],"چری":["تیگو 5","تیگو 7","تیگو 8","آریزو 5","آریزو 6"],
+"ام وی ام":["110","315","X22","X33","X55"],"جک":["J3","J4","J5","S3","S5","T8","T9"],
+"کی ام سی":["J7","K7","T8","T9"],"هایما":["S5","S7","8S"],"فیدلیتی":["پرایم","پرستیژ"],
+"دیگنیتی":["پرایم","پرستیژ"],"لاماری":["ایما"],"پراید":["111","131","132","141","151"],
+"دنا":["دنا","دنا پلاس","دنا پلاس توربو"],"تیبا":["تیبا","تیبا 2"],"کوییک":["کوییک","کوییک R","کوییک S"],
+"شاهین":["شاهین","شاهین G"],"تارا":["تارا دنده‌ای","تارا اتوماتیک"],"رانا":["رانا","رانا پلاس"],"ساینا":["ساینا","ساینا S"]
+};
+function updateSpecialSearch(){
+  const k=$kind.value;
+  $real.hidden=k!=='real_estate';$vehicle.hidden=!(k==='vehicle'||k==='vehicle_parts');
+  $partWrap.hidden=k!=='vehicle_parts';
+  $('vehicle-model-wrap').hidden=!$('vehicle-make').value;
+  const make=$('vehicle-make').value, model=$('vehicle-model'), selected=model.value;
+  model.replaceChildren(new Option('همه مدل‌ها',''));
+  (vehicleModels[make]||[]).forEach(name=>model.add(new Option(name,name)));
+  if((vehicleModels[make]||[]).includes(selected))model.value=selected;
+}
+$kind.onchange=updateSpecialSearch;$('vehicle-make').onchange=updateSpecialSearch;updateSpecialSearch();
+
+const CATEGORIES = ["موبایل", "لوازم جانبی موبایل", "تبلت و کتابخوان", "لپ تاپ و کامپیوتر", "قطعات کامپیوتر", "صوتی و تصویری", "ساعت و مچ‌بند", "دوربین", "کنسول و بازی", "لوازم خانگی برقی", "خانه و آشپزخانه", "ابزار و تجهیزات", "ابزار برقی", "ابزار شارژی", "خودرو", "املاک", "آپارتمان", "زمین", "ویلا", "قطعات و لوازم خودرو", "قطعات موتور و گیربکس", "قطعات بدنه خودرو", "قطعات جلوبندی و تعلیق", "قطعات ترمز", "قطعات برق و الکترونیک خودرو", "لوازم مصرفی خودرو", "لاستیک و رینگ خودرو", "لوازم داخلی خودرو", "املاک - خرید", "املاک - اجاره", "موتورسیکلت", "دوچرخه و اسکوتر", "پوشاک", "لباس مردانه", "لباس زنانه", "کت و شلوار", "شلوار", "پیراهن", "کفش", "کیف و زیورآلات", "اکسسوری مردانه", "اکسسوری زنانه", "عینک", "کیف زنانه", "کیف مردانه", "زیبایی و بهداشت", "عطر و ادکلن", "مراقبت و زیبایی مو", "لوازم شخصی برقی", "سلامت و پزشکی", "اسباب‌بازی و کودک", "ورزش و سفر", "کتاب و لوازم تحریر", "خوراکی", "سایر"];
 const pickedCategories = new Set();
 let lastSearchQuery = '', lastSearchStage = null;
 try{ $('count').value = localStorage.getItem('count') || 10 }catch(e){}
@@ -205,6 +268,15 @@ function card(o){
   body.append(el('div',o.title), el('div',fa(o.price)+' تومان','price'));
   if(o.old_price) body.append(el('s',fa(o.old_price),'mut'));
   body.append(el('div',[o.source,o.seller,o.brand,o.rating&&('امتیاز '+fa(o.rating))].filter(Boolean).join(' · '),'mut'));
+  if(o.location) body.append(el('div','موقعیت: '+(typeof o.location==='string'?o.location:JSON.stringify(o.location)),'mut'));
+  if(o.posted_at){
+    let dt=o.posted_at;
+    if(typeof dt==='number') dt=new Date(dt<1000000000000?dt*1000:dt);
+    else if(/^\d+$/.test(String(dt))) {const n=Number(dt);dt=new Date(n<1000000000000?n*1000:n)}
+    else {const parsed=Date.parse(dt);dt=Number.isNaN(parsed)?null:new Date(parsed)}
+    if(dt) body.append(el('div',(o.date_label||'تاریخ آگهی')+': '+dt.toLocaleDateString('fa-IR'),'mut'));
+  }
+  if(o.vehicle_make||o.vehicle_model) body.append(el('div','خودرو: '+[o.vehicle_make,o.vehicle_model].filter(Boolean).join(' '),'mut'));
   const usedText = /(?:دست\s*دوم|کارکرده|کارکرد|استوک|استعمال\s*شده|used|pre[- ]?owned|second[- ]?hand)/i.test([o.title,o.description,o.condition,o.status].filter(Boolean).join(' '));
   if(o.condition==='used' || o.used===true || usedText){
     const badge=el('span','دست دوم','used-badge'); body.append(badge);
@@ -474,15 +546,18 @@ $('provider-refresh').onclick=async()=>{try{const r=await fetch('/api/providers'
 for(const id of ['min','max','source','sort','clean']) $(id).oninput = render;
 $('reset').onclick = () => { pickedCategories.clear(); picked.clear(); $('category-search').value=$('brand-search').value=$('min').value=$('max').value=$('source').value=''; $('sort').value='cheap'; buildFilters(); render() };
 
-async function runSearch(q, stage=null){
-  if(!q) return;
+async function runSearch(q, stage=null, searchOptions={}){
+  if(!q && !searchOptions.search_kind) return;
   if(q!==lastSearchQuery) picked.clear();
   lastSearchQuery=q; lastSearchStage=stage;
   btn.disabled = true; $('search-loading').hidden = false;
   results = []; buildFilters(); render(); extra.replaceChildren();
   out.replaceChildren();
   try{
-    const params=new URLSearchParams({q,mode:stage==='desc'?'desc':'name',ai:$('ai').checked?'1':'0',divar:$('search-divar').checked?'1':'0',sheypoor:$('search-sheypoor').checked?'1':'0'});
+    const params=new URLSearchParams({q,mode:stage==='desc'?'desc':'name',ai:$('ai').checked?'1':'0',divar:$('search-divar').checked?'1':'0',sheypoor:$('search-sheypoor').checked?'1':'0',
+      search_kind:searchOptions.search_kind||'product',city:searchOptions.city||'',transaction_type:searchOptions.transaction_type||'خرید',
+      property_type:searchOptions.property_type||'آپارتمان',vehicle_make:searchOptions.vehicle_make||'',
+      vehicle_model:searchOptions.vehicle_model||'',vehicle_part:searchOptions.vehicle_part||''});
     if(stage) params.set('stage',stage);
     const response=await fetch('/api/search?'+params.toString());
     if(!response.ok) throw new Error('خطای سرور: '+response.status);
@@ -611,13 +686,17 @@ async function runSearch(q, stage=null){
 }
 btn.onclick = () => {
   const q=$('q').value.trim();
-  if(!q) return;
+  const searchKind=$('search-kind').value;
+  const options={search_kind:searchKind,city:$('search-city').value,transaction_type:$('property-transaction').value,
+    property_type:$('property-type').value,vehicle_make:$('vehicle-make').value,vehicle_model:$('vehicle-model').value,
+    vehicle_part:$('vehicle-part').value};
+  if(!q && searchKind==='product') return;
   const normalized=q.trim().toLowerCase().replace(/\s+/g,' ');
-  const categoryWords=['تلویزیون','tv','television','phone','mobile','mobile phone','iphone','آیفون','smart phone','laptop','notebook','headphones','earbuds','smartwatch','لباسشویی','ماشین لباسشویی','ماشین رختشویی','washing machine','washer','ظرفشویی','ماشین ظرفشویی','dishwasher','گوشی','گوشی موبایل','موبایل','تلفن همراه','اسمارت فون','smartphone','تلفن ثابت','تلفن بی سیم','تلفن بی‌سیم','تلفن ویپ','تلفن تحت شبکه','لپتاپ','لپ تاپ','لپ‌تاپ','پاوربانک','پاور بانک','یخچال','یخچال فریزر','جاروبرقی','هدفون','هندزفری','اسپیکر','ساعت هوشمند','تبلت','مانیتور','دوربین','کفش','کتانی','کفش ورزشی','کفش چرم','کفش چرمی','لباس','پوشاک','لباس مردانه','لباس زنانه','پوشاک مردانه','پوشاک زنانه','لباس ورزشی','دریل','مینی فرز','فرز','ابزار برقی','اره','کارواش','کولر','کولر گازی','اسپلیت','پکیج','رادیاتور','آبگرمکن','بخاری','فریزر','مودم','روتر','کیبورد','ماوس','شارژر','تلفن','مایکروویو','قهوه‌ساز','ریش‌تراش','کنسول بازی','پرینتر','اسکنر','وبکم','پردازنده','کارت گرافیک','مادربرد','خودرو','دوچرخه','لوازم خانگی'];
+  const categoryWords=['تلویزیون','tv','television','phone','mobile','mobile phone','iphone','آیفون','smart phone','laptop','notebook','headphones','earbuds','smartwatch','لباسشویی','ماشین لباسشویی','ماشین رختشویی','washing machine','washer','ظرفشویی','ماشین ظرفشویی','dishwasher','گوشی','گوشی موبایل','موبایل','تلفن همراه','اسمارت فون','smartphone','تلفن ثابت','تلفن بی سیم','تلفن بی‌سیم','تلفن ویپ','تلفن تحت شبکه','لپتاپ','لپ تاپ','لپ‌تاپ','پاوربانک','پاور بانک','یخچال','یخچال فریزر','جاروبرقی','هدفون','هندزفری','اسپیکر','ساعت هوشمند','تبلت','مانیتور','دوربین','کفش','کتانی','کفش ورزشی','کفش چرم','کفش چرمی','لباس','پوشاک','لباس مردانه','لباس زنانه','پوشاک مردانه','پوشاک زنانه','لباس ورزشی','دریل','مینی فرز','فرز','ابزار برقی','اره','کارواش','کولر','کولر گازی','اسپلیت','پکیج','رادیاتور','آبگرمکن','بخاری','فریزر','مودم','روتر','کیبورد','ماوس','شارژر','تلفن','مایکروویو','قهوه‌ساز','ریش‌تراش','کنسول بازی','پرینتر','اسکنر','وبکم','پردازنده','کارت گرافیک','مادربرد','خودرو','دوچرخه','لوازم خانگی','قطعات کامپیوتر','سلامت و پزشکی','تجهیزات پزشکی','لوازم شخصی برقی','عطر و ادکلن','مراقبت و زیبایی مو','لباس مردانه','لباس زنانه','اکسسوری مردانه','اکسسوری زنانه','عینک','کیف زنانه','کیف مردانه','کت و شلوار','شلوار','پیراهن','ابزار برقی','ابزار شارژی','دریل شارژی','پیچ گوشتی شارژی','اره شارژی','مینی فرز شارژی','عینک آفتابی','فشارسنج','تب سنج','سشوار','اتو مو','عطر','ادکلن'];
   const hasCategoryWord=categoryWords.some(word=>normalized===word || normalized.startsWith(word+' ') || normalized.endsWith(' '+word) || normalized.includes(' '+word+' '));
   const hasBrandAndCategory=hasCategoryWord && q.split(/\s+/).length>1;
   const stage=$('mode').checked?'desc':(categoryWords.includes(normalized)||q.split(/\s+/).length===1||hasBrandAndCategory?'category':null);
-  runSearch(q,stage);
+  runSearch(q,searchKind==='product'?stage:null,options);
 };
 </script>
 </body></html>

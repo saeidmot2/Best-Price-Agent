@@ -158,7 +158,8 @@ def offer(source, title, price, url, **extra):
                                             extra.get("attributes")),
             "counterfeit": bool(counterfeit), "counterfeit_reason": counterfeit,
             "authenticity": "suspected_counterfeit" if counterfeit else "unverified",
-            "description": extra.get("description"), "status": extra.get("status")}
+            "description": extra.get("description"), "status": extra.get("status"),
+            "location": extra.get("location"), "posted_at": extra.get("posted_at") or extra.get("created_at") or extra.get("last_modified_at"), "date_label": extra.get("date_label") or "تاریخ ثبت آگهی"}
 
 
 def digikala(q):
@@ -254,10 +255,14 @@ def _money_from_listing(prices):
     return None
 
 
-def sheypoor(q):
-    """Search public Sheypoor listings through its current public JSON search endpoint."""
+def sheypoor(q, city=None):
+    """Search public Sheypoor listings; city is passed as a best-effort location filter."""
+    params = {"p": 1, "q": q}
+    if city:
+        params["city"] = city
+        params["location"] = city
     data = get_json("https://www.sheypoor.com/api/v10.0.0/search/iran",
-                    {"p": 1, "q": q}, "sheypoor",
+                    params, "sheypoor",
                     headers={"Accept": "application/vnd.api+json",
                              "Content-Type": "application/vnd.api+json",
                              "Origin": "https://www.sheypoor.com",
@@ -292,7 +297,10 @@ def sheypoor(q):
             out.append(offer("شیپور", title, price, url,
                              seller=(attrs.get("seller") or {}).get("name") if isinstance(attrs.get("seller"), dict) else None,
                              description=description, status=attrs.get("status"),
-                             location=location))
+                             location=location,
+                             posted_at=(attrs.get("created_at") or attrs.get("createdAt") or
+                                        attrs.get("published_at") or attrs.get("date") or
+                                        attrs.get("created")), date_label="تاریخ ثبت آگهی"))
     return out
 
 
@@ -306,13 +314,14 @@ def _walk_dicts(node):
             yield from _walk_dicts(value)
 
 
-def divar(q):
+def divar(q, city=None):
     """Search Divar through official Kenar API when DIVAR_API_KEY is configured."""
     api_key = os.getenv("DIVAR_API_KEY", "").strip()
     if not api_key:
         raise RuntimeError("برای جستجوی خودکار دیوار، متغیر محیطی DIVAR_API_KEY تنظیم نشده است.")
     url = "https://open-api.divar.ir/v2/open-platform/finder/post"
-    body = {"city": os.getenv("DIVAR_CITY", "tehran"), "query_text": q[:128]}
+    city_slug = (city or os.getenv("DIVAR_CITY", "tehran")).strip().lower()
+    body = {"city": city_slug, "query_text": q[:128]}
     req = urllib.request.Request(
         url, data=json.dumps(body, ensure_ascii=False).encode("utf-8"), method="POST",
         headers={"User-Agent": UA, "Accept": "application/json",
@@ -348,7 +357,10 @@ def divar(q):
         post_url = item.get("url") or f"https://divar.ir/v/{token}"
         out.append(offer("دیوار", str(title), price, post_url,
                          description=details.get("description") or item.get("description") or nested_description,
-                         status=nested_status, location=item.get("city")))
+                         status=nested_status, location=item.get("city") or city_slug,
+                         posted_at=(item.get("last_modified_at") or item.get("created_at") or
+                                    item.get("createdAt") or item.get("date")),
+                         date_label="آخرین به‌روزرسانی آگهی"))
     return out
 
 
