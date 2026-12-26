@@ -130,7 +130,7 @@ CATEGORIES = [*KEYWORDS, OTHER]
 
 _PATTERNS = {name: re.compile(rf"(?<![آ-یa-z])(?:{words})(?![آ-یa-z])", re.I) for name, words in KEYWORDS.items()}
 
-_CAR = re.compile(r"(?<![آ-یa-z])(?:پراید|پژو|peugeot|سمند|samand|بنز|مرسدس|رنو|renault|تویوتا|toyota|کیا|kia|هیوندای|hyundai|نیسان|nissan|بی\\s*ام\\s*و|bmw|benz|mercedes|mazda|هوندا|سوزوکی|فولکس|volkswagen|چری|ام\\s*وی\\s*ام|mvm|جک|jac|کی\\s*ام\\s*سی|kmc|هایما|فیدلیتی|دیگنیتی|لاماری|تیگو|آریزو|دنا|تیبا|کوییک|کوئیک|شاهین|تارا|رانا|ساینا)(?![آ-یa-z])", re.I)
+_CAR = re.compile(r"(?<![آ-یa-z])(?:پراید|پژو|peugeot|سمند|samand|بنز|مرسدس|رنو|renault|تویوتا|toyota|کیا|kia|هیوندای|hyundai|نیسان|nissan|بی\s*ام\s*و|bmw|benz|mercedes|mazda|هوندا|سوزوکی|فولکس|volkswagen|چری|ام\s*وی\s*ام|mvm|جک|jac|کی\s*ام\s*سی|kmc|هایما|فیدلیتی|دیگنیتی|لاماری|تیگو|آریزو|دنا|تیبا|کوییک|کوئیک|شاهین|تارا|رانا|ساینا)(?![آ-یa-z])", re.I)
 _BEFORE_CAR = set("خودرو اتومبیل سواری ماشین فروش فروشی خرید فوری حواله یک دستگاه ایران خودرو سایپا صفر".split())
 _NOT_CAR_PART = {"اسباب‌بازی و کودک", "پوشاک", "لباس مردانه", "لباس زنانه", "کفش", "خوراکی"}
 CAR_MIN_PRICE = 50_000_000  # تومان
