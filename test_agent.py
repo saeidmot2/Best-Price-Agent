@@ -363,6 +363,23 @@ class Test(unittest.TestCase):
         self.assertTrue(any("شهر دستی" in call.args[0] for call in divar_search.call_args_list))
         self.assertTrue(any("شهر دستی" in call.args[0] for call in sheypoor_search.call_args_list))
 
+    def test_real_estate_city_filter_uses_structured_city_not_street_or_query_text(self):
+        self.assertTrue(agent._city_location_matches("مازندران، بابل، مرکز شهر", "بابل", "babol"))
+        self.assertFalse(agent._city_location_matches("مازندران، قائم‌شهر، خیابان بابل", "بابل", "babol"))
+        self.assertFalse(agent._city_location_matches("خیابان بابل، قائم‌شهر", "بابل", "babol"))
+        self.assertFalse(agent._city_location_matches(None, "بابل", "babol"))
+        self.assertTrue(agent._city_location_matches({"city": "بابل", "district": "مرکز"}, "بابل", "babol"))
+
+    def test_real_estate_results_are_filtered_by_structured_city_for_each_source(self):
+        babol = sources.offer("شیپور", "آپارتمان خیابان بابل", 1000000000,
+                              "https://example.com/babol", location="مازندران، بابل")
+        qaem = sources.offer("شیپور", "آپارتمان خیابان بابل قائم‌شهر", 900000000,
+                             "https://example.com/qaem", location="مازندران، قائم‌شهر، خیابان بابل")
+        with mock.patch.object(sources, "divar", return_value=[]), \
+             mock.patch.object(sources, "sheypoor", return_value=[babol, qaem]):
+            result = agent.search("", use_ai=False, search_kind="real_estate", cities=["babol"])
+        self.assertEqual([item["url"] for item in result["results"]], ["https://example.com/babol"])
+
     def test_real_estate_search_without_selected_city_has_no_city_filter(self):
         with mock.patch.object(sources, "divar", return_value=[]) as divar_search:
             with mock.patch.object(sources, "sheypoor", return_value=[]) as sheypoor_search:
@@ -439,6 +456,10 @@ class Test(unittest.TestCase):
         self.assertIn("metricValue(o,'area')", page)
         self.assertIn("metricValue(o,'km')", page)
 
+        self.assertIn('id="generic-product-source"', page)
+        self.assertIn("$('generic-product-source').hidden=realEstate", page)
+        self.assertIn("$('product-scope-help').hidden=realEstate", page)
+        self.assertNotIn("فروشگاه‌ها روی نتایج اعمال می‌شوند", page)
         self.assertIn('id="city-search"', page)
         self.assertIn('id="city-options"', page)
         self.assertIn('id="city-manual"', page)
