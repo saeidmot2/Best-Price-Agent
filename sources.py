@@ -314,15 +314,23 @@ def _walk_dicts(node):
             yield from _walk_dicts(value)
 
 
-def divar(q, city=None, category=None, query=None):
-    """Search Divar through the official Kenar Finder v2 API.
+import divar_public
 
-    For vehicle/property searches use the documented category/city/query schema.
-    Keep query_text as a compatibility path for older free-text product searches.
+def divar(q, city=None, category=None, query=None):
+    """Search Divar using Kenar when configured, otherwise public category pages.
+
+    Public-page fallback deliberately avoids text-search query parameters and
+    only reads ordinary category pages that are visible without authentication.
     """
     api_key = os.getenv("DIVAR_API_KEY", "").strip()
     if not api_key:
-        raise RuntimeError("کلید DIVAR_API_KEY تنظیم نشده است؛ برای جستجوی دیوار، کلید کنار با مجوز SEARCH_POST لازم است.")
+        rows = divar_public.search(q, city=city, category=category)
+        if rows is None:
+            raise RuntimeError(
+                "برای این دسته هنوز استخراج عمومی دیوار فعال نیست؛ "
+                "می‌توان از کلید کنار با مجوز SEARCH_POST استفاده کرد."
+            )
+        return rows
     url = "https://open-api.divar.ir/v2/open-platform/finder/post"
     city_slug = (city or os.getenv("DIVAR_CITY", "")).strip().lower()
     body = {}
@@ -365,7 +373,6 @@ def divar(q, city=None, category=None, query=None):
             continue
         if not price:
             continue
-        # Official Kenar docs specify the search price value in Toman.
         post_url = item.get("url") or f"https://divar.ir/v/{token}"
         out.append(offer("دیوار", str(title), price, post_url,
                          description=details.get("description") or item.get("description") or nested_description,
@@ -374,7 +381,6 @@ def divar(q, city=None, category=None, query=None):
                                     item.get("createdAt") or item.get("date")),
                          date_label="آخرین به‌روزرسانی آگهی"))
     return out
-
 
 SOURCES = {"دیجی‌کالا": digikala, "ترب": torob, "باسلام": basalam,
            "شیپور": sheypoor, "دیوار": divar}
