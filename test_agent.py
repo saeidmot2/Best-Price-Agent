@@ -904,6 +904,18 @@ class Test(unittest.TestCase):
         self.assertEqual(rows[0]["location"], "babol")
         self.assertEqual(rows[0]["image"], "https://images.example.com/flat.jpg")
 
+    def test_divar_public_parser_rejects_pages_without_server_rendered_cards(self):
+        with self.assertRaisesRegex(RuntimeError, "JavaScript"):
+            divar_public._to_offers(
+                "<html><body><main id='app'></main></body></html>",
+                "خرید آپارتمان", "babol", "apartment-sell"
+            )
+
+    def test_divar_public_parser_rejects_unparseable_listing_cards(self):
+        html = '<a href="/v/abc12345"><span>آپارتمان ۸۰ متری</span></a>'
+        with self.assertRaisesRegex(RuntimeError, "قابل استخراج نبود"):
+            divar_public._to_offers(html, "آپارتمان", "babol", "apartment-sell")
+
     def test_divar_uses_public_category_page_without_api_key(self):
         row = sources.offer("دیوار", "آپارتمان ۸۰ متری", 3500000000,
                             "https://divar.ir/v/abc12345", location="babol")
