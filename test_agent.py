@@ -372,6 +372,19 @@ class Test(unittest.TestCase):
         self.assertIn("divar.ir", result["links"]["دیوار"])
         self.assertNotIn("google.com", result["links"]["دیوار"])
 
+    def test_real_estate_babol_is_sent_to_divar_as_city_slug(self):
+        babol = sources.offer("دیوار", "آپارتمان فروشی", 2500000000,
+                              "https://example.com/babol-divar", location="بابل")
+        with mock.patch.object(sources, "divar", return_value=[babol]) as divar_search, \
+             mock.patch.object(sources, "sheypoor", return_value=[]):
+            result = agent.search("", use_ai=False, search_kind="real_estate",
+                                  cities=["بابل"], transaction_type="خرید",
+                                  property_type="آپارتمان")
+        self.assertEqual(divar_search.call_args.kwargs["city"], "babol")
+        self.assertEqual(divar_search.call_args.kwargs["category"], "apartment-sell")
+        self.assertEqual([item["url"] for item in result["results"]],
+                         ["https://example.com/babol-divar"])
+
     def test_real_estate_search_supports_multiple_cities_and_deduplicates(self):
         same_tehran = sources.offer("دیوار", "آپارتمان فروشی", 1000000000,
                                     "https://example.com/shared", location="تهران")
