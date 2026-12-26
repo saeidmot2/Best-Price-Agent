@@ -62,8 +62,7 @@ dialog input,dialog select{background:var(--bg);margin-top:6px}
 </head>
 <body><main>
 <h2>قیمت‌یاب هوشمند</h2>
-<div class="mode-row"><button type="button" id="gear" aria-label="تنظیمات" title="تنظیمات">⚙️</button>
-<label class="switch"><span>نام کالا</span><input type="checkbox" id="mode" role="switch" aria-label="جستجو با شرح کالا"><i></i><span>شرح کالا</span></label></div>
+<div class="mode-row"><button type="button" id="gear" aria-label="تنظیمات" title="تنظیمات">⚙️</button></div>
 <textarea id="q" dir="auto" rows="1" placeholder="مثلاً: هدفون بلوتوثی انکر Q20i"></textarea>
 <div class="row" id="universal-product-identifiers">
 <label>برند (اختیاری)<input id="query-brand" type="search" dir="auto" autocomplete="off" placeholder="مثلاً: اخوان، بوش، شیرآلات شودر"></label>
@@ -90,9 +89,13 @@ dialog input,dialog select{background:var(--bg);margin-top:6px}
 </select></label><p class="mut">اگر نام کالا خالی باشد، جستجو بر اساس دسته انتخاب‌شده انجام می‌شود؛ «همه کالاها» جستجوی عمومی کالا را اجرا می‌کند.</p></div>
 <div id="real-estate-options" hidden>
 <div class="row"><label>نوع معامله<select id="property-transaction"><option value="خرید">خرید</option><option value="اجاره">اجاره / رهن</option></select></label><label>نوع ملک<select id="property-type"><option>آپارتمان</option><option>زمین</option><option>ویلا</option><option>منزل ویلایی</option></select></label></div>
-<label>شهر<select id="search-city">
-<option value="tehran">تهران</option><option value="mashhad">مشهد</option><option value="isfahan">اصفهان</option><option value="karaj">کرج</option><option value="shiraz">شیراز</option><option value="tabriz">تبریز</option><option value="qom">قم</option><option value="ahvaz">اهواز</option><option value="kermanshah">کرمانشاه</option><option value="urmia">ارومیه</option><option value="rasht">رشت</option><option value="zahedan">زاهدان</option><option value="kerman">کرمان</option><option value="yazd">یزد</option><option value="arak">اراک</option><option value="bandar-abbas">بندرعباس</option><option value="sanandaj">سنندج</option><option value="hamedan">همدان</option><option value="sari">ساری</option><option value="gorgan">گرگان</option><option value="birjand">بیرجند</option><option value="bojnurd">بجنورد</option><option value="bushehr">بوشهر</option><option value="ilam">ایلام</option><option value="shahrekord">شهرکرد</option><option value="yasuj">یاسوج</option><option value="zanjan">زنجان</option><option value="qazvin">قزوین</option><option value="semnan">سمنان</option><option value="khorramabad">خرم‌آباد</option><option value="ardabil">اردبیل</option>
-</select></label></div>
+<div class="check-filter">
+<label>جستجوی شهر<input id="city-search" type="search" placeholder="بخشی از نام شهر را بنویسید…" autocomplete="off"></label>
+<div id="city-options" class="check-list" aria-label="فهرست شهرها"></div>
+<div class="row"><input id="city-manual" type="text" placeholder="افزودن شهر خارج از فهرست"><button type="button" id="city-add" class="chip">افزودن</button></div>
+<div id="city-selected" class="filter-actions" aria-live="polite"></div>
+<p class="mut">فهرست شهرهای بزرگ بر پایه داده‌های سرشماری ۱۳۹۵ گسترش یافته است؛ شهرهای دیگر را نیز می‌توانید دستی اضافه کنید. اگر شهری انتخاب نشود، جستجو بدون فیلتر شهر انجام می‌شود.</p>
+</div></div>
 <div id="vehicle-options" hidden><div class="row">
 <label>برند خودرو<select id="vehicle-make"><option value="">همه برندها</option><option>پژو</option><option>سمند</option><option>پراید</option><option>بنز</option><option>رنو</option><option>تویوتا</option><option>کیا</option><option>هیوندای</option><option>نیسان</option><option>بی ام و</option><option>مزدا</option><option>هوندا</option><option>سوزوکی</option><option>چری</option><option>ام وی ام</option><option>جک</option><option>کی ام سی</option><option>هایما</option><option>فیدلیتی</option><option>دیگنیتی</option><option>لاماری</option><option>دنا</option><option>تیبا</option><option>کوییک</option><option>شاهین</option><option>تارا</option><option>رانا</option><option>ساینا</option></select></label>
 <label id="vehicle-model-wrap">مدل خودرو<select id="vehicle-model"><option value="">همه مدل‌ها</option></select></label></div>
@@ -221,6 +224,57 @@ let results = [], picked = new Set(), selectedModel = null;
 
 const $kind=$('search-kind'), $real=$('real-estate-options'), $vehicle=$('vehicle-options'), $partWrap=$('vehicle-part-wrap');
 const $product=$('product-options');
+
+const CITY_OPTIONS=[
+  ["تهران","tehran"],["مشهد","mashhad"],["اصفهان","isfahan"],["کرج","karaj"],["شیراز","shiraz"],["تبریز","tabriz"],["قم","qom"],["اهواز","ahvaz"],["کرمانشاه","kermanshah"],["ارومیه","urmia"],["رشت","rasht"],["زاهدان","zahedan"],["کرمان","kerman"],["یزد","yazd"],["اراک","arak"],["بندرعباس","bandar-abbas"],["سنندج","sanandaj"],["همدان","hamedan"],["ساری","sari"],["گرگان","gorgan"],["بیرجند","birjand"],["بجنورد","bojnurd"],["بوشهر","bushehr"],["ایلام","ilam"],["شهرکرد","shahrekord"],["یاسوج","yasuj"],["زنجان","zanjan"],["قزوین","qazvin"],["سمنان","semnan"],["خرم‌آباد","khorramabad"],["اردبیل","ardabil"],
+  ...["آبادان","آمل","اسلام‌شهر","اندیشه","اندیمشک","اهر","ایذه","ایرانشهر","بابل","بانه","برازجان","بروجرد","بم","بندر انزلی","بندرماهشهر","بوکان","بهبهان","پاکدشت","تربت جام","تربت حیدریه","جهرم","جیرفت","چابهار","خرمشهر","خمینی‌شهر","خوی","دزفول","دورود","رباط کریم","رفسنجان","زابل","ساوه","سبزوار","سقز","سیرجان","شاهرود","شاهین‌شهر","شوشتر","شهرضا","شهریار","فردیس","فسا","قائم‌شهر","قدس","قرچک","قوچان","کاشان","کمال‌شهر","کاشمر","گلستان","گنبد کاووس","لاهیجان","محمدشهر","مراغه","مرند","مرودشت","مریوان","مسجدسلیمان","ملارد","ملایر","مهاباد","میاندوآب","نجف‌آباد","نسیم‌شهر","نظرآباد","نیشابور","ورامین"] .map(name=>[name,name])
+];
+// شهرهای تکمیلی با جمعیت بیش از ۵۰ هزار نفر در سرشماری ۱۳۹۵؛ موارد خارج از فهرست نیز دستی‌پذیرند.
+const CITY_EXTRA=[
+"ابهر","میانه","پرند","دوگنبدان","کازرون","بهشهر","الوند","پارس‌آباد","سلماس","صدرا","بندر امام خمینی","قروه","شوش",
+"اسلام‌آباد غرب","محمدیه","الیگودرز","کوهدشت","فولادشهر","بناب","باغستان","شیروان","سهند","نقده",
+"میبد","تاکستان","لنگرود","بومهن","بهارستان","پردیس","میناب","خمین","داراب","مبارکه",
+"امیدیه","نورآباد (لرستان)","فیروزآباد","آران و بیدگل","باقرشهر","چالوس","ماهدشت","لار","مشکین‌دشت","نکا",
+"زرند","بندر کنگان","آبیک","سراوان","بابلسر","اسفراین","پیشوا","آباده","دامغان","گلپایگان",
+"صالحیه","کامیاران","بروجن","نورآباد (فارس)","دهدشت","خاش","تایباد","کوت عبدالله","زرین‌شهر","اسدآباد",
+"هشتگرد","تنکابن","خرمدره","اقبالیه","جوانرود","هشتپر","صباشهر","بندر ترکمن","علی‌آباد کتول","کهنوج",
+"حمیدیا","شهربابک","نهاوند","اردکان","رامهرمز","مشگین‌شهر","بندر گناوه"
+].map(name=>[name,name]);
+CITY_OPTIONS.push(...CITY_EXTRA);
+const CITY_OPTIONS_UNIQUE=[...new Map(CITY_OPTIONS.map(([label,value])=>[label.toLocaleLowerCase('fa'),[label,value]])).values()];
+const selectedCities=new Map();
+function renderCityOptions(){
+  const query=($('city-search').value||'').trim().toLocaleLowerCase('fa');
+  const box=$('city-options'); box.replaceChildren();
+  for(const [label,value] of CITY_OPTIONS_UNIQUE){
+    if(query && !label.toLocaleLowerCase('fa').includes(query)) continue;
+    const row=el('label'); const input=el('input'); input.type='checkbox'; input.checked=selectedCities.has(value); input.style.width='auto';
+    input.onchange=()=>{if(input.checked)selectedCities.set(value,label);else selectedCities.delete(value);renderSelectedCities()};
+    row.append(input,document.createTextNode(label)); box.append(row);
+  }
+  if(!box.children.length) box.append(el('p','شهری در فهرست پیدا نشد؛ می‌توانید آن را دستی اضافه کنید.','mut'));
+}
+function renderSelectedCities(){
+  const box=$('city-selected'); box.replaceChildren();
+  for(const [value,label] of selectedCities){
+    const chip=el('button',label+' ×','chip'); chip.type='button'; chip.onclick=()=>{selectedCities.delete(value);renderCityOptions();renderSelectedCities()}; box.append(chip);
+  }
+  if(!selectedCities.size) box.append(el('span','هیچ شهری انتخاب نشده است؛ جستجو سراسری خواهد بود.','mut'));
+}
+function getSelectedCities(){return [...selectedCities.keys()]}
+$('city-search').addEventListener('input',renderCityOptions);
+$('city-add').onclick=()=>{
+  const value=$('city-manual').value.trim().replace(/\s+/g,' ');
+  if(!value) return;
+  const known=CITY_OPTIONS_UNIQUE.find(([label])=>label.toLocaleLowerCase('fa')===value.toLocaleLowerCase('fa'));
+  const key=known?known[1]:value;
+  const label=known?known[0]:value;
+  if(![...selectedCities.values()].some(x=>x.toLocaleLowerCase('fa')===label.toLocaleLowerCase('fa'))) selectedCities.set(key,label);
+  $('city-manual').value=''; renderCityOptions(); renderSelectedCities();
+};
+$('city-manual').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();$('city-add').click()}});
+renderCityOptions(); renderSelectedCities();
+
 const scopeInputs={product:$('scope-product'),vehicle:$('scope-vehicle'),vehicle_parts:$('scope-vehicle-parts'),real_estate:$('scope-real-estate')};
 function setSearchScope(kind){$kind.value=kind;for(const [name,input] of Object.entries(scopeInputs))input.checked=name===kind;updateSpecialSearch()}
 Object.entries(scopeInputs).forEach(([kind,input])=>input.addEventListener('change',()=>{if(input.checked)setSearchScope(kind);else if(!Object.values(scopeInputs).some(x=>x.checked))setSearchScope('product')}));
@@ -458,9 +512,6 @@ function buildFilters(){
 $('category-search').oninput=()=>filterList('categories','category-search');
 $('brand-search').oninput=()=>filterList('brands','brand-search');
 buildFilters();
-$('mode').onchange = () => { $('q').placeholder = $('mode').checked
-  ? 'مثلاً: چیزی که تلویزیون را رویش بگذارم و ارتفاعش قابل تنظیم باشد'
-  : 'مثلاً: هدفون بلوتوثی انکر Q20i' };
 const settingsDialog=$('settings');
 let settingsScrollY=0, settingsBodyStyles=null;
 function lockPageBehindSettings(){
@@ -555,8 +606,8 @@ async function runSearch(q, stage=null, searchOptions={}){
   results = []; buildFilters(); render(); extra.replaceChildren();
   out.replaceChildren();
   try{
-    const params=new URLSearchParams({q,mode:stage==='desc'?'desc':'name',ai:$('ai').checked?'1':'0',divar:$('search-divar').checked?'1':'0',sheypoor:$('search-sheypoor').checked?'1':'0',
-      search_kind:searchOptions.search_kind||'product',city:searchOptions.city||'',transaction_type:searchOptions.transaction_type||'خرید',
+    const params=new URLSearchParams({q,mode:'name',ai:$('ai').checked?'1':'0',divar:$('search-divar').checked?'1':'0',sheypoor:$('search-sheypoor').checked?'1':'0',
+      search_kind:searchOptions.search_kind||'product',city:searchOptions.city||'',cities:JSON.stringify(searchOptions.cities||[]),transaction_type:searchOptions.transaction_type||'خرید',
       property_type:searchOptions.property_type||'آپارتمان',vehicle_make:searchOptions.vehicle_make||'',
       vehicle_model:searchOptions.vehicle_model||'',vehicle_part:searchOptions.vehicle_part||''});
     if(stage) params.set('stage',stage);
@@ -640,7 +691,7 @@ async function runSearch(q, stage=null, searchOptions={}){
       const box=el('div','حدس‌ها (برای جستجوی دقیق‌تر لمس کنید):','mut');
       for(const suggestion of d.suggestions){
         const b=el('button',suggestion,'chip'); b.type='button';
-        b.onclick=()=>{ $('mode').checked=false; $('mode').onchange(); $('q').value=suggestion; runSearch(suggestion); };
+        b.onclick=()=>{ $('q').value=suggestion; runSearch(suggestion); };
         box.append(b);
       }
       out.append(box);
@@ -692,14 +743,14 @@ btn.onclick = () => {
   const searchKind=$('search-kind').value;
   const scopeFallback=searchKind==='product'?($('product-category').value||((queryBrand||queryModel)?'':'کالا')):searchKind==='vehicle'?'خودرو':searchKind==='vehicle_parts'?'قطعات خودرو':'';
   const q=[baseQuery||scopeFallback,queryBrand,queryModel].filter(Boolean).join(' ').trim();
-  const options={search_kind:searchKind,city:$('search-city').value,transaction_type:$('property-transaction').value,
+  const options={search_kind:searchKind,city:'',cities:searchKind==='real_estate'?getSelectedCities():[],transaction_type:$('property-transaction').value,
     property_type:$('property-type').value,vehicle_make:$('vehicle-make').value,vehicle_model:$('vehicle-model').value,
     vehicle_part:$('vehicle-part').value};
   const normalized=baseQuery.trim().toLowerCase().replace(/\s+/g,' ');
   const categoryWords=['تلویزیون','tv','television','phone','mobile','mobile phone','iphone','آیفون','smart phone','laptop','notebook','headphones','earbuds','smartwatch','لباسشویی','ماشین لباسشویی','ماشین رختشویی','washing machine','washer','ظرفشویی','ماشین ظرفشویی','dishwasher','گوشی','گوشی موبایل','موبایل','تلفن همراه','اسمارت فون','smartphone','تلفن ثابت','تلفن بی سیم','تلفن بی‌سیم','تلفن ویپ','تلفن تحت شبکه','لپتاپ','لپ تاپ','لپ‌تاپ','پاوربانک','پاور بانک','یخچال','یخچال فریزر','جاروبرقی','هدفون','هندزفری','اسپیکر','ساعت هوشمند','تبلت','مانیتور','دوربین','کفش','کتانی','کفش ورزشی','کفش چرم','کفش چرمی','لباس','پوشاک','لباس مردانه','لباس زنانه','پوشاک مردانه','پوشاک زنانه','لباس ورزشی','دریل','مینی فرز','فرز','ابزار برقی','اره','کارواش','کولر','کولر گازی','اسپلیت','پکیج','رادیاتور','آبگرمکن','بخاری','فریزر','مودم','روتر','کیبورد','ماوس','شارژر','تلفن','مایکروویو','قهوه‌ساز','ریش‌تراش','کنسول بازی','پرینتر','اسکنر','وبکم','پردازنده','کارت گرافیک','مادربرد','خودرو','دوچرخه','لوازم خانگی','قطعات کامپیوتر','سلامت و پزشکی','تجهیزات پزشکی','لوازم شخصی برقی','عطر و ادکلن','مراقبت و زیبایی مو','لباس مردانه','لباس زنانه','اکسسوری مردانه','اکسسوری زنانه','عینک','کیف زنانه','کیف مردانه','کت و شلوار','شلوار','پیراهن','ابزار برقی','ابزار شارژی','دریل شارژی','پیچ گوشتی شارژی','اره شارژی','مینی فرز شارژی','عینک آفتابی','فشارسنج','تب سنج','سشوار','اتو مو','عطر','ادکلن'];
   const hasCategoryWord=categoryWords.some(word=>normalized===word || normalized.startsWith(word+' ') || normalized.endsWith(' '+word) || normalized.includes(' '+word+' '));
   const hasBrandAndCategory=hasCategoryWord && q.split(/\s+/).length>1;
-  const stage=$('mode').checked?'desc':(baseQuery && (categoryWords.includes(normalized)||q.split(/\s+/).length===1||hasBrandAndCategory)?'category':null);
+  const stage=baseQuery && (categoryWords.includes(normalized)||q.split(/\s+/).length===1||hasBrandAndCategory)?'category':null;
   runSearch(q,searchKind==='product'?stage:null,options);
 };
 </script>

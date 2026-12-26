@@ -918,25 +918,40 @@ def _is_bare_query(text, category_aliases):
 
 
 def search(description, mode="name", use_ai=True, stage=None, include_divar=False, include_sheypoor=False,
-           search_kind="product", city="", transaction_type="خرید", property_type="آپارتمان",
+           search_kind="product", city="", cities=None, transaction_type="خرید", property_type="آپارتمان",
            vehicle_make="", vehicle_model="", vehicle_part=""):
     description = description.strip()[:500]
     by_need = mode == "desc"
     search_kind = search_kind if search_kind in ("product", "vehicle", "vehicle_parts", "real_estate") else "product"
     city = str(city or "").strip().lower()
+    city_names = {"tehran": "تهران", "mashhad": "مشهد", "isfahan": "اصفهان", "karaj": "کرج",
+                  "shiraz": "شیراز", "tabriz": "تبریز", "qom": "قم", "ahvaz": "اهواز",
+                  "kermanshah": "کرمانشاه", "urmia": "ارومیه", "rasht": "رشت", "zahedan": "زاهدان",
+                  "kerman": "کرمان", "yazd": "یزد", "arak": "اراک", "bandar-abbas": "بندرعباس",
+                  "sanandaj": "سنندج", "hamedan": "همدان", "sari": "ساری", "gorgan": "گرگان",
+                  "birjand": "بیرجند", "bojnurd": "بجنورد", "bushehr": "بوشهر", "ilam": "ایلام",
+                  "shahrekord": "شهرکرد", "yasuj": "یاسوج", "zanjan": "زنجان", "qazvin": "قزوین",
+                  "semnan": "سمنان", "khorramabad": "خرم‌آباد", "ardabil": "اردبیل"}
+    selected_cities = []
+    raw_cities = cities if isinstance(cities, (list, tuple, set)) else []
+    if not raw_cities and city:
+        raw_cities = [city]
+    seen_cities = set()
+    for raw_city in raw_cities:
+        value = str(raw_city or "").strip()
+        if not value:
+            continue
+        key = value.casefold()
+        if key in seen_cities:
+            continue
+        seen_cities.add(key)
+        selected_cities.append(value)
+    city_targets = [(city_names.get(value.lower(), value), value.lower() if value.lower() in city_names else None)
+                    for value in selected_cities]
     if search_kind == "real_estate":
         transaction_type = "اجاره" if transaction_type == "اجاره" else "خرید"
         property_type = property_type if property_type in ("آپارتمان", "زمین", "ویلا", "منزل ویلایی") else "آپارتمان"
-        city_names = {"tehran": "تهران", "mashhad": "مشهد", "isfahan": "اصفهان", "karaj": "کرج",
-                      "shiraz": "شیراز", "tabriz": "تبریز", "qom": "قم", "ahvaz": "اهواز",
-                      "kermanshah": "کرمانشاه", "urmia": "ارومیه", "rasht": "رشت", "zahedan": "زاهدان",
-                      "kerman": "کرمان", "yazd": "یزد", "arak": "اراک", "bandar-abbas": "بندرعباس",
-                      "sanandaj": "سنندج", "hamedan": "همدان", "sari": "ساری", "gorgan": "گرگان",
-                      "birjand": "بیرجند", "bojnurd": "بجنورد", "bushehr": "بوشهر", "ilam": "ایلام",
-                      "shahrekord": "شهرکرد", "yasuj": "یاسوج", "zanjan": "زنجان", "qazvin": "قزوین",
-                      "semnan": "سمنان", "khorramabad": "خرم‌آباد", "ardabil": "اردبیل"}
-        city_label = city_names.get(city, city)
-        description = " ".join(x for x in (transaction_type, property_type, city_label, description) if x).strip()
+        description = " ".join(x for x in (transaction_type, property_type, description) if x).strip()
         include_divar = include_sheypoor = True
         by_need = False
     elif search_kind == "vehicle":
@@ -1012,8 +1027,8 @@ def search(description, mode="name", use_ai=True, stage=None, include_divar=Fals
     query = phrases[0]
     if search_kind in ("real_estate", "vehicle", "vehicle_parts"):
         active_sources = {
-            "دیوار": (lambda query: sources.divar(query, city=city or None)),
-            "شیپور": (lambda query: sources.sheypoor(query, city=city or None)),
+            "دیوار": sources.divar,
+            "شیپور": sources.sheypoor,
         }
         if search_kind == "vehicle_parts":
             active_sources["ترب"] = sources.torob
@@ -1024,10 +1039,26 @@ def search(description, mode="name", use_ai=True, stage=None, include_divar=Fals
                           (name == "شیپور" and include_sheypoor)}
     offers, errors, offline, failed, found_in = [], {}, set(), {}, set()
     blocked = set()  # فروشگاه‌هایی که اتصال را قطع یا رد کرده‌اند (نشانه فیلترشکن)
-    with ThreadPoolExecutor(max_workers=max(1, min(9, len(active_sources) * len(queries)))) as pool:
-        # با هسته نام جستجو می‌شود تا ویژگی‌ها نتیجه را صفر نکنند
-        jobs = [(name, pool.submit(fn, core)) for core, _ in queries for name, fn in active_sources.items()]
-        for name, job in jobs:
+    jobs_to_run = []
+    for core, _ in queries:
+        if search_kind == "real_estate":
+            targets = city_targets or [("", None)]
+            for city_label, city_slug in targets:
+                city_query = f"{core} {city_label}".strip() if city_label and not city_slug else core
+                for name, fn in active_sources.items():
+                    jobs_to_run.append((name, fn, city_query, city_slug))
+        else:
+            for name, fn in active_sources.items():
+                jobs_to_run.append((name, fn, core, city or None))
+    with ThreadPoolExecutor(max_workers=max(1, min(12, len(jobs_to_run)))) as pool:
+        futures = []
+        for name, fn, query_text, city_filter in jobs_to_run:
+            if name in ("دیوار", "شیپور"):
+                future = pool.submit(fn, query_text, city=city_filter)
+            else:
+                future = pool.submit(fn, query_text)
+            futures.append((name, future))
+        for name, job in futures:
             try:
                 found = job.result()
                 offers += found
@@ -1037,7 +1068,7 @@ def search(description, mode="name", use_ai=True, stage=None, include_divar=Fals
                 if isinstance(e, OSError) and not hasattr(e, "code"):
                     offline.add(name)
                 if (isinstance(e, OSError) and getattr(e, "code", None) in (None, 403, 451)) \
-                        or isinstance(e, json.JSONDecodeError):  # صفحه مسدودسازی به‌جای داده
+                        or isinstance(e, json.JSONDecodeError):
                     blocked.add(name)
                 failed[name] = f"{type(e).__name__}: {e}"[:150]
     for name in active_sources:

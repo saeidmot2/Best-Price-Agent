@@ -234,6 +234,26 @@ def filter_manual_suspicious(result):
     return result
 
 
+def _parse_city_list(raw):
+    """Parse selected city slugs/names from an optional JSON array."""
+    if not raw:
+        return []
+    try:
+        values = json.loads(raw)
+    except (TypeError, ValueError):
+        return []
+    if not isinstance(values, list):
+        return []
+    result, seen = [], set()
+    for item in values:
+        value = str(item or "").strip()
+        key = value.casefold()
+        if value and key not in seen:
+            seen.add(key)
+            result.append(value)
+    return result
+
+
 class Handler(BaseHTTPRequestHandler):
     def log_message(self, fmt, *args):
         sys.stderr.write("[%s] %s\n" % (self.log_date_time_string(), fmt % args))
@@ -269,6 +289,7 @@ class Handler(BaseHTTPRequestHandler):
                                       params.get("sheypoor", ["0"])[0] == "1",
                                       search_kind=params.get("search_kind", ["product"])[0],
                                       city=params.get("city", [""])[0],
+                                      cities=_parse_city_list(params.get("cities", [""])[0]),
                                       transaction_type=params.get("transaction_type", ["خرید"])[0],
                                       property_type=params.get("property_type", ["آپارتمان"])[0],
                                       vehicle_make=params.get("vehicle_make", [""])[0],
@@ -355,13 +376,22 @@ def api_call(method, request_path, body=""):
             return {"reports": list_manual_reports()}, 200
         if method == "GET" and path == "/api/search":
             q = params.get("q", [""])[0].strip()
-            if not q:
+            search_kind = params.get("search_kind", ["product"])[0]
+            if not q and search_kind == "product":
                 return {"error": "عبارت جستجو خالی است"}, 400
             result = agent.search(q, params.get("mode", ["name"])[0],
                                  params.get("ai", ["1"])[0] == "1",
                                  params.get("stage", [None])[0],
                                  params.get("divar", ["0"])[0] == "1",
-                                 params.get("sheypoor", ["0"])[0] == "1")
+                                 params.get("sheypoor", ["0"])[0] == "1",
+                                 search_kind=search_kind,
+                                 city=params.get("city", [""])[0],
+                                 cities=_parse_city_list(params.get("cities", [""])[0]),
+                                 transaction_type=params.get("transaction_type", ["خرید"])[0],
+                                 property_type=params.get("property_type", ["آپارتمان"])[0],
+                                 vehicle_make=params.get("vehicle_make", [""])[0],
+                                 vehicle_model=params.get("vehicle_model", [""])[0],
+                                 vehicle_part=params.get("vehicle_part", [""])[0])
             return filter_manual_suspicious(result), 200
         if method == "POST":
             data = json.loads(body or "{}")

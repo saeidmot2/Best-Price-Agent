@@ -323,6 +323,34 @@ class Test(unittest.TestCase):
         self.assertEqual(result["search_kind"], "real_estate")
         self.assertTrue(all(x["source"] in ("دیوار", "شیپور") for x in result["results"]))
 
+    def test_real_estate_search_supports_multiple_cities_and_deduplicates(self):
+        same = sources.offer("دیوار", "آپارتمان فروشی", 1000000000, "https://example.com/shared")
+        other = sources.offer("شیپور", "آپارتمان فروشی مشهد", 1100000000, "https://example.com/mashhad")
+        with mock.patch.object(sources, "divar", side_effect=lambda q, city=None: [same] if city == "tehran" else [] if city is None else [same]) as divar_search:
+            with mock.patch.object(sources, "sheypoor", side_effect=lambda q, city=None: [other] if city == "mashhad" else []) as sheypoor_search:
+                result = agent.search("", use_ai=False, search_kind="real_estate",
+                                      cities=["tehran", "mashhad", "tehran", "شهر دستی"])
+        self.assertEqual(len(result["results"]), 2)
+        self.assertEqual({call.kwargs.get("city") for call in divar_search.call_args_list}, {"tehran", "mashhad", None})
+        self.assertEqual({call.kwargs.get("city") for call in sheypoor_search.call_args_list}, {"tehran", "mashhad", None})
+        self.assertTrue(any("شهر دستی" in call.args[0] for call in divar_search.call_args_list))
+        self.assertTrue(any("شهر دستی" in call.args[0] for call in sheypoor_search.call_args_list))
+
+    def test_real_estate_search_without_selected_city_has_no_city_filter(self):
+        with mock.patch.object(sources, "divar", return_value=[]) as divar_search:
+            with mock.patch.object(sources, "sheypoor", return_value=[]) as sheypoor_search:
+                agent.search("", use_ai=False, search_kind="real_estate", cities=[])
+        self.assertTrue(divar_search.called)
+        self.assertTrue(sheypoor_search.called)
+        self.assertTrue(all(call.kwargs.get("city") is None for call in divar_search.call_args_list))
+        self.assertTrue(all(call.kwargs.get("city") is None for call in sheypoor_search.call_args_list))
+
+    def test_city_list_parser_deduplicates_and_ignores_invalid_json(self):
+        self.assertEqual(server._parse_city_list('["tehran", "mashhad", "tehran", " "]'),
+                         ["tehran", "mashhad"])
+        self.assertEqual(server._parse_city_list("not-json"), [])
+        self.assertEqual(server._parse_city_list('{"city":"tehran"}'), [])
+
     def test_vehicle_parts_search_checks_torob_and_tags_selected_vehicle(self):
         rows = [sources.offer("ترب", "لنت ترمز جلو پژو 206", 1500000, "https://example.com/part")]
         with mock.patch.object(sources, "torob", return_value=rows) as torob_search, \
@@ -366,7 +394,11 @@ class Test(unittest.TestCase):
             self.assertIn(f'id="{scope_id}"', page)
         self.assertIn('id="property-transaction"', page)
         self.assertIn('id="property-type"', page)
-        self.assertIn('id="search-city"', page)
+        self.assertIn('id="city-search"', page)
+        self.assertIn('id="city-options"', page)
+        self.assertIn('id="city-manual"', page)
+        self.assertIn('cities:JSON.stringify(searchOptions.cities||[])', page)
+        self.assertNotIn('id="search-city"', page)
         self.assertIn('id="vehicle-make"', page)
         self.assertIn('id="vehicle-model"', page)
         self.assertIn("const scopeFallback=searchKind==='product'?($('product-category').value||((queryBrand||queryModel)?'':'کالا'))", page)
@@ -465,9 +497,12 @@ class Test(unittest.TestCase):
                 with self.assertRaises(ValueError):
                     providers.save({"id": saved["id"], "name": "a", "base_url": "https://two.example/v1", "model": "m"})
 
-    def test_description_mode_is_sent_by_the_page(self):
+    def test_product_search_uses_name_mode_only(self):
         page = Path(__file__).with_name("index.html").read_text(encoding="utf-8")
-        self.assertIn("mode:stage==='desc'?'desc':'name'", page)
+        self.assertIn("mode:'name'", page)
+        self.assertNotIn('id="mode"', page)
+        self.assertNotIn("شرح کالا", page)
+        self.assertNotIn("$('mode')", page)
 
     def test_single_non_brand_word_still_searches_products(self):
         with mock.patch.dict(sources.SOURCES, {}, clear=True):

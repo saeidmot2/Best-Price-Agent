@@ -320,8 +320,10 @@ def divar(q, city=None):
     if not api_key:
         raise RuntimeError("برای جستجوی خودکار دیوار، متغیر محیطی DIVAR_API_KEY تنظیم نشده است.")
     url = "https://open-api.divar.ir/v2/open-platform/finder/post"
-    city_slug = (city or os.getenv("DIVAR_CITY", "tehran")).strip().lower()
-    body = {"city": city_slug, "query_text": q[:128]}
+    city_slug = (city or os.getenv("DIVAR_CITY", "")).strip().lower()
+    body = {"query_text": q[:128]}
+    if city_slug:
+        body["city"] = city_slug
     req = urllib.request.Request(
         url, data=json.dumps(body, ensure_ascii=False).encode("utf-8"), method="POST",
         headers={"User-Agent": UA, "Accept": "application/json",
@@ -357,7 +359,7 @@ def divar(q, city=None):
         post_url = item.get("url") or f"https://divar.ir/v/{token}"
         out.append(offer("دیوار", str(title), price, post_url,
                          description=details.get("description") or item.get("description") or nested_description,
-                         status=nested_status, location=item.get("city") or city_slug,
+                         status=nested_status, location=item.get("city") or city_slug or None,
                          posted_at=(item.get("last_modified_at") or item.get("created_at") or
                                     item.get("createdAt") or item.get("date")),
                          date_label="آخرین به‌روزرسانی آگهی"))
