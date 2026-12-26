@@ -898,7 +898,7 @@ class Test(unittest.TestCase):
         """
         rows = divar_public._to_offers(html, "خرید آپارتمان", "babol", "apartment-sell")
         self.assertEqual(len(rows), 1)
-        self.assertEqual(rows[0]["title"], "آپارتمان ۸۰ متری دو خوابه ۳٬۵۰۰٬۰۰۰٬۰۰۰ تومان")
+        self.assertEqual(rows[0]["title"], "آپارتمان 80 متری دو خوابه 3٬500٬000٬000 تومان")
         self.assertEqual(rows[0]["price"], 3500000000)
         self.assertEqual(rows[0]["url"], "https://divar.ir/v/abc12345")
         self.assertEqual(rows[0]["location"], "babol")
