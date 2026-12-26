@@ -1084,19 +1084,18 @@ def search(description, mode="name", use_ai=True, stage=None, include_divar=Fals
             for city_label, city_slug in targets:
                 city_query = f"{core} {city_label}".strip() if city_label and not city_slug else core
                 for name, fn in active_sources.items():
-                    jobs_to_run.append((name, fn, city_query, city_slug))
+                    jobs_to_run.append((name, fn, city_query, city_slug, city_label))
         else:
             for name, fn in active_sources.items():
-                jobs_to_run.append((name, fn, core, city or None))
+                jobs_to_run.append((name, fn, core, city or None, ""))
     with ThreadPoolExecutor(max_workers=max(1, min(12, len(jobs_to_run)))) as pool:
         futures = []
-        for name, fn, query_text, city_filter in jobs_to_run:
+        for name, fn, query_text, city_filter, requested_city_label in jobs_to_run:
             if name in ("دیوار", "شیپور"):
                 future = pool.submit(fn, query_text, city=city_filter)
             else:
                 future = pool.submit(fn, query_text)
-            futures.append((name, future, city_label if search_kind == "real_estate" else "",
-                            city_filter if search_kind == "real_estate" else None))
+            futures.append((name, future, requested_city_label, city_filter))
         for name, job, requested_city_label, requested_city_slug in futures:
             try:
                 found = job.result()
