@@ -256,6 +256,14 @@ class Test(unittest.TestCase):
         ranked = agent.rank(agent.search_query_variants("s25"), phones)
         self.assertFalse(any(o.get("needs_review") for o in ranked))
 
+    def test_review_label_is_consistent_for_equal_and_nearby_prices(self):
+        prices = [8, 15, 16, 17, 21, 22, 23, 24, 25, 40]
+        rows = [sources.offer("x", f"مینی فرز DCA ASM{i:02d}", p * 1000000, f"https://e/{i}")
+                for i, p in enumerate(prices)]
+        ranked = agent.rank(agent.search_query_variants("asm"), rows)
+        labelled = sorted(o["price"] // 1000000 for o in ranked if o["needs_review"])
+        self.assertEqual(labelled, [15, 16, 17])
+
     def test_ambiguous_brand_names_need_context(self):
         for text in ("میله پرده", "کیف دل آرا", "ساعت دیواری بست فلزی"):
             self.assertIsNone(agent.brand_in_text(text), text)

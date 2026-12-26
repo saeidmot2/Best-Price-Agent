@@ -521,26 +521,26 @@ _INSTALLMENT = re.compile(r"(?<![آ-ی])(?:قسطی|اقساط|اقساطی|قس
 
 
 def mark_needs_review(offers):
-    """برچسب «قابل بررسی بیشتر»: قیمتی که تکرار شده و ارزان‌تر از سطح قیمت بعدی است، ولی نه کمتر از نصف آن.
+    """برچسب «قابل بررسی بیشتر» برای قیمت‌های بین ۵۰ تا ۸۰ درصد «قیمت مبنا».
 
-    گوشی، دست دوم و قسطی بررسی نمی‌شوند و آگهی برچسب‌خورده از فهرست حذف نمی‌شود.
+    قیمت مبنا میانه آگهی‌های همان نوع کالا در همین جستجو است؛ پس دو قیمت برابر
+    همیشه یک نتیجه می‌گیرند. گوشی، دست دوم و قسطی بررسی نمی‌شوند و چیزی حذف نمی‌شود.
     """
     groups = {}
     for o in offers:
         o["needs_review"] = False
         text = " ".join(str(o.get(k) or "") for k in ("title", "description", "status"))
-        signature = _model_signature(model_of(o["title"]))
-        if signature and not (o.get("used") or o.get("suspicious") or _INSTALLMENT.search(text)
-                              or categories.category_of(o["title"]) == "موبایل"):
-            groups.setdefault(signature, []).append(o)
+        category = categories.category_of(o["title"])
+        if not (o.get("used") or o.get("suspicious") or _INSTALLMENT.search(text) or category == "موبایل"):
+            groups.setdefault(category, []).append(o)
     for group in groups.values():
-        repeated = [o for o in group if any(
-            other is not o and abs(other["price"] - o["price"]) <= min(other["price"], o["price"]) * 0.15
-            for other in group)]
-        for o in repeated:
-            higher = [other["price"] for other in repeated if other["price"] > o["price"] * 1.15]
-            if higher and o["price"] >= min(higher) * 0.5:
+        if len(group) < 4:
+            continue  # با آگهی‌های کم، قیمت مبنا قابل اتکا نیست
+        base = int(statistics.median(o["price"] for o in group))
+        for o in group:
+            if base * 0.5 <= o["price"] < base * 0.8:
                 o["needs_review"] = True
+                o["review_base"] = base
 
 
 def rank(queries, offers, limit=80, by_need=False):
