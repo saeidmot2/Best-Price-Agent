@@ -564,7 +564,11 @@ def rank(queries, offers, limit=80, by_need=False):
                 if not peer_prices:
                     continue
                 peer_reference = statistics.median(peer_prices)
-                if peer_reference and offer["price"] < peer_reference * 0.5:
+                # برای کالای غیر از گوشی، قیمتی که فروشنده دیگری هم نزدیک آن می‌دهد قیمت بازار است.
+                corroborated = not is_phone_query(queries[0][0]) and any(
+                    abs(other["price"] - offer["price"]) <= offer["price"] * 0.15
+                    for other in priced if other is not offer)
+                if peer_reference and offer["price"] < peer_reference * 0.5 and not corroborated:
                     offer["suspicious_score"] += 2
                     offer["suspicious_reasons"].append(
                         "ریسک شدید قیمت: بیش از ۵۰٪ ارزان‌تر از پیشنهادهای دیگرِ همین مدل؛ قیمت و اصالت فروشنده را بررسی کنید"
@@ -572,12 +576,11 @@ def rank(queries, offers, limit=80, by_need=False):
 
     # وقتی بیشتر آگهی‌ها فیک‌اند میانه هم فیک است؛ مرجع، دومین قیمت بالای همان خانواده است
     # (دومی، تا یک قیمت اشتباه و خیلی بالا بقیه را مشکوک نکند).
-    if requested_model and len(good) >= 3:
+    if requested_model and len(good) >= 3 and is_phone_query(queries[0][0]):
         reference = sorted((o["price"] for o in good), reverse=True)[1]
-        if is_phone_query(queries[0][0]):
-            # قیمت زیر ۵٪ گوشی یعنی لوازم جانبی است، حتی اگر نام آن در فهرست بالا نباشد.
-            good = [o for o in good if o["price"] >= reference * 0.05
-                    or re.match(r"(?:گوشی|موبایل)(?![آ-ی])", normalize_product_text(o["title"]))]
+        # قیمت زیر ۵٪ گوشی یعنی لوازم جانبی است، حتی اگر نام آن در فهرست بالا نباشد.
+        good = [o for o in good if o["price"] >= reference * 0.05
+                or re.match(r"(?:گوشی|موبایل)(?![آ-ی])", normalize_product_text(o["title"]))]
         for o in good:
             if o["price"] < reference * 0.3:
                 o["suspicious_score"] += 2

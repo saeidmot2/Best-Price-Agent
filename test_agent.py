@@ -234,6 +234,15 @@ class Test(unittest.TestCase):
             found = [o["title"] for o in agent.rank(agent.search_query_variants(query), rows)]
             self.assertEqual(sorted(found), sorted(titles), query)
 
+    def test_cheaper_tool_offers_are_not_marked_suspicious(self):
+        prices = [15000000, 15500000, 22000000, 23000000, 55000000, 60000000, 65000000]
+        rows = [sources.offer("x", "مینی فرز DCA ASM04-125", price, f"https://e/{i}") for i, price in enumerate(prices)]
+        ranked = agent.rank(agent.search_query_variants("asm04"), rows)
+        self.assertEqual([o["price"] for o in ranked if o["suspicious"]], [])
+        rows.append(sources.offer("x", "مینی فرز DCA ASM04-125", 1500000, "https://e/low"))
+        ranked = agent.rank(agent.search_query_variants("asm04"), rows)
+        self.assertEqual([o["price"] for o in ranked if o["suspicious"]], [1500000])
+
     def test_ambiguous_brand_names_need_context(self):
         for text in ("میله پرده", "کیف دل آرا", "ساعت دیواری بست فلزی"):
             self.assertIsNone(agent.brand_in_text(text), text)
