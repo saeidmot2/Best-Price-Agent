@@ -243,6 +243,19 @@ class Test(unittest.TestCase):
         ranked = agent.rank(agent.search_query_variants("asm04"), rows)
         self.assertEqual([o["price"] for o in ranked if o["suspicious"]], [1500000])
 
+    def test_repeated_cheaper_offers_are_labelled_for_review_but_kept(self):
+        def rows(title, prices):
+            return [sources.offer("x", title, p, f"https://e/{i}") for i, p in enumerate(prices)]
+        offers = rows("مینی فرز DCA ASM04-125", [15000000, 15500000, 22000000, 23000000, 55000000, 60000000])
+        offers.append(sources.offer("x", "مینی فرز DCA ASM04-125 قسطی", 16000000, "https://e/q"))
+        offers.append(sources.offer("x", "مینی فرز DCA ASM04-125 دست دوم", 15200000, "https://e/u"))
+        ranked = agent.rank(agent.search_query_variants("asm04"), offers)
+        self.assertEqual(len(ranked), 8)
+        self.assertEqual(sorted(o["price"] for o in ranked if o["needs_review"]), [15000000, 15500000])
+        phones = rows("گوشی سامسونگ Galaxy S25", [60000000, 61000000, 90000000, 91000000])
+        ranked = agent.rank(agent.search_query_variants("s25"), phones)
+        self.assertFalse(any(o.get("needs_review") for o in ranked))
+
     def test_ambiguous_brand_names_need_context(self):
         for text in ("میله پرده", "کیف دل آرا", "ساعت دیواری بست فلزی"):
             self.assertIsNone(agent.brand_in_text(text), text)

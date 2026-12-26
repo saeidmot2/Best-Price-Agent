@@ -54,7 +54,7 @@ dialog input,dialog select{background:var(--bg);margin-top:6px}
 .search-source-options label{display:flex;align-items:center;gap:7px;cursor:pointer;font-size:.95em}
 .search-source-options input{flex:none;margin:0}
 
-#provider-list .card{min-width:0;overflow:hidden}#provider-list .provider-status{display:block;max-width:100%;min-width:0;white-space:pre-wrap;overflow-wrap:anywhere;word-break:break-word;direction:rtl;text-align:right;line-height:1.7;padding:8px;margin-top:8px;border:1px solid var(--border);border-radius:8px;background:var(--bg)}.used-badge,.unreg-badge,.suspicious-badge{display:inline-block;color:#fff;border-radius:6px;padding:1px 9px;margin-top:6px;margin-inline-end:6px;font-size:.82em;font-weight:bold}.used-badge{background:#15803d}.unreg-badge{background:#2563eb}.suspicious-badge{background:#dc2626}
+#provider-list .card{min-width:0;overflow:hidden}#provider-list .provider-status{display:block;max-width:100%;min-width:0;white-space:pre-wrap;overflow-wrap:anywhere;word-break:break-word;direction:rtl;text-align:right;line-height:1.7;padding:8px;margin-top:8px;border:1px solid var(--border);border-radius:8px;background:var(--bg)}.used-badge,.unreg-badge,.suspicious-badge{display:inline-block;color:#fff;border-radius:6px;padding:1px 9px;margin-top:6px;margin-inline-end:6px;font-size:.82em;font-weight:bold}.used-badge{background:#15803d}.unreg-badge{background:#2563eb}.suspicious-badge{background:#dc2626}.review-badge{display:inline-block;background:#b45309;color:#fff;border-radius:6px;padding:1px 9px;margin-top:6px;margin-inline-end:6px;font-size:.82em;font-weight:bold}
 #report-menu{position:fixed;z-index:20;display:none;min-width:220px;max-width:calc(100vw - 24px);max-height:calc(100vh - 24px);overflow-y:auto;padding:8px;background:var(--card);border:1px solid var(--border);border-radius:12px;box-shadow:0 8px 28px #0007}#report-menu button{margin:0;text-align:right;background:var(--card);color:var(--fg)}.item{user-select:none;-webkit-user-select:none;touch-action:pan-y}
 </style>
 </head>
@@ -209,6 +209,7 @@ function card(o){
   }
   if(o.unregistered) body.append(el('span','بدون رجیستری','unreg-badge'));
   if(o.suspicious) body.append(el('span','مشکوک','suspicious-badge'));
+  if(o.needs_review) body.append(el('span','قابل بررسی بیشتر','review-badge'));
   if(o.approx) body.append(el('div','نتیجه تقریبی؛ مدل را بررسی کنید.','mut'));
   if(o.suspicious) body.append(el('div','⚠️ نیازمند بررسی: '+(o.suspicious_reason||'نشانه غیرعادی در آگهی یا قیمت')));
   body.append(link('مشاهده و خرید ←',o.url)); c.append(body);

@@ -517,6 +517,32 @@ def _requested_model(queries, by_need=False):
     return signature
 
 
+_INSTALLMENT = re.compile(r"(?<![آ-ی])(?:قسطی|اقساط|اقساطی|قسط|پیش ?پرداخت)(?![آ-ی])")
+
+
+def mark_needs_review(offers):
+    """برچسب «قابل بررسی بیشتر»: قیمتی که تکرار شده و ارزان‌تر از سطح قیمت بعدی است، ولی نه کمتر از نصف آن.
+
+    گوشی، دست دوم و قسطی بررسی نمی‌شوند و آگهی برچسب‌خورده از فهرست حذف نمی‌شود.
+    """
+    groups = {}
+    for o in offers:
+        o["needs_review"] = False
+        text = " ".join(str(o.get(k) or "") for k in ("title", "description", "status"))
+        signature = _model_signature(model_of(o["title"]))
+        if signature and not (o.get("used") or o.get("suspicious") or _INSTALLMENT.search(text)
+                              or categories.category_of(o["title"]) == "موبایل"):
+            groups.setdefault(signature, []).append(o)
+    for group in groups.values():
+        repeated = [o for o in group if any(
+            other is not o and abs(other["price"] - o["price"]) <= min(other["price"], o["price"]) * 0.15
+            for other in group)]
+        for o in repeated:
+            higher = [other["price"] for other in repeated if other["price"] > o["price"] * 1.15]
+            if higher and o["price"] >= min(higher) * 0.5:
+                o["needs_review"] = True
+
+
 def rank(queries, offers, limit=80, by_need=False):
     # نشانه‌های صریح تقلب، مستقل از قیمت، از مقایسه حذف می‌شوند.
     offers = [o for o in offers if not (
@@ -602,6 +628,8 @@ def rank(queries, offers, limit=80, by_need=False):
     for o in good:
         o["suspicious"] = o["suspicious_score"] >= 2
         o["suspicious_reason"] = "؛ ".join(o["suspicious_reasons"])
+    if not by_need and not is_phone_query(queries[0][0]):
+        mark_needs_review(good)
     return sorted(good, key=lambda o: (-o["score"], o["suspicious"], o["price"]) if by_need
                   else (o["suspicious"], o["price"]))[:limit]
 
