@@ -848,7 +848,7 @@ class Test(unittest.TestCase):
             def __enter__(self): return self
             def __exit__(self, *args): return False
             def read(self):
-                return b'{"posts":[{"token":"car123","title":"پژو 206 تیپ 2","city":"tehran","price":{"value":"500000000"}}]}'
+                return json.dumps({"posts": [{"token": "car123", "title": "پژو 206 تیپ 2", "city": "tehran", "price": {"value": "500000000"}}]}, ensure_ascii=False).encode("utf-8")
         captured = {}
         def fake_open(request, timeout=0):
             captured["body"] = json.loads(request.data.decode("utf-8"))
