@@ -62,8 +62,7 @@ dialog input,dialog select{background:var(--bg);margin-top:6px}
 </head>
 <body><main>
 <h2>قیمت‌یاب هوشمند</h2>
-<div class="mode-row"><button type="button" id="gear" aria-label="تنظیمات" title="تنظیمات">⚙️</button>
-<label class="switch"><span>نام کالا</span><input type="checkbox" id="mode" role="switch" aria-label="جستجو با شرح کالا"><i></i><span>شرح کالا</span></label></div>
+<div class="mode-row"><button type="button" id="gear" aria-label="تنظیمات" title="تنظیمات">⚙️</button></div>
 <textarea id="q" dir="auto" rows="1" placeholder="مثلاً: هدفون بلوتوثی انکر Q20i"></textarea>
 <div class="row" id="universal-product-identifiers">
 <label>برند (اختیاری)<input id="query-brand" type="search" dir="auto" autocomplete="off" placeholder="مثلاً: اخوان، بوش، شیرآلات شودر"></label>
@@ -458,9 +457,6 @@ function buildFilters(){
 $('category-search').oninput=()=>filterList('categories','category-search');
 $('brand-search').oninput=()=>filterList('brands','brand-search');
 buildFilters();
-$('mode').onchange = () => { $('q').placeholder = $('mode').checked
-  ? 'مثلاً: چیزی که تلویزیون را رویش بگذارم و ارتفاعش قابل تنظیم باشد'
-  : 'مثلاً: هدفون بلوتوثی انکر Q20i' };
 const settingsDialog=$('settings');
 let settingsScrollY=0, settingsBodyStyles=null;
 function lockPageBehindSettings(){
@@ -555,7 +551,7 @@ async function runSearch(q, stage=null, searchOptions={}){
   results = []; buildFilters(); render(); extra.replaceChildren();
   out.replaceChildren();
   try{
-    const params=new URLSearchParams({q,mode:stage==='desc'?'desc':'name',ai:$('ai').checked?'1':'0',divar:$('search-divar').checked?'1':'0',sheypoor:$('search-sheypoor').checked?'1':'0',
+    const params=new URLSearchParams({q,mode:'name',ai:$('ai').checked?'1':'0',divar:$('search-divar').checked?'1':'0',sheypoor:$('search-sheypoor').checked?'1':'0',
       search_kind:searchOptions.search_kind||'product',city:searchOptions.city||'',transaction_type:searchOptions.transaction_type||'خرید',
       property_type:searchOptions.property_type||'آپارتمان',vehicle_make:searchOptions.vehicle_make||'',
       vehicle_model:searchOptions.vehicle_model||'',vehicle_part:searchOptions.vehicle_part||''});
@@ -640,7 +636,7 @@ async function runSearch(q, stage=null, searchOptions={}){
       const box=el('div','حدس‌ها (برای جستجوی دقیق‌تر لمس کنید):','mut');
       for(const suggestion of d.suggestions){
         const b=el('button',suggestion,'chip'); b.type='button';
-        b.onclick=()=>{ $('mode').checked=false; $('mode').onchange(); $('q').value=suggestion; runSearch(suggestion); };
+        b.onclick=()=>{ $('q').value=suggestion; runSearch(suggestion); };
         box.append(b);
       }
       out.append(box);
@@ -699,7 +695,7 @@ btn.onclick = () => {
   const categoryWords=['تلویزیون','tv','television','phone','mobile','mobile phone','iphone','آیفون','smart phone','laptop','notebook','headphones','earbuds','smartwatch','لباسشویی','ماشین لباسشویی','ماشین رختشویی','washing machine','washer','ظرفشویی','ماشین ظرفشویی','dishwasher','گوشی','گوشی موبایل','موبایل','تلفن همراه','اسمارت فون','smartphone','تلفن ثابت','تلفن بی سیم','تلفن بی‌سیم','تلفن ویپ','تلفن تحت شبکه','لپتاپ','لپ تاپ','لپ‌تاپ','پاوربانک','پاور بانک','یخچال','یخچال فریزر','جاروبرقی','هدفون','هندزفری','اسپیکر','ساعت هوشمند','تبلت','مانیتور','دوربین','کفش','کتانی','کفش ورزشی','کفش چرم','کفش چرمی','لباس','پوشاک','لباس مردانه','لباس زنانه','پوشاک مردانه','پوشاک زنانه','لباس ورزشی','دریل','مینی فرز','فرز','ابزار برقی','اره','کارواش','کولر','کولر گازی','اسپلیت','پکیج','رادیاتور','آبگرمکن','بخاری','فریزر','مودم','روتر','کیبورد','ماوس','شارژر','تلفن','مایکروویو','قهوه‌ساز','ریش‌تراش','کنسول بازی','پرینتر','اسکنر','وبکم','پردازنده','کارت گرافیک','مادربرد','خودرو','دوچرخه','لوازم خانگی','قطعات کامپیوتر','سلامت و پزشکی','تجهیزات پزشکی','لوازم شخصی برقی','عطر و ادکلن','مراقبت و زیبایی مو','لباس مردانه','لباس زنانه','اکسسوری مردانه','اکسسوری زنانه','عینک','کیف زنانه','کیف مردانه','کت و شلوار','شلوار','پیراهن','ابزار برقی','ابزار شارژی','دریل شارژی','پیچ گوشتی شارژی','اره شارژی','مینی فرز شارژی','عینک آفتابی','فشارسنج','تب سنج','سشوار','اتو مو','عطر','ادکلن'];
   const hasCategoryWord=categoryWords.some(word=>normalized===word || normalized.startsWith(word+' ') || normalized.endsWith(' '+word) || normalized.includes(' '+word+' '));
   const hasBrandAndCategory=hasCategoryWord && q.split(/\s+/).length>1;
-  const stage=$('mode').checked?'desc':(baseQuery && (categoryWords.includes(normalized)||q.split(/\s+/).length===1||hasBrandAndCategory)?'category':null);
+  const stage=baseQuery && (categoryWords.includes(normalized)||q.split(/\s+/).length===1||hasBrandAndCategory)?'category':null;
   runSearch(q,searchKind==='product'?stage:null,options);
 };
 </script>
