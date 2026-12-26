@@ -4,7 +4,7 @@ import unittest
 from unittest import mock
 from pathlib import Path
 from tempfile import TemporaryDirectory
-import agent, categories, describe, sources, server, providers
+import agent, categories, describe, sources, server, providers, divar_public
 
 FAKE = {
     "digikala": {"data": {"widgets": [{"data": {"widgets": [{"type": "product", "data": {
@@ -877,6 +877,42 @@ class Test(unittest.TestCase):
         })
         self.assertEqual(rows[0]["source"], "دیوار")
         self.assertEqual(rows[0]["price"], 500000000)
+
+    def test_divar_public_route_maps_babol_property_categories(self):
+        self.assertEqual(divar_public._route("babol", "apartment-sell"),
+                         "https://divar.ir/s/babol/buy-residential")
+        self.assertEqual(divar_public._route("babol", "apartment-rent"),
+                         "https://divar.ir/s/babol/rent-residential")
+        self.assertIsNone(divar_public._route("babol", "light"))
+        self.assertIsNone(divar_public._route("", "apartment-sell"))
+
+    def test_divar_public_parser_extracts_listing_title_price_and_url(self):
+        html = """
+        <html><body>
+          <a href="/v/abc12345">
+            <img src="https://images.example.com/flat.jpg">
+            <span>آپارتمان ۸۰ متری دو خوابه</span>
+            <span>۳٬۵۰۰٬۰۰۰٬۰۰۰ تومان</span>
+          </a>
+        </body></html>
+        """
+        rows = divar_public._to_offers(html, "خرید آپارتمان", "babol", "apartment-sell")
+        self.assertEqual(len(rows), 1)
+        self.assertEqual(rows[0]["title"], "آپارتمان ۸۰ متری دو خوابه ۳٬۵۰۰٬۰۰۰٬۰۰۰ تومان")
+        self.assertEqual(rows[0]["price"], 3500000000)
+        self.assertEqual(rows[0]["url"], "https://divar.ir/v/abc12345")
+        self.assertEqual(rows[0]["location"], "babol")
+        self.assertEqual(rows[0]["image"], "https://images.example.com/flat.jpg")
+
+    def test_divar_uses_public_category_page_without_api_key(self):
+        row = sources.offer("دیوار", "آپارتمان ۸۰ متری", 3500000000,
+                            "https://divar.ir/v/abc12345", location="babol")
+        with mock.patch.dict("os.environ", {}, clear=True), \\
+             mock.patch.object(divar_public, "search", return_value=[row]) as public_search:
+            rows = sources.divar("خرید آپارتمان", city="babol", category="apartment-sell")
+        public_search.assert_called_once_with("خرید آپارتمان", city="babol",
+                                              category="apartment-sell")
+        self.assertEqual(rows, [row])
 
     def test_divar_requires_api_key_without_network(self):
         with mock.patch.dict("os.environ", {}, clear=True):
