@@ -1004,8 +1004,11 @@ def search(description, mode="name", use_ai=True, stage=None, include_divar=Fals
             continue
         seen_cities.add(key)
         selected_cities.append(value)
-    city_targets = [(city_names.get(value.lower(), value), value.lower() if value.lower() in city_names else None)
-                    for value in selected_cities]
+    city_slugs_by_name = {label.casefold(): slug for slug, label in city_names.items()}
+    city_targets = []
+    for value in selected_cities:
+        city_slug = value.lower() if value.lower() in city_names else city_slugs_by_name.get(value.casefold())
+        city_targets.append((city_names.get(city_slug, value), city_slug))
     if search_kind == "real_estate":
         transaction_type = "اجاره" if transaction_type == "اجاره" else "خرید"
         property_type = property_type if property_type in ("آپارتمان", "زمین", "ویلا", "منزل ویلایی") else "آپارتمان"
