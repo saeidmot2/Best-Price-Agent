@@ -279,6 +279,17 @@ class Test(unittest.TestCase):
         self.assertEqual(categories.category_of("کمربند مردانه"), "اکسسوری مردانه")
         self.assertEqual(categories.category_of("گوشواره زنانه"), "اکسسوری زنانه")
 
+    def test_real_estate_is_not_a_product_category_and_vehicle_scope_is_unified(self):
+        self.assertNotIn("املاک", categories.CATEGORY_TREE)
+        self.assertIn("خودرو و حمل‌ونقل", categories.CATEGORY_TREE)
+        page = Path(__file__).with_name("index.html").read_text(encoding="utf-8")
+        self.assertNotIn("<option>املاک</option>", page)
+        self.assertNotIn('<option value="vehicle">خودرو</option>', page)
+        self.assertIn("$kind.value=realEstate?'real_estate':'product'", page)
+        self.assertIn("vehicle_part:searchKind==='product'", page)
+        self.assertIn('<div id="vehicle-options" hidden>', page)
+        self.assertNotIn('id="vehicle-part"', page)
+
     def test_iranian_vehicle_makes_and_models(self):
         cases = (
             ("پژو 206 تیپ 2", ("پژو", "206")),
