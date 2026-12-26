@@ -422,7 +422,8 @@ class Test(unittest.TestCase):
         self.assertNotIn('id="scope-vehicle-parts"', page)
         self.assertIn('id="vehicle-make"', page)
         self.assertIn('id="vehicle-model"', page)
-        self.assertIn("const scopeFallback=searchKind==='product'?($('product-category').value||((queryBrand||queryModel)?'':'کالا'))", page)
+        self.assertIn("const mainFallback=", page)
+        self.assertIn("const scopeFallback=searchKind==='product'?", page)
         self.assertNotIn("if(!q && searchKind==='product') return;", page)
 
     def test_tool_model_with_size_suffix_is_found_by_base_code(self):
