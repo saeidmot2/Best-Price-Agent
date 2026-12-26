@@ -65,6 +65,11 @@ dialog input,dialog select{background:var(--bg);margin-top:6px}
 <div class="mode-row"><button type="button" id="gear" aria-label="تنظیمات" title="تنظیمات">⚙️</button>
 <label class="switch"><span>نام کالا</span><input type="checkbox" id="mode" role="switch" aria-label="جستجو با شرح کالا"><i></i><span>شرح کالا</span></label></div>
 <textarea id="q" dir="auto" rows="1" placeholder="مثلاً: هدفون بلوتوثی انکر Q20i"></textarea>
+<div class="row" id="universal-product-identifiers">
+<label>برند (اختیاری)<input id="query-brand" type="search" dir="auto" autocomplete="off" placeholder="مثلاً: اخوان، بوش، شیرآلات شودر"></label>
+<label>مدل / سری (اختیاری)<input id="query-model" type="search" dir="auto" autocomplete="off" placeholder="مثلاً: H30 یا سری آوا"></label>
+</div>
+<p class="mut" style="margin:3px 2px 8px">برند و مدل برای تمام دسته‌ها قابل ورود است؛ اگر فهرست پیشنهادی کافی نبود، نام دلخواه را تایپ کنید.</p>
 
 <div class="card" id="special-search">
 <label>حوزه جستجو
@@ -685,13 +690,16 @@ async function runSearch(q, stage=null, searchOptions={}){
   finally{ $('search-loading').hidden = true; btn.disabled=false}
 }
 btn.onclick = () => {
-  const q=$('q').value.trim();
+  const baseQuery=$('q').value.trim();
+  const queryBrand=$('query-brand').value.trim();
+  const queryModel=$('query-model').value.trim();
+  const q=[baseQuery,queryBrand,queryModel].filter(Boolean).join(' ').trim();
   const searchKind=$('search-kind').value;
   const options={search_kind:searchKind,city:$('search-city').value,transaction_type:$('property-transaction').value,
     property_type:$('property-type').value,vehicle_make:$('vehicle-make').value,vehicle_model:$('vehicle-model').value,
     vehicle_part:$('vehicle-part').value};
   if(!q && searchKind==='product') return;
-  const normalized=q.trim().toLowerCase().replace(/\s+/g,' ');
+  const normalized=baseQuery.trim().toLowerCase().replace(/\s+/g,' ');
   const categoryWords=['تلویزیون','tv','television','phone','mobile','mobile phone','iphone','آیفون','smart phone','laptop','notebook','headphones','earbuds','smartwatch','لباسشویی','ماشین لباسشویی','ماشین رختشویی','washing machine','washer','ظرفشویی','ماشین ظرفشویی','dishwasher','گوشی','گوشی موبایل','موبایل','تلفن همراه','اسمارت فون','smartphone','تلفن ثابت','تلفن بی سیم','تلفن بی‌سیم','تلفن ویپ','تلفن تحت شبکه','لپتاپ','لپ تاپ','لپ‌تاپ','پاوربانک','پاور بانک','یخچال','یخچال فریزر','جاروبرقی','هدفون','هندزفری','اسپیکر','ساعت هوشمند','تبلت','مانیتور','دوربین','کفش','کتانی','کفش ورزشی','کفش چرم','کفش چرمی','لباس','پوشاک','لباس مردانه','لباس زنانه','پوشاک مردانه','پوشاک زنانه','لباس ورزشی','دریل','مینی فرز','فرز','ابزار برقی','اره','کارواش','کولر','کولر گازی','اسپلیت','پکیج','رادیاتور','آبگرمکن','بخاری','فریزر','مودم','روتر','کیبورد','ماوس','شارژر','تلفن','مایکروویو','قهوه‌ساز','ریش‌تراش','کنسول بازی','پرینتر','اسکنر','وبکم','پردازنده','کارت گرافیک','مادربرد','خودرو','دوچرخه','لوازم خانگی','قطعات کامپیوتر','سلامت و پزشکی','تجهیزات پزشکی','لوازم شخصی برقی','عطر و ادکلن','مراقبت و زیبایی مو','لباس مردانه','لباس زنانه','اکسسوری مردانه','اکسسوری زنانه','عینک','کیف زنانه','کیف مردانه','کت و شلوار','شلوار','پیراهن','ابزار برقی','ابزار شارژی','دریل شارژی','پیچ گوشتی شارژی','اره شارژی','مینی فرز شارژی','عینک آفتابی','فشارسنج','تب سنج','سشوار','اتو مو','عطر','ادکلن'];
   const hasCategoryWord=categoryWords.some(word=>normalized===word || normalized.startsWith(word+' ') || normalized.endsWith(' '+word) || normalized.includes(' '+word+' '));
   const hasBrandAndCategory=hasCategoryWord && q.split(/\s+/).length>1;
