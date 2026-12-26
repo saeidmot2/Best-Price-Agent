@@ -287,6 +287,14 @@ class Test(unittest.TestCase):
             with mock.patch.dict(sources.SOURCES, stores, clear=True):
                 self.assertEqual(agent.search("هدفون Q20i", use_ai=False)["vpn_warning"], expected)
 
+    def test_car_parts_are_not_listed_as_cars(self):
+        for title in ("آینه بغل سمند", "کاور صندلی سمند", "چراغ جلو سمند", "دسته راهنما سمند"):
+            self.assertEqual(categories.category_of(title), "قطعات و لوازم خودرو", title)
+        self.assertEqual(categories.category_of("سمند سورن", 2000000), "قطعات و لوازم خودرو")
+        self.assertEqual(categories.category_of("ماکت سمند", 500000), "اسباب‌بازی و کودک")
+        for title in ("سمند LX مدل 1399", "فروش فوری سمند سورن"):
+            self.assertEqual(categories.category_of(title, 700000000), "خودرو", title)
+
     def test_ambiguous_brand_names_need_context(self):
         for text in ("میله پرده", "کیف دل آرا", "ساعت دیواری بست فلزی"):
             self.assertIsNone(agent.brand_in_text(text), text)

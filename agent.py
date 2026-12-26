@@ -999,7 +999,7 @@ def search(description, mode="name", use_ai=True, stage=None, include_divar=Fals
     for o in results:
         o["brand"] = brand_of(o["title"])
         o["model"] = model_of(o["title"])
-        o["category"] = categories.category_of(o["title"])
+        o["category"] = categories.category_of(o["title"], o["price"])
         if not o["image"] and o["source"] == "ترب ← فروشگاه" and best:
             o["image"] = best["image"]
     ai_note = None
