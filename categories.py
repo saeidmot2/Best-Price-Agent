@@ -60,11 +60,15 @@ def category_of(title, price=None):
     """زیرگروه دقیق‌تر بر دسته عمومی اولویت دارد؛ نزدیک‌ترین تطبیق در عنوان برنده است."""
     text = " ".join(str(title or "").translate(FA).lower().replace("\u200c", " ").split())
     found = []
+    specific = {"قطعات کامپیوتر", "ابزار برقی", "ابزار شارژی", "لباس مردانه", "لباس زنانه",
+                "کت و شلوار", "شلوار", "پیراهن", "اکسسوری مردانه", "اکسسوری زنانه",
+                "عینک", "کیف زنانه", "کیف مردانه", "عطر و ادکلن", "مراقبت و زیبایی مو",
+                "لوازم شخصی برقی", "سلامت و پزشکی"}
     for name, pattern in _PATTERNS.items():
         match = pattern.search(text)
         if match:
-            found.append((match.start(), -len(match.group(0)), name))
-    category = min(found)[2] if found else OTHER
+            found.append((match.start(), -len(match.group(0)), 0 if name in specific else 1, name))
+    category = min(found)[3] if found else OTHER
     car = _CAR.search(text)
     if car or category == "خودرو":
         if re.search(r"ماکت|اسباب بازی|ماشین بازی|دیکست", text):
