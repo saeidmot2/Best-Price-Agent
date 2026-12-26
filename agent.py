@@ -950,6 +950,31 @@ def _is_bare_query(text, category_aliases):
     return not [w for w in re.findall(r"\w+", rest) if w not in STOP and w not in ("برند", "مارک")]
 
 
+def _divar_search_filters(search_kind, property_type="", transaction_type="خرید",
+                         vehicle_make="", vehicle_model="", vehicle_part=""):
+    """Build only documented Kenar Finder v2 category/query fields."""
+    if search_kind == "real_estate":
+        estate_categories = {
+            ("آپارتمان", "خرید"): "apartment-sell",
+            ("آپارتمان", "اجاره"): "apartment-rent",
+            ("ویلا", "خرید"): "house-villa-sell",
+            ("ویلا", "اجاره"): "house-villa-rent",
+            ("منزل ویلایی", "خرید"): "house-villa-sell",
+            ("منزل ویلایی", "اجاره"): "house-villa-rent",
+            ("زمین", "خرید"): "plot-old",
+        }
+        return estate_categories.get((property_type, transaction_type)), None
+    if search_kind == "vehicle" or (search_kind == "product" and vehicle_part == "خودرو"):
+        values = []
+        if vehicle_make and vehicle_model:
+            values = [f"{vehicle_make} {vehicle_model}"]
+        elif vehicle_make:
+            values = [vehicle_make]
+        query = {"brand_model": values} if values else None
+        return "light", query
+    return None, None
+
+
 def search(description, mode="name", use_ai=True, stage=None, include_divar=False, include_sheypoor=False,
            search_kind="product", city="", cities=None, transaction_type="خرید", property_type="آپارتمان",
            vehicle_make="", vehicle_model="", vehicle_part=""):
@@ -1000,6 +1025,8 @@ def search(description, mode="name", use_ai=True, stage=None, include_divar=Fals
         description = " ".join(x for x in (category_term, vehicle_make, vehicle_model, description) if x).strip()
         include_divar = include_sheypoor = True
         by_need = bool(vehicle_part and vehicle_part != "خودرو")
+    divar_category, divar_query = _divar_search_filters(
+        search_kind, property_type, transaction_type, vehicle_make, vehicle_model, vehicle_part)
     # جستجوی دسته‌محور: ابتدا برندهای مطرح آن دسته را به کاربر نشان بده.
     normalized_category = " ".join(description.translate(FA).lower().replace("\\u200c", " ").split()).strip(" ،,.-")
     category_aliases = {
@@ -1091,7 +1118,10 @@ def search(description, mode="name", use_ai=True, stage=None, include_divar=Fals
     with ThreadPoolExecutor(max_workers=max(1, min(12, len(jobs_to_run)))) as pool:
         futures = []
         for name, fn, query_text, city_filter, requested_city_label in jobs_to_run:
-            if name in ("دیوار", "شیپور"):
+            if name == "دیوار":
+                future = pool.submit(fn, query_text, city=city_filter,
+                                     category=divar_category, query=divar_query)
+            elif name == "شیپور":
                 future = pool.submit(fn, query_text, city=city_filter)
             else:
                 future = pool.submit(fn, query_text)
@@ -1173,7 +1203,7 @@ def search(description, mode="name", use_ai=True, stage=None, include_divar=Fals
              "اسنپ‌شاپ (از گوگل)": f"https://www.google.com/search?q={q}+site%3Asnappshop.ir"}
     if search_kind == "real_estate":
         links = {
-            "دیوار (از گوگل)": f"https://www.google.com/search?q={q}+site%3Adivar.ir",
+            "دیوار": f"https://divar.ir/?q={urllib.parse.quote(' '.join([query] + [label for label, _ in city_targets]))}",
             "شیپور": f"https://www.sheypoor.com/s/iran?q={q}",
             "کیلید (از گوگل)": f"https://www.google.com/search?q={q}+site%3Akilid.com",
             "ملک‌رادار (از گوگل)": f"https://www.google.com/search?q={q}+site%3Amelkradar.com",

@@ -790,7 +790,7 @@ async function runSearch(q, stage=null, searchOptions={}){
     buildFilters(); render();
     if(d.links && Object.keys(d.links).length){
       const links=Object.entries(d.links);
-      const otherLinks=links.filter(([name])=>!/دیوار|شیپور|divar|sheypoor/i.test(name));
+      const otherLinks=links.filter(([name])=>!/شیپور|sheypoor/i.test(name));
       if(otherLinks.length){
         const more=el('div',null,'card'); more.append(el('div','جستجوی دستی در فروشگاه‌ها:'));
         for(const [name,url] of otherLinks) more.append(link(name,url),el('br'));
