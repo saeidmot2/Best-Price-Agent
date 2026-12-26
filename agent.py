@@ -158,6 +158,38 @@ def make_query(description):
     return " ".join(words[:8]) or description
 
 
+# جستجوی خودِ گوشی: کد مدلی مثل S25 روی رژ لب، کابل و آچار هم هست.
+_PHONE_CODE = r"(?<![a-z0-9])(?:iphone ?\d{1,2}e?|s ?2\d|a ?[0-7]\d)(?![a-z0-9])"
+_PHONE_EXTRA = set("samsung galaxy apple iphone گوشی موبایل تلفن همراه pro max ultra plus fe mini air e 5g 4g "
+                   "gb tb گیگ گیگابایت ترابایت ظرفیت حافظه قیمت خرید".split())
+_NOT_PHONE = re.compile(
+    r"(?<![آ-یa-z])(?:کابل|شارژر|آداپتور|اداپتور|مبدل|قاب|کاور|کیف|گلس|محافظ|برچسب|هولدر|پایه|بند|لوازم|یدکی|"
+    r"رژ|آچار|اچار|بکس|پیچ|هندزفری|هدفون|ایرپاد|airpods|ساعت|watch|تبلت|tab|مناسب|برای)(?![آ-یa-z])")
+_PART = re.compile(r"^(?:باتری|دوربین|برد|فلت|تاچ|ال سی دی|lcd|صفحه|درب|اسپیکر)(?![آ-یa-z])")
+
+
+def is_phone_query(query):
+    """آیا کاربر فقط خودِ گوشی را خواسته است (نه لوازم آن)؟"""
+    text = normalize_product_text(query)
+    if not re.search(_PHONE_CODE, text):
+        return False
+    rest = re.sub(_PHONE_CODE, " ", text)
+    return all(word in _PHONE_EXTRA for word in re.findall(r"[a-z]+|[آ-ی]+", re.sub(r"\d+g(?![a-z])", " ", rest)))
+
+
+def is_phone_title(title):
+    # «آیفون 13 با قاب و شارژر» خودِ گوشی است.
+    text = re.sub(r"(?:به ?همراه|همراه با|(?<![آ-ی])با)(?: (?:و )?(?:قاب|کاور|شارژر|کابل|گلس|کیف|هندزفری|لوازم))+",
+                  " ", normalize_product_text(title))
+    if _PART.search(text) or re.search(r"(?<![آ-ی])(?:مناسب|برای)(?![آ-ی])", text):
+        return False
+    if re.match(r"(?:گوشی|موبایل|تلفن همراه)(?![آ-ی])", text):
+        return True  # «گوشی ... همراه با شارژر» همچنان گوشی است
+    if _NOT_PHONE.search(text):
+        return False
+    return bool(re.search(r"گوشی|موبایل|samsung|galaxy|iphone|apple|حافظه|ظرفیت|\d ?(?:gb|tb|گیگ|ترابایت)", text))
+
+
 def search_query_variants(description):
     """عبارت اصلی و شکل استاندارد فارسی/انگلیسی را برای جستجوی چندمسیره می‌سازد."""
     original = make_query(description)
@@ -188,6 +220,13 @@ def search_query_variants(description):
     elif galaxy and re.search(r"samsung|galaxy", normalized):
         extra = [f"samsung s{galaxy.group(1)} ultra"]
     variants = variants[:4 - len(extra)] + extra
+    # «s25» یا «a55» تنها، فروشگاه‌ها را به کالاهای هم‌کد می‌برد؛ با نام گوشی جستجو کن.
+    bare = re.fullmatch(r"(s ?2\d|a ?[0-7]\d)(?: (ultra|plus|fe))?", normalized)
+    if bare:
+        code = " ".join(filter(None, (bare.group(1).replace(" ", ""), bare.group(2))))
+        variants = [f"گوشی سامسونگ {code}", f"samsung galaxy {code}"]
+        if code.startswith("s") and not bare.group(2):
+            variants.append(f"samsung {code} ultra")
     return [(value, "") for value in variants]
 
 
@@ -477,6 +516,8 @@ def rank(queries, offers, limit=80, by_need=False):
     offers = [o for o in offers if not (
         o.get("counterfeit") or sources.counterfeit_reason(o.get("title"), o.get("description"), o.get("status"))
     )]
+    if not by_need and queries and is_phone_query(queries[0][0]):
+        offers = [o for o in offers if is_phone_title(o.get("title", ""))]
     requested_model = _requested_model(queries, by_need=by_need)
     requested_brand = brand_of(queries[0][0]) if queries and not by_need else None
     if requested_model:
@@ -870,6 +911,9 @@ def search(description, mode="name", use_ai=True, stage=None, include_divar=Fals
     requested_brand = brand_in_text(description)
     if requested_brand:
         offers = [o for o in offers if brand_of(o["title"]) in (None, requested_brand)]
+
+    if not by_need and is_phone_query(queries[0][0]):
+        offers = [o for o in offers if is_phone_title(o["title"])]
 
     # فروشگاه‌های مرتبط‌ترین کالای ترب
     best = max((o for o in offers if o["key"]), key=lambda o: relevance(queries[0][0], o["title"]), default=None)

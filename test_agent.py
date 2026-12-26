@@ -190,6 +190,20 @@ class Test(unittest.TestCase):
             result = agent.search("iphone 13", use_ai=False, include_divar=True)
         self.assertNotIn("دیوار", result["errors"])
 
+    def test_phone_code_search_drops_unrelated_goods_entirely(self):
+        good = ["گوشی موبایل سامسونگ Galaxy S25 Ultra 256GB", "Samsung Galaxy S25", "S25 FE 256GB",
+                "گوشی سامسونگ S25 همراه با شارژر", "Galaxy S25 با قاب و شارژر"]
+        bad = ["رژ لب مایع کد S25", "کابل شارژ مدل S25", "آچار بکس S25", "قاب گوشی سامسونگ S25",
+               "گلس مناسب برای Galaxy S25", "باتری گوشی سامسونگ S25", "ساعت هوشمند S25", "رنگ مو S25"]
+        rows = [sources.offer("x", t, 1000, f"https://e/{i}") for i, t in enumerate(good + bad)]
+        for query in ("s25", "S 25", "گوشی سامسونگ s25"):
+            titles = {o["title"] for o in agent.rank(agent.search_query_variants(query), rows)}
+            self.assertEqual(titles, set(good), query)
+
+    def test_accessory_search_is_not_filtered_as_phone(self):
+        for query in ("کابل s25", "قاب آیفون 13", "رژ لب s25"):
+            self.assertFalse(agent.is_phone_query(query), query)
+
     def test_ambiguous_brand_names_need_context(self):
         for text in ("میله پرده", "کیف دل آرا", "ساعت دیواری بست فلزی"):
             self.assertIsNone(agent.brand_in_text(text), text)
