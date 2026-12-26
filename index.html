@@ -545,7 +545,7 @@ $('provider-save').onclick=async()=>{
 };
 $('provider-refresh').onclick=async()=>{try{const r=await fetch('/api/providers');const d=await r.json();if(!d.active_id)throw new Error('ابتدا یک سرویس را فعال کنید');const x=await providerAction('/api/providers/models',d.active_id,true);$('provider-msg').textContent=x.models?.length?'مدل‌های موجود: '+x.models.join('، '):'فهرست مدل خالی بود'}catch(e){$('provider-msg').textContent='خطا: '+e.message}};
 for(const id of ['min','max','source','sort','clean']) $(id).oninput = render;
-$('reset').onclick = () => { pickedCategories.clear(); picked.clear(); $('category-search').value=$('brand-search').value=$('min').value=$('max').value=$('source').value=''; $('sort').value='cheap'; buildFilters(); render() };
+$('reset').onclick = () => { pickedCategories.clear(); picked.clear(); $('category-search').value=$('brand-search').value=$('min').value=$('max').value=$('source').value=''; $('product-category').value=''; $('sort').value='cheap'; buildFilters(); render() };
 
 async function runSearch(q, stage=null, searchOptions={}){
   if(!q && !searchOptions.search_kind) return;
@@ -690,7 +690,7 @@ btn.onclick = () => {
   const queryBrand=$('query-brand').value.trim();
   const queryModel=$('query-model').value.trim();
   const searchKind=$('search-kind').value;
-  const scopeFallback=searchKind==='product'?($('product-category').value||'کالا'):searchKind==='vehicle'?'خودرو':searchKind==='vehicle_parts'?'قطعات خودرو':'';
+  const scopeFallback=searchKind==='product'?($('product-category').value||((queryBrand||queryModel)?'':'کالا')):searchKind==='vehicle'?'خودرو':searchKind==='vehicle_parts'?'قطعات خودرو':'';
   const q=[baseQuery||scopeFallback,queryBrand,queryModel].filter(Boolean).join(' ').trim();
   const options={search_kind:searchKind,city:$('search-city').value,transaction_type:$('property-transaction').value,
     property_type:$('property-type').value,vehicle_make:$('vehicle-make').value,vehicle_model:$('vehicle-model').value,
