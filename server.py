@@ -259,7 +259,7 @@ class Handler(BaseHTTPRequestHandler):
         elif url.path == "/api/search":
             params = urllib.parse.parse_qs(url.query)
             q = params.get("q", [""])[0].strip()
-            if not q:
+            if not q and params.get("search_kind", ["product"])[0] == "product":
                 return self.json_reply({"error": "عبارت جستجو خالی است"}, 400)
             try:
                 result = agent.search(q, params.get("mode", ["name"])[0],
