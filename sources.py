@@ -159,7 +159,7 @@ def offer(source, title, price, url, **extra):
             "counterfeit": bool(counterfeit), "counterfeit_reason": counterfeit,
             "authenticity": "suspected_counterfeit" if counterfeit else "unverified",
             "description": extra.get("description"), "status": extra.get("status"),
-            "location": extra.get("location"), "posted_at": extra.get("posted_at") or extra.get("created_at") or extra.get("last_modified_at")}
+            "location": extra.get("location"), "posted_at": extra.get("posted_at") or extra.get("created_at") or extra.get("last_modified_at"), "date_label": extra.get("date_label") or "تاریخ ثبت آگهی"}
 
 
 def digikala(q):
@@ -300,7 +300,7 @@ def sheypoor(q, city=None):
                              location=location,
                              posted_at=(attrs.get("created_at") or attrs.get("createdAt") or
                                         attrs.get("published_at") or attrs.get("date") or
-                                        attrs.get("created"))))
+                                        attrs.get("created")), date_label="تاریخ ثبت آگهی"))
     return out
 
 
@@ -359,7 +359,8 @@ def divar(q, city=None):
                          description=details.get("description") or item.get("description") or nested_description,
                          status=nested_status, location=item.get("city") or city_slug,
                          posted_at=(item.get("last_modified_at") or item.get("created_at") or
-                                    item.get("createdAt") or item.get("date"))))
+                                    item.get("createdAt") or item.get("date")),
+                         date_label="آخرین به‌روزرسانی آگهی"))
     return out
 
 
