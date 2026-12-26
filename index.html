@@ -76,6 +76,29 @@ dialog input,dialog select{background:var(--bg);margin-top:6px}
 <label><input type="checkbox" id="search-sheypoor" style="width:auto"> جستجو در شیپور</label>
 </div>
 <details class="card" id="filters"><summary>🔎 فیلترها</summary>
+<div class="card" id="special-search">
+<strong>حوزه جستجو</strong>
+<div role="group" aria-label="انتخاب حوزه جستجو" style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:8px 0">
+<label><input type="checkbox" class="scope-choice" id="scope-product" checked style="width:auto"> کالا و محصولات</label>
+<label><input type="checkbox" class="scope-choice" id="scope-vehicle" style="width:auto"> خودرو</label>
+<label><input type="checkbox" class="scope-choice" id="scope-vehicle-parts" style="width:auto"> قطعات خودرو</label>
+<label><input type="checkbox" class="scope-choice" id="scope-real-estate" style="width:auto"> املاک</label>
+</div>
+<select id="search-kind" hidden aria-hidden="true"><option value="product">کالا و محصولات</option><option value="vehicle">خودرو</option><option value="vehicle_parts">قطعات خودرو</option><option value="real_estate">املاک</option></select>
+<div id="product-options"><label>دسته کالا<select id="product-category">
+<option value="">همه کالاها</option><option>موبایل</option><option>لوازم جانبی موبایل</option><option>لپ تاپ و کامپیوتر</option><option>قطعات کامپیوتر</option><option>صوتی و تصویری</option><option>لوازم خانگی برقی</option><option>خانه و آشپزخانه</option><option>ابزار و تجهیزات</option><option>ابزار برقی</option><option>ابزار شارژی</option><option>پوشاک</option><option>کفش</option><option>زیبایی و بهداشت</option><option>عطر و ادکلن</option><option>سلامت و پزشکی</option><option>ورزش و سفر</option><option>کتاب و لوازم تحریر</option>
+</select></label><p class="mut">اگر نام کالا خالی باشد، جستجو بر اساس دسته انتخاب‌شده انجام می‌شود؛ «همه کالاها» جستجوی عمومی کالا را اجرا می‌کند.</p></div>
+<div id="real-estate-options" hidden>
+<div class="row"><label>نوع معامله<select id="property-transaction"><option value="خرید">خرید</option><option value="اجاره">اجاره / رهن</option></select></label><label>نوع ملک<select id="property-type"><option>آپارتمان</option><option>زمین</option><option>ویلا</option><option>منزل ویلایی</option></select></label></div>
+<label>شهر<select id="search-city">
+<option value="tehran">تهران</option><option value="mashhad">مشهد</option><option value="isfahan">اصفهان</option><option value="karaj">کرج</option><option value="shiraz">شیراز</option><option value="tabriz">تبریز</option><option value="qom">قم</option><option value="ahvaz">اهواز</option><option value="kermanshah">کرمانشاه</option><option value="urmia">ارومیه</option><option value="rasht">رشت</option><option value="zahedan">زاهدان</option><option value="kerman">کرمان</option><option value="yazd">یزد</option><option value="arak">اراک</option><option value="bandar-abbas">بندرعباس</option><option value="sanandaj">سنندج</option><option value="hamedan">همدان</option><option value="sari">ساری</option><option value="gorgan">گرگان</option><option value="birjand">بیرجند</option><option value="bojnurd">بجنورد</option><option value="bushehr">بوشهر</option><option value="ilam">ایلام</option><option value="shahrekord">شهرکرد</option><option value="yasuj">یاسوج</option><option value="zanjan">زنجان</option><option value="qazvin">قزوین</option><option value="semnan">سمنان</option><option value="khorramabad">خرم‌آباد</option><option value="ardabil">اردبیل</option>
+</select></label></div>
+<div id="vehicle-options" hidden><div class="row">
+<label>برند خودرو<select id="vehicle-make"><option value="">همه برندها</option><option>پژو</option><option>سمند</option><option>پراید</option><option>بنز</option><option>رنو</option><option>تویوتا</option><option>کیا</option><option>هیوندای</option><option>نیسان</option><option>بی ام و</option><option>مزدا</option><option>هوندا</option><option>سوزوکی</option><option>چری</option><option>ام وی ام</option><option>جک</option><option>کی ام سی</option><option>هایما</option><option>فیدلیتی</option><option>دیگنیتی</option><option>لاماری</option><option>دنا</option><option>تیبا</option><option>کوییک</option><option>شاهین</option><option>تارا</option><option>رانا</option><option>ساینا</option></select></label>
+<label id="vehicle-model-wrap">مدل خودرو<select id="vehicle-model"><option value="">همه مدل‌ها</option></select></label></div>
+<div id="vehicle-part-wrap" hidden><label>گروه قطعه<select id="vehicle-part"><option value="">همه قطعات</option><option>قطعات موتور و گیربکس</option><option>قطعات بدنه خودرو</option><option>قطعات جلوبندی و تعلیق</option><option>قطعات ترمز</option><option>قطعات برق و الکترونیک خودرو</option><option>لوازم مصرفی خودرو</option><option>لاستیک و رینگ خودرو</option><option>لوازم داخلی خودرو</option></select></label></div></div>
+<p class="mut">با انتخاب هر حوزه، فقط زیرمجموعه‌های مرتبط نمایش داده می‌شوند. فیلترهای قیمت، برند، نوع آگهی و فروشگاه‌ها روی نتایج اعمال می‌شوند.</p></div>
+
 <details class="check-filter"><summary>نوع کالا <span id="category-count" class="mut"></span></summary>
 <input id="category-search" type="search" placeholder="جستجوی نوع کالا…" aria-label="جستجوی نوع کالا"><div id="categories" class="check-list"></div></details>
 <details class="check-filter"><summary>برند <span id="brand-count" class="mut"></span></summary>
