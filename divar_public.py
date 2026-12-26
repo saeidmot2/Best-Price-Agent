@@ -54,7 +54,7 @@ def _price(text):
     text = _clean(text)
     # Only accept a clearly labelled Toman amount; avoid mistaking area/room
     # numbers for price.
-    match = re.search(r"([0-9][0-9,٬.\s]{2,})\s*(?:تومان|تومن)", text)
+    match = re.search(r"([0-9][0-9,٬.]*)\\s*(?:تومان|تومن)", text)
     if not match:
         return None
     digits = re.sub(r"\D", "", match.group(1))
