@@ -326,10 +326,10 @@ class Test(unittest.TestCase):
     def test_real_estate_search_supports_multiple_cities_and_deduplicates(self):
         same = sources.offer("دیوار", "آپارتمان فروشی", 1000000000, "https://example.com/shared")
         other = sources.offer("شیپور", "آپارتمان فروشی مشهد", 1100000000, "https://example.com/mashhad")
-        with mock.patch.object(sources, "divar", side_effect=lambda q, city=None: [same] if city == "tehran" else [] if city is None else [same]) as divar_search, \\
-             mock.patch.object(sources, "sheypoor", side_effect=lambda q, city=None: [other] if city == "mashhad" else []) as sheypoor_search:
-            result = agent.search("", use_ai=False, search_kind="real_estate",
-                                  cities=["tehran", "mashhad", "tehran", "شهر دستی"])
+        with mock.patch.object(sources, "divar", side_effect=lambda q, city=None: [same] if city == "tehran" else [] if city is None else [same]) as divar_search:
+            with mock.patch.object(sources, "sheypoor", side_effect=lambda q, city=None: [other] if city == "mashhad" else []) as sheypoor_search:
+                result = agent.search("", use_ai=False, search_kind="real_estate",
+                                      cities=["tehran", "mashhad", "tehran", "شهر دستی"])
         self.assertEqual(len(result["results"]), 2)
         self.assertEqual({call.kwargs.get("city") for call in divar_search.call_args_list}, {"tehran", "mashhad", None})
         self.assertEqual({call.kwargs.get("city") for call in sheypoor_search.call_args_list}, {"tehran", "mashhad", None})
@@ -337,9 +337,9 @@ class Test(unittest.TestCase):
         self.assertTrue(any("شهر دستی" in call.args[0] for call in sheypoor_search.call_args_list))
 
     def test_real_estate_search_without_selected_city_has_no_city_filter(self):
-        with mock.patch.object(sources, "divar", return_value=[]) as divar_search, \\
-             mock.patch.object(sources, "sheypoor", return_value=[]) as sheypoor_search:
-            agent.search("", use_ai=False, search_kind="real_estate", cities=[])
+        with mock.patch.object(sources, "divar", return_value=[]) as divar_search:
+            with mock.patch.object(sources, "sheypoor", return_value=[]) as sheypoor_search:
+                agent.search("", use_ai=False, search_kind="real_estate", cities=[])
         self.assertTrue(divar_search.called)
         self.assertTrue(sheypoor_search.called)
         self.assertTrue(all(call.kwargs.get("city") is None for call in divar_search.call_args_list))
