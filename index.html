@@ -94,7 +94,7 @@ dialog input,dialog select{background:var(--bg);margin-top:6px}
 <div id="city-options" class="check-list" aria-label="فهرست شهرها"></div>
 <div class="row"><input id="city-manual" type="text" placeholder="افزودن شهر خارج از فهرست"><button type="button" id="city-add" class="chip">افزودن</button></div>
 <div id="city-selected" class="filter-actions" aria-live="polite"></div>
-<p class="mut">می‌توانید چند شهر را انتخاب کنید یا شهر دیگری را دستی اضافه کنید. اگر شهری انتخاب نشود، جستجو بدون فیلتر شهر انجام می‌شود.</p>
+<p class="mut">فهرست شهرهای بزرگ بر پایه داده‌های سرشماری ۱۳۹۵ گسترش یافته است؛ شهرهای دیگر را نیز می‌توانید دستی اضافه کنید. اگر شهری انتخاب نشود، جستجو بدون فیلتر شهر انجام می‌شود.</p>
 </div></div>
 <div id="vehicle-options" hidden><div class="row">
 <label>برند خودرو<select id="vehicle-make"><option value="">همه برندها</option><option>پژو</option><option>سمند</option><option>پراید</option><option>بنز</option><option>رنو</option><option>تویوتا</option><option>کیا</option><option>هیوندای</option><option>نیسان</option><option>بی ام و</option><option>مزدا</option><option>هوندا</option><option>سوزوکی</option><option>چری</option><option>ام وی ام</option><option>جک</option><option>کی ام سی</option><option>هایما</option><option>فیدلیتی</option><option>دیگنیتی</option><option>لاماری</option><option>دنا</option><option>تیبا</option><option>کوییک</option><option>شاهین</option><option>تارا</option><option>رانا</option><option>ساینا</option></select></label>
@@ -226,7 +226,8 @@ const $kind=$('search-kind'), $real=$('real-estate-options'), $vehicle=$('vehicl
 const $product=$('product-options');
 
 const CITY_OPTIONS=[
-  ["تهران","tehran"],["مشهد","mashhad"],["اصفهان","isfahan"],["کرج","karaj"],["شیراز","shiraz"],["تبریز","tabriz"],["قم","qom"],["اهواز","ahvaz"],["کرمانشاه","kermanshah"],["ارومیه","urmia"],["رشت","rasht"],["زاهدان","zahedan"],["کرمان","kerman"],["یزد","yazd"],["اراک","arak"],["بندرعباس","bandar-abbas"],["سنندج","sanandaj"],["همدان","hamedan"],["ساری","sari"],["گرگان","gorgan"],["بیرجند","birjand"],["بجنورد","bojnurd"],["بوشهر","bushehr"],["ایلام","ilam"],["شهرکرد","shahrekord"],["یاسوج","yasuj"],["زنجان","zanjan"],["قزوین","qazvin"],["سمنان","semnan"],["خرم‌آباد","khorramabad"],["اردبیل","ardabil"]
+  ["تهران","tehran"],["مشهد","mashhad"],["اصفهان","isfahan"],["کرج","karaj"],["شیراز","shiraz"],["تبریز","tabriz"],["قم","qom"],["اهواز","ahvaz"],["کرمانشاه","kermanshah"],["ارومیه","urmia"],["رشت","rasht"],["زاهدان","zahedan"],["کرمان","kerman"],["یزد","yazd"],["اراک","arak"],["بندرعباس","bandar-abbas"],["سنندج","sanandaj"],["همدان","hamedan"],["ساری","sari"],["گرگان","gorgan"],["بیرجند","birjand"],["بجنورد","bojnurd"],["بوشهر","bushehr"],["ایلام","ilam"],["شهرکرد","shahrekord"],["یاسوج","yasuj"],["زنجان","zanjan"],["قزوین","qazvin"],["سمنان","semnan"],["خرم‌آباد","khorramabad"],["اردبیل","ardabil"],
+  ...["آبادان","آمل","اسلام‌شهر","اندیشه","اندیمشک","اهر","ایذه","ایرانشهر","بابل","بانه","برازجان","بروجرد","بم","بندر انزلی","بندرماهشهر","بوکان","بهبهان","پاکدشت","تربت جام","تربت حیدریه","جهرم","جیرفت","چابهار","خرمشهر","خمینی‌شهر","خوی","دزفول","دورود","رباط کریم","رفسنجان","زابل","ساوه","سبزوار","سقز","سیرجان","شاهرود","شاهین‌شهر","شوشتر","شهرضا","شهریار","فردیس","فسا","قائم‌شهر","قدس","قرچک","قوچان","کاشان","کمال‌شهر","کاشمر","گلستان","گنبد کاووس","لاهیجان","محمدشهر","مراغه","مرند","مرودشت","مریوان","مسجدسلیمان","ملارد","ملایر","مهاباد","میاندوآب","نجف‌آباد","نسیم‌شهر","نظرآباد","نیشابور","ورامین"] .map(name=>[name,name])
 ];
 const selectedCities=new Map();
 function renderCityOptions(){
