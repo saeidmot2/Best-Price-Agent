@@ -768,7 +768,8 @@ btn.onclick = () => {
   const queryBrand=$('query-brand').value.trim();
   const queryModel=$('query-model').value.trim();
   const searchKind=$('search-kind').value;
-  const scopeFallback=searchKind==='product'?($('product-category').value||((queryBrand||queryModel)?'':'کالا')):searchKind==='vehicle'?'خودرو':searchKind==='vehicle_parts'?'قطعات خودرو':'';
+  const mainFallback={'موبایل و تجهیزات دیجیتال':'موبایل','پوشاک و مد':'پوشاک','زیبایی و مراقبت شخصی':'زیبایی و بهداشت','سلامت و پزشکی':'سلامت و پزشکی','خانه و آشپزخانه':'لوازم خانگی','ابزار و تجهیزات':'ابزار','املاک':'املاک','کودک، ورزش و سرگرمی':'ورزش و سرگرمی','سایر':'کالا'}[$('product-main-category').value]||'';
+  const scopeFallback=searchKind==='product'?($('product-category').value||mainFallback||((queryBrand||queryModel)?'':'کالا')):searchKind==='vehicle'?'خودرو':searchKind==='vehicle_parts'?'قطعات خودرو':'';
   const q=[baseQuery||scopeFallback,queryBrand,queryModel].filter(Boolean).join(' ').trim();
   const options={search_kind:searchKind,city:'',cities:searchKind==='real_estate'?getSelectedCities():[],transaction_type:$('property-transaction').value,
     property_type:$('property-type').value,vehicle_make:$('vehicle-make').value,vehicle_model:$('vehicle-model').value,
