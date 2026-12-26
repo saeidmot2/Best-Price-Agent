@@ -266,7 +266,14 @@ class Handler(BaseHTTPRequestHandler):
                                       params.get("ai", ["1"])[0] == "1",
                                       params.get("stage", [None])[0],
                                       params.get("divar", ["0"])[0] == "1",
-                                      params.get("sheypoor", ["0"])[0] == "1")
+                                      params.get("sheypoor", ["0"])[0] == "1",
+                                      search_kind=params.get("search_kind", ["product"])[0],
+                                      city=params.get("city", [""])[0],
+                                      transaction_type=params.get("transaction_type", ["خرید"])[0],
+                                      property_type=params.get("property_type", ["آپارتمان"])[0],
+                                      vehicle_make=params.get("vehicle_make", [""])[0],
+                                      vehicle_model=params.get("vehicle_model", [""])[0],
+                                      vehicle_part=params.get("vehicle_part", [""])[0])
                 self.json_reply(filter_manual_suspicious(result))
             except Exception as exc:
                 traceback.print_exc()
