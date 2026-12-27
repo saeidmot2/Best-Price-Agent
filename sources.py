@@ -1,6 +1,7 @@
 """اتصال به فروشگاه‌ها. همه قیمت‌ها به «تومان» برگردانده می‌شوند.
 این APIها رسمی و مستند نیستند و ممکن است تغییر کنند؛ با DEBUG=1 پاسخ خام ذخیره می‌شود."""
 import time
+from concurrent.futures import ThreadPoolExecutor
 import html.parser, http.cookiejar, json, os, re, urllib.error, urllib.parse, urllib.request
 
 UA = "Mozilla/5.0 (Linux; Android 13) AppleWebKit/537.36 Chrome/124 Mobile Safari/537.36"
@@ -211,6 +212,41 @@ def torob_sellers(prk, title):
         if s.get("price") and s.get("page_url"):
             out.append(offer("ترب ← فروشگاه", s.get("name1") or title, s["price"],
                              s["page_url"], seller=s.get("shop_name")))
+    return out
+
+
+def torob_city_sellers(products):
+    """فروشنده‌های آنلاین و مغازه‌های حضوری چند کالای ترب، همراه شهر فروشگاه (shop_name2)."""
+    def fetch(job):
+        product, list_type = job
+        try:
+            data = get_json("https://api.torob.com/v4/base-product/sellers/",
+                            {"prk": product["key"], "list_type": list_type}, "torob_sellers")
+            return product, list_type, data.get("results") or [], None
+        except Exception as exc:
+            return product, list_type, [], exc
+
+    jobs = [(p, kind) for p in products for kind in ("products_info", "products_in_store_info")]
+    with ThreadPoolExecutor(max_workers=4) as pool:
+        replies = list(pool.map(fetch, jobs))
+    failures = [exc for *_, exc in replies if exc]
+    if failures and len(failures) == len(replies):
+        raise failures[0]
+    out = []
+    for product, list_type, rows, _ in replies:
+        in_store = list_type == "products_in_store_info"
+        for s in rows:
+            city, price = str(s.get("shop_name2") or "").strip(), s.get("price")
+            if not city or not price or s.get("availability") is False:
+                continue
+            # در فهرست مغازه‌های حضوری، name1 نشانی مغازه است نه نام کالا
+            url = None if in_store else s.get("page_url")
+            url = url or f"{product['url']}#shop-{s.get('shop_id')}"
+            item = offer("ترب ← فروشگاه", product["title"], price, url,
+                         seller=s.get("shop_name"), image=product.get("image"), location=city)
+            if in_store and s.get("name1"):
+                item["info"] = [{"title": "نشانی", "value": s["name1"]}]
+            out.append(item)
     return out
 
 

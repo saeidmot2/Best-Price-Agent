@@ -26,5 +26,6 @@ try:
     show("ترب: کالای اول", {k: v for k, v in first.items() if "url" not in k})
     sellers = sources.get_json("https://api.torob.com/v4/base-product/sellers/", {"prk": first.get("random_key")})
     show("ترب: فروشنده اول", (sellers.get("results") or [{}])[0], 1800)
+    show("ترب: شهر فروشنده‌ها", [s.get("shop_name2") for s in sellers.get("results") or []][:40], 800)
 except Exception as exc:
     show("ترب: خطا", f"{type(exc).__name__}: {exc}")

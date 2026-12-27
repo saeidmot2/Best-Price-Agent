@@ -993,6 +993,29 @@ class Test(unittest.TestCase):
         self.assertEqual(len(everywhere["results"]), 3)
         self.assertEqual(sources._seller_city({"owner": {"city": {"title": "بابل"}}}), "بابل")
 
+    def test_torob_city_search_matches_shop_city(self):
+        def fake(url, params=None, tag="raw", headers=None):
+            if "search" in url:
+                return {"results": [{"name1": "مبل راحتی هفت نفره", "price": 9000000, "random_key": "k1",
+                                     "web_client_absolute_url": "/p/k1/"}]}
+            if params["list_type"] == "products_info":
+                return {"results": [
+                    {"shop_id": 1, "shop_name": "الف", "shop_name2": "بابل", "price": 9500000,
+                     "page_url": "https://api.torob.com/r/1", "name1": "مبل راحتی هفت نفره"},
+                    {"shop_id": 2, "shop_name": "ب", "shop_name2": "تهران", "price": 9000000,
+                     "page_url": "https://api.torob.com/r/2", "name1": "مبل راحتی"}]}
+            return {"results": [{"shop_id": 3, "shop_name": "ج", "shop_name2": "بابل", "price": 9900000,
+                                 "name1": "بابل، خیابان مدرس"}]}
+
+        with mock.patch.dict(sources.SOURCES, {"ترب": sources.torob}, clear=True), \
+                mock.patch.object(sources, "get_json", side_effect=fake):
+            found = agent.search("مبل راحتی", use_ai=False, cities=["بابل"])["results"]
+        self.assertEqual(sorted(o["seller"] for o in found), ["الف", "ج"])
+        store = next(o for o in found if o["seller"] == "ج")
+        self.assertEqual(store["title"], "مبل راحتی هفت نفره")
+        self.assertEqual(store["url"], "https://torob.com/p/k1/#shop-3")
+        self.assertEqual(store["info"][0]["value"], "بابل، خیابان مدرس")
+
     def test_divar_detail_reads_ad_page(self):
         def widget(kind, data):
             return json.dumps({"widget_type": kind, "data": data}, ensure_ascii=False, separators=(",", ":"))

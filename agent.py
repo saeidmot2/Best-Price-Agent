@@ -18,6 +18,14 @@ GENERIC = set("گوشی موبایل تلفن همراه دستگاه اصل ج�
 ACCESSORY = ["گارد", "کاور", "قاب", "گلس", "محافظ", "برچسب", "کیف", "بند", "لوازم", "یدکی", "پایه", "هولدر"]
 
 
+def _torob_in_cities(query):
+    """کالاهای مرتبط ترب و سپس فروشنده‌هایشان؛ فیلتر شهر را فراخواننده انجام می‌دهد."""
+    found = [o for o in sources.torob(query) if o.get("key")]
+    scored = sorted(((relevance(query, o["title"]), i, o) for i, o in enumerate(found)),
+                    key=lambda row: (-row[0], row[1]))
+    return sources.torob_city_sellers([o for score, _, o in scored if score >= 0.5][:8])
+
+
 def _city_location_matches(location, city_label, city_slug=None):
     """Match selected city against structured location components, never title/query text."""
     aliases = {str(city_label or "").strip()}
@@ -1217,10 +1225,9 @@ def search(description, mode="name", use_ai=True, stage=None, include_divar=Fals
     city_note = None
     if city_targets:
         # با انتخاب شهر فقط فروشنده‌هایی که نشانی‌شان معلوم است و در همان شهرند
-        for name in ("دیجی‌کالا", "ترب"):
-            active_sources.pop(name, None)
-        city_note = ("فقط فروشنده‌های شهر انتخابی نمایش داده می‌شوند (دیوار، شیپور و غرفه‌های باسلام). "
-                     "دیجی‌کالا سراسری است و ترب هنوز شهر فروشگاه را به برنامه نمی‌دهد.")
+        active_sources.pop("دیجی‌کالا", None)
+        city_note = ("فقط فروشنده‌های شهر انتخابی نمایش داده می‌شوند (دیوار، شیپور، ترب و باسلام). "
+                     "دیجی‌کالا سراسری است و در جستجوی شهری نمی‌آید.")
     offers, errors, offline, failed, found_in = [], {}, set(), {}, set()
     blocked = set()  # فروشگاه‌هایی که اتصال را قطع یا رد کرده‌اند (نشانه فیلترشکن)
     # دیوار و شیپور برای هر شهر انتخابی جدا جستجو می‌شوند؛ فروشگاه‌ها شهر ندارند
@@ -1230,6 +1237,10 @@ def search(description, mode="name", use_ai=True, stage=None, include_divar=Fals
         for name, fn in active_sources.items():
             if name not in ("دیوار", "شیپور"):
                 # فروشگاه اینترنتی: یک بار جستجو، سپس فیلتر با شهر غرفه
+                if name == "ترب" and city_targets:
+                    if index:
+                        continue  # فقط عبارت اصلی، تا درخواست‌ها زیاد نشود
+                    fn = _torob_in_cities
                 jobs_to_run.append((name, fn, core, {}, city_targets or None))
                 continue
             for label, slug in targets:
@@ -1271,7 +1282,7 @@ def search(description, mode="name", use_ai=True, stage=None, include_divar=Fals
 
     # فروشگاه‌های مرتبط‌ترین کالای ترب
     best = max((o for o in offers if o["key"]), key=lambda o: relevance(queries[0][0], o["title"]), default=None)
-    if best and relevance(queries[0][0], best["title"]) >= 0.6:
+    if best and not city_targets and relevance(queries[0][0], best["title"]) >= 0.6:
         try:
             offers += sources.torob_sellers(best["key"], best["title"])
         except Exception as e:
