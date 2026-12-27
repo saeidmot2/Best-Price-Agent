@@ -873,6 +873,29 @@ class Test(unittest.TestCase):
         self.assertEqual(offers[0]["location"], "تهران")
         self.assertIn("کیلومتر", offers[0]["description"])
 
+    def test_divar_reads_ads_embedded_as_page_data(self):
+        def row(token, title, price):
+            data = {"@type": "type.googleapis.com/widgets.PostRowData", "title": title,
+                    "action": {"type": "VIEW_POST", "payload": {"token": token}},
+                    "image_url": "https://s100.divarcdn.com/a.webp", "middle_description_text": price,
+                    "bottom_description_text": "دقایقی پیش", "token": token}
+            # مانند صفحه واقعی: نویسه / به صورت \u002F
+            return json.dumps({"widget_type": "POST_ROW", "data": data}, ensure_ascii=False,
+                              separators=(",", ":")).replace("/", "\\u002F")
+        page = "<script>window.__PRELOADED_STATE__ = [%s];</script>" % ",".join([
+            row("wawkbgKF", "فروش واحد ۱۱۵ متری", "۱۲,۵۰۰,۰۰۰,۰۰۰ تومان"),
+            row("wawkbgKF", "فروش واحد ۱۱۵ متری", "۱۲,۵۰۰,۰۰۰,۰۰۰ تومان"),
+            row("wavEo8m7", "آپارتمان ۹۰ متری", "توافقی")])
+        with mock.patch.dict("os.environ", {"DIVAR_API_KEY": ""}), \
+             mock.patch.object(sources, "_fetch_page", return_value=page):
+            offers = sources.divar("", city="بابل", category="buy-apartment")
+            result = agent.search("", use_ai=False, search_kind="real_estate",
+                                  cities=["بابل"], include_divar=True)
+        self.assertEqual([o["price"] for o in offers], [12500000000, 0])
+        self.assertEqual(offers[0]["url"], "https://divar.ir/v/wawkbgKF")
+        self.assertEqual(offers[0]["image"], "https://s100.divarcdn.com/a.webp")
+        self.assertIn("فروش واحد ۱۱۵ متری", json.dumps(result, ensure_ascii=False))
+
     def test_divar_city_search_keeps_local_ads(self):
         page = ('<a href="/v/a/AAA"><h2 class="kt-post-card__title">{}</h2>'
                 '<div class="kt-post-card__description">۳,۰۰۰,۰۰۰,۰۰۰ تومان</div></a>')

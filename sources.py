@@ -366,6 +366,30 @@ class _DivarCards(html.parser.HTMLParser):
             self.card[name] += data
 
 
+_POST_ROW_RE = re.compile(r'"widget_type"\s*:\s*"POST_ROW"\s*,\s*"data"\s*:\s*')
+
+
+def _divar_embedded_cards(page):
+    """آگهی‌هایی که صفحه دیوار به‌صورت JSON (widget_type=POST_ROW) درون خود دارد."""
+    cards, decoder = [], json.JSONDecoder()
+    for match in _POST_ROW_RE.finditer(page):
+        try:
+            data, _ = decoder.raw_decode(page, match.end())
+            token = data["action"]["payload"]["token"]
+        except (ValueError, KeyError, TypeError):
+            continue
+        if not isinstance(token, str) or not re.fullmatch(r"[\w-]+", token):
+            continue
+        text = lambda name: data[name] if isinstance(data.get(name), str) else ""
+        image = text("image_url")
+        cards.append({"href": f"/v/{token}", "title": text("title"),
+                      "lines": [text(n) for n in ("top_description_text", "middle_description_text",
+                                                  "red_text")],
+                      "bottom": text("bottom_description_text"),
+                      "image": image if image.startswith("https://") else None})
+    return cards
+
+
 _FA_DIGITS = str.maketrans("۰۱۲۳۴۵۶۷۸۹٠١٢٣٤٥٦٧٨٩", "01234567890123456789")
 
 
@@ -389,8 +413,12 @@ def _divar_price(lines):
 def parse_divar_page(page, city_label=None, keep_unpriced=False):
     parser = _DivarCards()
     parser.feed(page)
+    # هر آگهی یک بار: کلید، شناسه انتهای نشانی است
+    cards = {}
+    for card in parser.cards + _divar_embedded_cards(page):
+        cards.setdefault(card["href"].split("?")[0].rstrip("/").rsplit("/", 1)[-1], card)
     out = {}
-    for card in parser.cards:
+    for card in cards.values():
         title, price = card["title"].strip(), _divar_price(card["lines"])
         if not title or not (price or keep_unpriced):
             continue
@@ -400,7 +428,7 @@ def parse_divar_page(page, city_label=None, keep_unpriced=False):
                               f"{title} {details}".translate(_FA_DIGITS)))
         out[url] = offer("دیوار", title, price or 0, url, description=details, image=card["image"],  # صفر: بدون قیمت
                          condition="used" if used else None, location=city_label)
-    return list(out.values()), len(parser.cards)
+    return list(out.values()), len(cards)
 
 
 _DIVAR_CITY_NAMES = {

@@ -16,6 +16,7 @@ with open("divar_page.html", "w", encoding="utf-8") as f:
     f.write(page)
 offers, cards = sources.parse_divar_page(page, city, keep_unpriced=True)
 print("حجم صفحه:", len(page), "| لینک آگهی:", page.count('href="/v/'),
+      "| آگهی داده‌ای:", len(sources._divar_embedded_cards(page)),
       "| کارت:", cards, "| آگهی خوانده‌شده:", len(offers), "| قیمت‌دار:", sum(bool(o["price"]) for o in offers))
 for o in offers[:5]:
     print("-", o["title"], "|", o["price"] or "بدون قیمت")
