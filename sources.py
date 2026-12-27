@@ -256,53 +256,87 @@ def _money_from_listing(prices):
     return None
 
 
-def sheypoor(q, city=None):
-    """Search public Sheypoor listings; city is passed as a best-effort location filter."""
-    params = {"p": 1, "q": q}
-    if city:
-        params["city"] = city
-        params["location"] = city
-    data = get_json("https://www.sheypoor.com/api/v10.0.0/search/iran",
-                    params, "sheypoor",
-                    headers={"Accept": "application/vnd.api+json",
-                             "Content-Type": "application/vnd.api+json",
-                             "Origin": "https://www.sheypoor.com",
-                             "Referer": "https://www.sheypoor.com/",
-                             "Accept-Language": "fa-IR,fa;q=0.9,en;q=0.8"})
-    out = []
-    groups = data.get("data", []) if isinstance(data, dict) else []
-    for group in groups:
-        if not isinstance(group, dict):
+_NEXT_CHUNK_RE = re.compile(r'self\.__next_f\.push\(\[1,\s*("(?:[^"\\]|\\.)*")\]\)')
+
+
+def _next_data(page):
+    """متن داده‌ای که صفحه‌های Next.js تکه‌تکه درون اسکریپت‌ها می‌گذارند."""
+    parts = []
+    for match in _NEXT_CHUNK_RE.finditer(page):
+        try:
+            parts.append(json.loads(match.group(1)))
+        except ValueError:
             continue
-        kind = group.get("type")
-        items = group.get("items", []) if kind in ("listingGroup", "vip") else [group]
-        for item in items:
-            if not isinstance(item, dict):
-                continue
-            attrs = item.get("attributes") or {}
-            if not isinstance(attrs, dict):
-                attrs = {}
-            title = str(attrs.get("title") or item.get("title") or "").strip()
-            if not title:
-                continue
-            price = _money_from_listing(attrs.get("price") or item.get("price"))
-            if not price:
-                continue
-            url = str(attrs.get("url") or item.get("url") or "")
-            if url and not url.startswith("http"):
-                url = urllib.parse.urljoin("https://www.sheypoor.com", url)
-            if not url:
-                url = f"https://www.sheypoor.com/s/iran?q={urllib.parse.quote(q)}"
-            location = attrs.get("location")
-            description = attrs.get("description") or ""
-            out.append(offer("شیپور", title, price, url,
-                             seller=(attrs.get("seller") or {}).get("name") if isinstance(attrs.get("seller"), dict) else None,
-                             description=description, status=attrs.get("status"),
-                             location=location,
-                             posted_at=(attrs.get("created_at") or attrs.get("createdAt") or
-                                        attrs.get("published_at") or attrs.get("date") or
-                                        attrs.get("created")), date_label="تاریخ ثبت آگهی"))
-    return out
+    return "".join(parts)
+
+
+def parse_sheypoor_page(page, keep_unpriced=False):
+    """آگهی‌های صفحه عمومی شیپور؛ برمی‌گرداند (آگهی‌ها، تعداد دیده‌شده). شماره تماس خوانده نمی‌شود."""
+    data, decoder = _next_data(page), json.JSONDecoder()
+    out, seen = {}, 0
+    for match in re.finditer(r'"attributes":\s*(?=\{)', data):
+        try:
+            attrs, end = decoder.raw_decode(data, match.end())
+        except ValueError:
+            continue
+        title, url = str(attrs.get("title") or "").strip(), str(attrs.get("url") or "")
+        url = urllib.parse.urljoin("https://www.sheypoor.com", url)
+        if not title or "/v/" not in url or not url.startswith("https://www.sheypoor.com/"):
+            continue
+        seen += 1
+        price = _money_from_listing(attrs.get("price"))
+        if not (price or keep_unpriced):
+            continue
+        full = attrs.get("fullAttributes")
+        extra = re.compile(r'\s*,\s*"fullAttributes":\s*').match(data, end)
+        if extra:
+            try:
+                full = decoder.raw_decode(data, extra.end())[0]
+            except ValueError:
+                pass
+        info = {str(a["key"]): str(a["value"]) for a in full or []
+                if isinstance(a, dict) and a.get("key") and a.get("value") not in (None, "")}
+        words = []
+        for key, value in info.items():  # با واحد، تا فیلتر متراژ و کارکرد هم کار کند
+            unit = " متر" if key == "متراژ" else " کیلومتر" if key.startswith("کارکرد") else ""
+            words.append(f"{key}: {value}{unit}")
+        thumbnails = (attrs.get("images") or {}).get("thumbnails") if isinstance(attrs.get("images"), dict) else None
+        image = str((thumbnails or {}).get("landscape") or "")
+        row = offer("شیپور", title, price or 0, urllib.parse.quote(url, safe=":/%?=&#-_.~"),
+                    description=" | ".join(words), location=str(attrs.get("location") or "") or None,
+                    image=image if image.startswith("https://") else None)
+        row["info"] = [{"title": k, "value": v} for k, v in info.items()]
+        row["posted_label"] = str(attrs.get("timePassedLabel") or "")
+        out[row["url"]] = row
+    return list(out.values()), seen
+
+
+def sheypoor(q, city=None, category=None):
+    """جستجوی صفحه عمومی شیپور (بدون کلید و ورود)؛ API قبلی شهر را نادیده می‌گرفت."""
+    wanted = (city or "").strip()
+    slugs = {name: slug for slug, name in _DIVAR_CITY_NAMES.items()}
+    slug = slugs.get(wanted, wanted.lower()) or "iran"
+    if not re.fullmatch(r"[a-z-]+", slug):
+        if wanted not in q:
+            q = f"{q} {wanted}"
+        slug = "iran"
+    elif slug in _DIVAR_CITY_NAMES:
+        q = q.replace(_DIVAR_CITY_NAMES[slug], " ").strip()
+    section = ("/vehicles" if category == "car"
+               else "/houses-apartments-for-sale" if category in ("buy-apartment", "buy-villa")
+               else "/real-estate" if category else "")
+    url = f"https://www.sheypoor.com/s/{slug}{section}"
+    if q.strip():
+        url += "?" + urllib.parse.urlencode({"q": q.strip()[:128]})
+    offers, seen = parse_sheypoor_page(_fetch_page(url), keep_unpriced=bool(category) and category != "car")
+    if not seen:
+        raise RuntimeError("آگهی‌ای در صفحه شیپور خوانده نشد (شاید نتیجه‌ای نیست یا ساختار صفحه تغییر کرده).")
+    kinds = {"buy-apartment": "آپارتمان", "buy-villa": "ویلا"}
+    for row in offers:
+        kind = next((x["value"] for x in row["info"] if x["title"] == "نوع ملک"), None)
+        if category in kinds and kind == kinds[category]:
+            row["verified_kind"] = True
+    return offers
 
 
 def _walk_dicts(node):

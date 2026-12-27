@@ -406,7 +406,7 @@ function card(o){
   if(/^https:\/\//.test(o.image||'')){
     const i = el('img'); i.loading='lazy'; i.referrerPolicy='no-referrer'; i.alt=''; i.onerror=()=>i.remove(); i.src=o.image; c.append(i);
   }
-  body.append(el('div',o.title), el('div',o.price?fa(o.price)+' تومان':'قیمت در آگهی دیوار','price'));
+  body.append(el('div',o.title), el('div',o.price?fa(o.price)+' تومان':'قیمت در آگهی','price'));
   if(o.old_price) body.append(el('s',fa(o.old_price),'mut'));
   body.append(el('div',[o.source,o.seller,o.brand,o.rating&&('امتیاز '+fa(o.rating))].filter(Boolean).join(' · '),'mut'));
   if(o.location) body.append(el('div','موقعیت: '+(typeof o.location==='string'?o.location:JSON.stringify(o.location)),'mut'));
@@ -417,6 +417,8 @@ function card(o){
     else {const parsed=Date.parse(dt);dt=Number.isNaN(parsed)?null:new Date(parsed)}
     if(dt) body.append(el('div',(o.date_label||'تاریخ آگهی')+': '+dt.toLocaleDateString('fa-IR'),'mut'));
   }
+  if(o.posted_label) body.append(el('div','زمان آگهی: '+o.posted_label,'mut'));
+  if(o.info&&o.info.length) body.append(el('div',o.info.map(x=>x.title+': '+x.value).join(' · '),'mut'));
   if(o.vehicle_make||o.vehicle_model) body.append(el('div','خودرو: '+[o.vehicle_make,o.vehicle_model].filter(Boolean).join(' '),'mut'));
   const usedText = /(?:دست\s*دوم|کارکرده|کارکرد|استوک|استعمال\s*شده|used|pre[- ]?owned|second[- ]?hand)/i.test([o.title,o.description,o.condition,o.status].filter(Boolean).join(' '));
   if(o.classified!=='real_estate' && (o.condition==='used' || o.used===true || usedText)){

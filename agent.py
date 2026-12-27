@@ -997,12 +997,12 @@ def classified_search(kind, text, use_ai, include_divar, include_sheypoor, city,
             city_query = f"{query} {label}" if label and not slug else query
             for name, fn in active.items():
                 extra, text_query = {}, city_query
-                if name == "دیوار":
+                if name in ("دیوار", "شیپور"):
                     category = ("car" if kind == "vehicle"
                                 else sources.divar_property_category(transaction_type, property_type))
                     if category:
                         extra = {"category": category}
-                        if kind == "vehicle" and make and os.getenv("DIVAR_API_KEY", "").strip():
+                        if name == "دیوار" and kind == "vehicle" and make and os.getenv("DIVAR_API_KEY", "").strip():
                             extra["query"] = {"brand_model": [f"{make} {model}".strip()]}
                         if kind == "real_estate":
                             # دسته خودش نوع و معامله را دارد؛ فقط واژه‌های آزاد کاربر جستجو می‌شود

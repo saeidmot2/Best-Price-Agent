@@ -352,7 +352,7 @@ class Test(unittest.TestCase):
                                side_effect=lambda q, city=None, category=None: [same_tehran] if city == "tehran" else
                                [same_mashhad] if city == "mashhad" else []) as divar_search:
             with mock.patch.object(sources, "sheypoor",
-                                   side_effect=lambda q, city=None: [other] if city == "mashhad" else []) as sheypoor_search:
+                                   side_effect=lambda q, city=None, category=None: [other] if city == "mashhad" else []) as sheypoor_search:
                 result = agent.search("", use_ai=False, search_kind="real_estate",
                                       cities=["tehran", "mashhad", "tehran", "شهر دستی"])
         self.assertEqual(len(result["results"]), 2)
@@ -812,25 +812,40 @@ class Test(unittest.TestCase):
 
 
 
+    @staticmethod
+    def _sheypoor_page(*ads):
+        items = [{"type": "normal", "id": str(n), "attributes": attrs,
+                  "fullAttributes": [{"key": "متراژ", "value": "155"}, {"key": "نوع ملک", "value": "آپارتمان"}]}
+                 for n, attrs in enumerate(ads)]
+        data = "9:" + json.dumps(items, ensure_ascii=False, separators=(",", ":"))
+        half = len(data) // 2  # داده بین دو تکه بریده می‌شود
+        return "".join("<script>self.__next_f.push([1,%s])</script>" % json.dumps(part)
+                       for part in (data[:half], data[half:]))
+
     def test_sheypoor_public_search_normalizes_listings(self):
-        payload = {"data": [
-            {"type": "listingGroup", "items": [
-                {"id": "123", "attributes": {
-                    "title": "گوشی سامسونگ کارکرده",
-                    "url": "/v/phone-123.html",
-                    "price": [{"label": "قیمت", "amount": "25000000", "currency": "IRT"}],
-                    "description": "تمیز و سالم"}}]}]}
-        with mock.patch.object(sources, "get_json", lambda *a, **k: payload):
-            rows = sources.sheypoor("گوشی سامسونگ")
-        self.assertEqual(len(rows), 1)
-        self.assertEqual(rows[0]["source"], "شیپور")
-        self.assertEqual(rows[0]["price"], 25000000)
-        self.assertTrue(rows[0]["used"])
-        self.assertEqual(rows[0]["url"], "https://www.sheypoor.com/v/phone-123.html")
+        page = self._sheypoor_page({
+            "title": "فروش آپارتمان 155 متر", "url": "https://www.sheypoor.com/v/فروش-1.html",
+            "location": "بابل، شهرک بهزاد", "timePassedLabel": "ساعاتی پیش", "telephone": "0910XXX5141",
+            "price": [{"amount": "14,500,000,000", "currency": "تومان"}]})
+        with mock.patch.object(sources, "_fetch_page", return_value=page) as fetched:
+            rows = sources.sheypoor("", city="بابل", category="buy-apartment")
+            result = agent.search("", use_ai=False, search_kind="real_estate", cities=["بابل"],
+                                  include_sheypoor=True, area="شهرک بهزاد")
+        self.assertEqual(fetched.call_args_list[0].args[0],
+                         "https://www.sheypoor.com/s/babol/houses-apartments-for-sale")
+        self.assertEqual((rows[0]["price"], rows[0]["location"]), (14500000000, "بابل، شهرک بهزاد"))
+        self.assertEqual(rows[0]["posted_label"], "ساعاتی پیش")
+        self.assertIn("155 متر", rows[0]["description"])
+        self.assertNotIn("0910", json.dumps(rows))
+        self.assertEqual(len(result["results"]), 1)
 
     def test_sheypoor_rial_price_converts_to_toman(self):
-        self.assertEqual(sources._money_from_listing(
-            [{"amount": "300000000", "currency": "IRR"}]), 30000000)
+        page = self._sheypoor_page({"title": "گوشی", "url": "/v/phone-123.html",
+                                    "price": [{"amount": "100,000,000", "currency": "IRR"}]})
+        with mock.patch.object(sources, "_fetch_page", return_value=page):
+            rows = sources.sheypoor("گوشی سامسونگ")
+        self.assertEqual(rows[0]["price"], 10000000)
+        self.assertEqual(rows[0]["url"], "https://www.sheypoor.com/v/phone-123.html")
 
     def test_divar_uses_official_query_and_normalizes_used_post(self):
         class Response:
