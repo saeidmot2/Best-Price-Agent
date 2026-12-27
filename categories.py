@@ -199,6 +199,11 @@ def property_kind(title):
     return "آپارتمان" if re.search(r"متر|خواب", text) else "سایر"
 
 
+def is_wanted_ad(title):
+    """آگهی خریدار، خدمات یا اجاره روزانه؛ خودِ ملک برای معامله نیست."""
+    return bool(_NOT_PROPERTY.search(plain(title)))
+
+
 def is_property_listing(title, price, description="", transaction="خرید", kind="آپارتمان"):
     text, body = plain(title), plain(description)
     if _NOT_PROPERTY.search(text):

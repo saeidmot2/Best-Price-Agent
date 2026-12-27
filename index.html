@@ -349,7 +349,7 @@ function card(o){
   if(/^https:\/\//.test(o.image||'')){
     const i = el('img'); i.loading='lazy'; i.referrerPolicy='no-referrer'; i.alt=''; i.onerror=()=>i.remove(); i.src=o.image; c.append(i);
   }
-  body.append(el('div',o.title), el('div',fa(o.price)+' تومان','price'));
+  body.append(el('div',o.title), el('div',o.price?fa(o.price)+' تومان':'قیمت در آگهی دیوار','price'));
   if(o.old_price) body.append(el('s',fa(o.old_price),'mut'));
   body.append(el('div',[o.source,o.seller,o.brand,o.rating&&('امتیاز '+fa(o.rating))].filter(Boolean).join(' · '),'mut'));
   if(o.location) body.append(el('div','موقعیت: '+(typeof o.location==='string'?o.location:JSON.stringify(o.location)),'mut'));
@@ -418,14 +418,14 @@ function render(){
   const estate=$kind.value==='real_estate', vehicle=$kind.value==='vehicle';
   const genericFilters=!estate&&!vehicle;
   const src = $('source').value, sort = $('sort').value;
-  const found = results.filter(o => (!genericFilters||inChosenCategory(o)) && (!genericFilters||!picked.size || picked.has(o.brand||'سایر')) && (!genericFilters||!selectedModel || selectedModel === ( (o.brand||'سایر')+'|'+(o.model||'') )) && rangePass(o.price,'min','max')
+  const found = results.filter(o => (!genericFilters||inChosenCategory(o)) && (!genericFilters||!picked.size || picked.has(o.brand||'سایر')) && (!genericFilters||!selectedModel || selectedModel === ( (o.brand||'سایر')+'|'+(o.model||'') )) && (o.price?rangePass(o.price,'min','max'):!($('min').value||$('max').value))
     && (!estate||rangePass(metricValue(o,'area'),'property-min-area','property-max-area'))
     && (!estate||rangePass(metricValue(o,'year'),'property-min-year','property-max-year'))
     && (!vehicle||rangePass(metricValue(o,'year'),'vehicle-min-year','vehicle-max-year'))
     && (!vehicle||rangePass(metricValue(o,'km'),'vehicle-min-km','vehicle-max-km'))
     && (!genericFilters||!src || o.source===src) && (!genericFilters||!$('clean').checked || (!o.approx && !o.suspicious)));
   const safe = (a,b) => Number(!!a.suspicious)-Number(!!b.suspicious);
-  const by = {cheap:(a,b)=>safe(a,b) || a.price-b.price,
+  const by = {cheap:(a,b)=>safe(a,b) || !a.price-!b.price || a.price-b.price,
               dear:(a,b)=>safe(a,b) || b.price-a.price,
               match:(a,b)=>safe(a,b) || b.score-a.score || a.price-b.price,
               rate:(a,b)=>safe(a,b) || (b.rating||0)-(a.rating||0)};

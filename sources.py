@@ -386,19 +386,19 @@ def _divar_price(lines):
     return None
 
 
-def parse_divar_page(page, city_label=None):
+def parse_divar_page(page, city_label=None, keep_unpriced=False):
     parser = _DivarCards()
     parser.feed(page)
     out = {}
     for card in parser.cards:
         title, price = card["title"].strip(), _divar_price(card["lines"])
-        if not title or not price:
+        if not title or not (price or keep_unpriced):
             continue
         url = urllib.parse.urljoin("https://divar.ir", card["href"])
         details = " | ".join(x.strip() for x in card["lines"] + [card["bottom"]] if x.strip())
         used = bool(re.search(r"کارکرده|کارکرد|در حد نو|دست دوم|[1-9][\d,٬]*\s*کیلومتر",
                               f"{title} {details}".translate(_FA_DIGITS)))
-        out[url] = offer("دیوار", title, price, url, description=details, image=card["image"],
+        out[url] = offer("دیوار", title, price or 0, url, description=details, image=card["image"],  # صفر: بدون قیمت
                          condition="used" if used else None, location=city_label)
     return list(out.values()), len(parser.cards)
 
@@ -414,6 +414,25 @@ _DIVAR_CITY_NAMES = {
 }
 
 
+def divar_property_category(transaction, kind):
+    """نشانی دسته ملکی دیوار؛ اگر دسته مطمئنی نبود None (جستجوی متنی)."""
+    buy = transaction != "اجاره"
+    if kind == "آپارتمان":
+        return "buy-apartment" if buy else "rent-apartment"
+    if kind in ("ویلا", "منزل ویلایی"):
+        return "buy-villa" if buy else "rent-villa"
+    if kind == "زمین" and buy:
+        return "buy-old-house"  # «زمین و کلنگی»
+    return None
+
+
+def _fetch_page(url):
+    req = urllib.request.Request(url, headers={"User-Agent": UA, "Accept": "text/html",
+                                               "Accept-Language": "fa-IR,fa;q=0.9"})
+    with _open(req, timeout=20) as response:
+        return response.read().decode("utf-8", "replace")
+
+
 def divar_web(q, city=None, category=None):
     """جستجوی صفحه عمومی دیوار، بدون کلید و ورود؛ فقط صفحه اول نتایج."""
     wanted = (city or os.getenv("DIVAR_CITY", "")).strip()
@@ -425,13 +444,15 @@ def divar_web(q, city=None, category=None):
     elif slug in _DIVAR_CITY_NAMES:
         q = q.replace(_DIVAR_CITY_NAMES[slug], " ").strip()  # نام شهر در نشانی هست
     path = f"/s/{slug}" + (f"/{category}" if category else "")
-    url = f"https://divar.ir{path}?" + urllib.parse.urlencode({"q": q[:128]})
-    req = urllib.request.Request(url, headers={"User-Agent": UA, "Accept": "text/html",
-                                               "Accept-Language": "fa-IR,fa;q=0.9"})
-    with _open(req, timeout=20) as response:
-        page = response.read().decode("utf-8", "replace")
+    query = f"{q} {other_city}" if other_city and other_city not in q else q
+    url = f"https://divar.ir{path}" + ("?" + urllib.parse.urlencode({"q": query[:128]}) if query else "")
+    page = _fetch_page(url)
     label = None if slug == "iran" else _DIVAR_CITY_NAMES.get(slug, slug)
-    offers, cards = parse_divar_page(page, label)
+    property_page = bool(category) and category != "car"
+    offers, cards = parse_divar_page(page, label, keep_unpriced=property_page)
+    if property_page:
+        for o in offers:
+            o["verified_kind"] = True  # نوع ملک و معامله را خود دسته دیوار تعیین کرده است
     if other_city:
         # در جستجوی سراسری فقط آگهی‌ای را از آن شهر می‌دانیم که نامش را آورده باشد
         mention = re.compile(rf"(?<![آ-ی]){re.escape(other_city)}(?![آ-ی])")

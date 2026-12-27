@@ -991,11 +991,19 @@ def classified_search(kind, text, use_ai, include_divar, include_sheypoor, city,
         for label, slug in targets:
             city_query = f"{query} {label}" if label and not slug else query
             for name, fn in active.items():
-                extra = {"category": "car"} if kind == "vehicle" and name == "دیوار" else {}
+                extra, text_query = {}, city_query
+                if name == "دیوار":
+                    category = ("car" if kind == "vehicle"
+                                else sources.divar_property_category(transaction_type, property_type))
+                    if category:
+                        extra = {"category": category}
+                        if kind == "real_estate":
+                            # دسته خودش نوع و معامله را دارد؛ فقط واژه‌های آزاد کاربر جستجو می‌شود
+                            text_query = " ".join(words + ([label] if label and not slug else []))
                 town = slug or (None if label else city or None)
                 if name == "دیوار" and label and not slug:
                     town = label  # دیوار نام فارسی شهر را هم می‌پذیرد
-                jobs.append((name, label, slug, pool.submit(fn, city_query, city=town, **extra)))
+                jobs.append((name, label, slug, pool.submit(fn, text_query, city=town, **extra)))
         for name, label, slug, job in jobs:
             try:
                 found = job.result()
@@ -1023,7 +1031,8 @@ def classified_search(kind, text, use_ai, include_divar, include_sheypoor, city,
             if not (categories.is_car_listing(o["title"], o["price"], body)
                     and categories.car_matches(o["title"], make, model)):
                 continue
-        elif not categories.is_property_listing(o["title"], o["price"], body, transaction_type, property_type):
+        elif not (not categories.is_wanted_ad(o["title"]) if o.get("verified_kind") else
+                  categories.is_property_listing(o["title"], o["price"], body, transaction_type, property_type)):
             continue
         # واژه‌های آزاد (رنگ، محله و ...) باید واقعاً در آگهی باشند
         haystack = categories.plain(f"{o['title']} {body} {o.get('location') or ''}")
@@ -1039,7 +1048,7 @@ def classified_search(kind, text, use_ai, include_divar, include_sheypoor, city,
             o["category"] = property_type
             o["transaction_type"], o["property_type"] = transaction_type, property_type
         results.append(o)
-    results = sorted(results, key=lambda o: o["price"])[:150]
+    results = sorted(results, key=lambda o: (not o["price"], o["price"]))[:150]  # بی‌قیمت‌ها آخر
 
     ai_note = None
     if results and use_ai:

@@ -2,3 +2,4 @@ __pycache__/
 debug_*.json
 config.json
 state/
+divar_page.html

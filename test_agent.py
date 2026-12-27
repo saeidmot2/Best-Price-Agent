@@ -349,7 +349,7 @@ class Test(unittest.TestCase):
         other = sources.offer("شیپور", "آپارتمان فروشی مشهد", 1100000000,
                               "https://example.com/mashhad", location="مشهد")
         with mock.patch.object(sources, "divar",
-                               side_effect=lambda q, city=None: [same_tehran] if city == "tehran" else
+                               side_effect=lambda q, city=None, category=None: [same_tehran] if city == "tehran" else
                                [same_mashhad] if city == "mashhad" else []) as divar_search:
             with mock.patch.object(sources, "sheypoor",
                                    side_effect=lambda q, city=None: [other] if city == "mashhad" else []) as sheypoor_search:
@@ -877,8 +877,8 @@ class Test(unittest.TestCase):
         page = ('<a href="/v/a/AAA"><h2 class="kt-post-card__title">{}</h2>'
                 '<div class="kt-post-card__description">۳,۰۰۰,۰۰۰,۰۰۰ تومان</div></a>')
         response = mock.MagicMock()
-        for city, title, path in (("بابل", "آپارتمان ۹۰ متری", "/s/babol?"),
-                                  ("نوشهر", "آپارتمان ۹۰ متری نوشهر", "/s/iran?")):
+        for city, title, path in (("بابل", "آپارتمان ۹۰ متری", "/s/babol/buy-apartment"),
+                                  ("نوشهر", "آپارتمان ۹۰ متری نوشهر", "/s/iran/buy-apartment?")):
             response.__enter__.return_value.read.return_value = page.format(title).encode()
             with mock.patch.dict("os.environ", {}, clear=True), \
                  mock.patch.object(sources, "_open", return_value=response) as opened, \
@@ -886,6 +886,21 @@ class Test(unittest.TestCase):
                 result = agent.search("", use_ai=False, search_kind="real_estate", cities=[city], include_divar=True)
             self.assertIn("divar.ir" + path, opened.call_args.args[0].full_url)
             self.assertEqual([o["location"] for o in result["results"]], [city])
+
+    def test_divar_property_search_uses_category_page_and_keeps_unpriced_ads(self):
+        card = '<a href="/v/a/{t}"><h2 class="kt-post-card__title">{title}</h2>{price}</a>'
+        price = '<div class="kt-post-card__description">{} تومان</div>'
+        page = (card.format(t="A", title="۸۰متری سند مالکیت توحید۲۵", price="")
+                + card.format(t="B", title="تک واحدی نوساز امیرکبیر", price=price.format("۵,۶۰۰,۰۰۰,۰۰۰"))
+                + card.format(t="C", title="خریدار آپارتمان", price=""))
+        response = mock.MagicMock()
+        response.__enter__.return_value.read.return_value = page.encode()
+        with mock.patch.dict("os.environ", {}, clear=True), \
+             mock.patch.object(sources, "_open", return_value=response) as opened, \
+             mock.patch.object(sources, "sheypoor", return_value=[]):
+            result = agent.search("", use_ai=False, search_kind="real_estate", cities=["بابل"], include_divar=True)
+        self.assertEqual(opened.call_args.args[0].full_url, "https://divar.ir/s/babol/buy-apartment")
+        self.assertEqual([o["price"] for o in result["results"]], [5_600_000_000, 0])
 
     def test_divar_unreadable_page_is_reported(self):
         response = mock.MagicMock()
