@@ -965,6 +965,14 @@ class Test(unittest.TestCase):
         self.assertIn("/s/iran?", fetched.call_args_list[1].args[0])
         self.assertIn(urllib.parse.quote_plus("دلار"), fetched.call_args_list[1].args[0])
 
+    def test_city_address_variants_are_tried(self):
+        missing = urllib.error.HTTPError("u", 404, "no", None, None)
+        with mock.patch.object(sources, "_fetch_page", side_effect=[missing, "page"]) as fetched:
+            url, page = sources._fetch_city(lambda s: f"https://divar.ir/s/{s}", "torbat-jam", "دیوار")
+        self.assertEqual((url, page), ("https://divar.ir/s/torbatjam", "page"))
+        self.assertEqual(sources._city_slugs("qaemshahr", "شیپور")[0], "qaem-shahr")
+        self.assertEqual(sources._city_slugs("qaemshahr", "دیوار"), ["qaemshahr"])
+
     def test_divar_detail_reads_ad_page(self):
         def widget(kind, data):
             return json.dumps({"widget_type": kind, "data": data}, ensure_ascii=False, separators=(",", ":"))

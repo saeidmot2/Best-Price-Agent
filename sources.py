@@ -325,16 +325,10 @@ def sheypoor(q, city=None, category=None):
     section = ("/vehicles" if category == "car"
                else "/houses-apartments-for-sale" if category in ("buy-apartment", "buy-villa")
                else "/real-estate" if category else "")
-    url = f"https://www.sheypoor.com/s/{slug}{section}"
-    if q.strip():
-        url += "?" + urllib.parse.urlencode({"q": q.strip()[:128]})
+    tail = section + ("?" + urllib.parse.urlencode({"q": q.strip()[:128]}) if q.strip() else "")
     keep = bool(category) and category != "car"
-    try:
-        offers, seen = parse_sheypoor_page(_fetch_page(url), keep_unpriced=keep)
-    except urllib.error.HTTPError as exc:
-        if exc.code != 404 or slug == "iran":
-            raise
-        offers, seen = [], 0
+    url, page = _fetch_city(lambda s: f"https://www.sheypoor.com/s/{s}{tail}", slug, "شیپور")
+    offers, seen = parse_sheypoor_page(page, keep_unpriced=keep) if page else ([], 0)
     if slug != "iran" and slug in _DIVAR_CITY_NAMES and (not seen or _wrong_city(
             [str(o["location"] or "").split("،")[0].strip() for o in offers], slug)):
         query = f"{q} {_DIVAR_CITY_NAMES[slug]}".strip()
@@ -530,7 +524,7 @@ _DIVAR_CITY_NAMES = {
     "shahriar": "شهریار",
     "fardis": "فردیس",
     "fasa": "فسا",
-    "ghaemshahr": "قائم‌شهر",
+    "qaemshahr": "قائم‌شهر",
     "qods": "قدس",
     "qarchak": "قرچک",
     "quchan": "قوچان",
@@ -740,6 +734,28 @@ def divar_detail(token):
     return _DIVAR_DETAILS[token]
 
 
+# شیپور برای بعضی شهرها نشانی دیگری دارد
+_SHEYPOOR_SLUGS = {"qaemshahr": "qaem-shahr"}
+
+
+def _city_slugs(slug, site):
+    """شکل‌های محتمل نشانی یک شهر؛ شهرهای چندبخشی گاهی خط تیره دارند و گاهی نه."""
+    first = _SHEYPOOR_SLUGS.get(slug, slug) if site == "شیپور" else slug
+    return list(dict.fromkeys([first, slug, slug.replace("-", "")]))
+
+
+def _fetch_city(build, slug, site):
+    """نخستین نشانی موجود شهر را می‌خواند؛ None یعنی هیچ‌کدام پیدا نشد."""
+    for candidate in _city_slugs(slug, site):
+        url = build(candidate)
+        try:
+            return url, _fetch_page(url)
+        except urllib.error.HTTPError as exc:
+            if exc.code != 404 or slug == "iran":
+                raise
+    return None, None
+
+
 def _drop_city(q, name):
     """نام شهر را فقط به‌صورت واژه کامل حذف کن (مثلاً «لار» در «دلار» دست نخورد)."""
     return " ".join(re.sub(rf"(?<![آ-ی]){re.escape(name)}(?![آ-ی])", " ", q).split())
@@ -765,15 +781,9 @@ def divar_web(q, city=None, category=None, more=False):
         other_city, slug = wanted or None, "iran"
     elif slug in _DIVAR_CITY_NAMES:
         q = _drop_city(q, _DIVAR_CITY_NAMES[slug])  # نام شهر در نشانی هست
-    path = f"/s/{slug}" + (f"/{category}" if category else "")
     query = f"{q} {other_city}" if other_city and other_city not in q else q
-    url = f"https://divar.ir{path}" + ("?" + urllib.parse.urlencode({"q": query[:128]}) if query else "")
-    try:
-        page = _fetch_page(url)
-    except urllib.error.HTTPError as exc:
-        if exc.code != 404 or slug == "iran":
-            raise
-        page = None
+    tail = (f"/{category}" if category else "") + ("?" + urllib.parse.urlencode({"q": query[:128]}) if query else "")
+    url, page = _fetch_city(lambda s: f"https://divar.ir/s/{s}{tail}", slug, "دیوار")
     if slug in _DIVAR_CITY_NAMES and slug != "iran" and (page is None or _wrong_city(
             re.findall(r'"city_persian"\s*:\s*"([^"\\]+)"', page), slug)):
         other_city, slug = _DIVAR_CITY_NAMES[slug], "iran"

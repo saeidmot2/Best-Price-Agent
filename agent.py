@@ -1083,7 +1083,7 @@ def classified_search(kind, text, use_ai, include_divar, include_sheypoor, city,
     section = "vehicles" if kind == "vehicle" else "real-estate"
     sheypoor_q = "" if query == "خودرو" else f"?q={q}"
     links = {"دیوار": f"https://divar.ir/s/{town}?q={q}",
-             "شیپور": f"https://www.sheypoor.com/s/{town}/{section}{sheypoor_q}"}
+             "شیپور": f"https://www.sheypoor.com/s/{sources._SHEYPOOR_SLUGS.get(town, town)}/{section}{sheypoor_q}"}
     if kind == "vehicle":
         links.update({"باما (از گوگل)": google + "bama.ir", "خودرو۴۵ (از گوگل)": google + "khodro45.com",
                       "کارنامه (از گوگل)": google + "karnama.ir"})
