@@ -1,1 +1,2 @@
-# Optional dependency for JavaScript-rendered public Divar pages.\nplaywright>=1.50,<2\n
+# Optional dependency for JavaScript-rendered public Divar pages.
+playwright>=1.50,<2
