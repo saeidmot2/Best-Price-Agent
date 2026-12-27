@@ -1009,8 +1009,10 @@ def classified_search(kind, text, use_ai, include_divar, include_sheypoor, city,
                             text_query = " ".join(words + ([area] if area else []) +
                                                   ([label] if label and not slug else []))
                 town = slug or (None if label else city or None)
-                if name == "دیوار" and label and not slug:
-                    town = label  # دیوار نام فارسی شهر را هم می‌پذیرد
+                if name in ("دیوار", "شیپور") and label and not slug:
+                    town = label  # هر دو منبع نام فارسی شهر را هم می‌پذیرند
+                if kind == "vehicle" and query == "خودرو":
+                    text_query = label if label and not slug else ""
                 jobs.append((name, label, slug, pool.submit(fn, text_query, city=town, **extra)))
         for name, label, slug, job in jobs:
             try:
@@ -1040,7 +1042,7 @@ def classified_search(kind, text, use_ai, include_divar, include_sheypoor, city,
                     and categories.car_matches(o["title"], make, model)):
                 continue
         elif not (not categories.is_wanted_ad(o["title"]) if o.get("verified_kind") else
-                  categories.is_property_listing(o["title"], o["price"], body, transaction_type, property_type)):
+                  categories.is_property_listing(o["title"], o["price"] or categories.SALE_MIN_PRICE, body, transaction_type, property_type)):
             continue
         # واژه‌های آزاد (رنگ، محله و ...) باید واقعاً در آگهی باشند
         haystack = categories.plain(f"{o['title']} {body} {o.get('location') or ''}")

@@ -357,7 +357,7 @@ class Test(unittest.TestCase):
                                       cities=["tehran", "mashhad", "tehran", "شهر دستی"])
         self.assertEqual(len(result["results"]), 2)
         self.assertEqual({call.kwargs.get("city") for call in divar_search.call_args_list}, {"tehran", "mashhad", "شهر دستی"})
-        self.assertEqual({call.kwargs.get("city") for call in sheypoor_search.call_args_list}, {"tehran", "mashhad", None})
+        self.assertEqual({call.kwargs.get("city") for call in sheypoor_search.call_args_list}, {"tehran", "mashhad", "شهر دستی"})
         self.assertTrue(any("شهر دستی" in call.args[0] for call in divar_search.call_args_list))
         self.assertTrue(any("شهر دستی" in call.args[0] for call in sheypoor_search.call_args_list))
 
@@ -838,6 +838,8 @@ class Test(unittest.TestCase):
         self.assertIn("155 متر", rows[0]["description"])
         self.assertNotIn("0910", json.dumps(rows))
         self.assertEqual(len(result["results"]), 1)
+        # برنامه شهر فارسی را هم باید به صفحه همان شهر ببرد، نه جستجوی سراسری
+        self.assertIn("sheypoor.com/s/babol/houses-apartments-for-sale?", fetched.call_args_list[-1].args[0])
 
     def test_sheypoor_rial_price_converts_to_toman(self):
         page = self._sheypoor_page({"title": "گوشی", "url": "/v/phone-123.html",
