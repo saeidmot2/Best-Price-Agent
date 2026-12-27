@@ -254,6 +254,25 @@ def _parse_city_list(raw):
     return result
 
 
+_SEARCH_CACHE = {}
+CACHE_SECONDS = 180
+
+
+def cached_search(*args, **kwargs):
+    """همان جستجو تا سه دقیقه دوباره از منابع گرفته نمی‌شود."""
+    key = json.dumps([args, kwargs], ensure_ascii=False, sort_keys=True)
+    saved = _SEARCH_CACHE.get(key)
+    if saved and time.monotonic() - saved[0] < CACHE_SECONDS:
+        return dict(json.loads(saved[1]), cached=True)
+    result = agent.search(*args, **kwargs)
+    late = any("منتظر نماندیم" in str(v) for v in (result.get("errors") or {}).values())
+    if result.get("results") and not late:
+        if len(_SEARCH_CACHE) >= 20:
+            _SEARCH_CACHE.clear()
+        _SEARCH_CACHE[key] = (time.monotonic(), json.dumps(result, ensure_ascii=False))
+    return result
+
+
 class Handler(BaseHTTPRequestHandler):
     def log_message(self, fmt, *args):
         sys.stderr.write("[%s] %s\n" % (self.log_date_time_string(), fmt % args))
@@ -370,25 +389,6 @@ if __name__ == "__main__":
         raise
     print(f"آماده: http://127.0.0.1:{requested_port}", flush=True)
     server.serve_forever()
-
-
-_SEARCH_CACHE = {}
-CACHE_SECONDS = 180
-
-
-def cached_search(*args, **kwargs):
-    """همان جستجو تا سه دقیقه دوباره از منابع گرفته نمی‌شود."""
-    key = json.dumps([args, kwargs], ensure_ascii=False, sort_keys=True)
-    saved = _SEARCH_CACHE.get(key)
-    if saved and time.monotonic() - saved[0] < CACHE_SECONDS:
-        return dict(json.loads(saved[1]), cached=True)
-    result = agent.search(*args, **kwargs)
-    late = any("منتظر نماندیم" in str(v) for v in (result.get("errors") or {}).values())
-    if result.get("results") and not late:
-        if len(_SEARCH_CACHE) >= 20:
-            _SEARCH_CACHE.clear()
-        _SEARCH_CACHE[key] = (time.monotonic(), json.dumps(result, ensure_ascii=False))
-    return result
 
 
 def api_call(method, request_path, body=""):

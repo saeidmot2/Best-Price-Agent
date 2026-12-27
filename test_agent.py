@@ -1036,6 +1036,13 @@ class Test(unittest.TestCase):
         self.assertFalse(found["vpn_warning"])
         self.assertEqual(found["timings"]["ترب"], 0.3)
 
+    def test_server_names_exist_before_serving(self):
+        # با اجرای python server.py هر تعریفِ پس از بلوک __main__ دیده نمی‌شود
+        source = Path(server.__file__).read_text(encoding="utf-8")
+        tail = source[source.index('if __name__ == "__main__"'):]
+        self.assertNotIn("def cached_search", tail)
+        self.assertNotIn("_SEARCH_CACHE = ", tail)
+
     def test_repeated_search_is_answered_from_memory(self):
         reply = {"results": [{"url": "x", "title": "مبل", "price": 1}], "errors": {}}
         with mock.patch.object(agent, "search", return_value=reply) as searched:
