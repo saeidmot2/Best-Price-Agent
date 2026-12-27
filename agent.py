@@ -997,6 +997,8 @@ def classified_search(kind, text, use_ai, include_divar, include_sheypoor, city,
                                 else sources.divar_property_category(transaction_type, property_type))
                     if category:
                         extra = {"category": category}
+                        if kind == "vehicle" and make and os.getenv("DIVAR_API_KEY", "").strip():
+                            extra["query"] = {"brand_model": [f"{make} {model}".strip()]}
                         if kind == "real_estate":
                             # دسته خودش نوع و معامله را دارد؛ فقط واژه‌های آزاد کاربر جستجو می‌شود
                             text_query = " ".join(words + ([label] if label and not slug else []))
@@ -1061,7 +1063,8 @@ def classified_search(kind, text, use_ai, include_divar, include_sheypoor, city,
 
     q = urllib.parse.quote(query)
     google = "https://www.google.com/search?q=" + q + "+site%3A"
-    links = {"دیوار (از گوگل)": google + "divar.ir", "شیپور": f"https://www.sheypoor.com/s/iran?q={q}"}
+    town = next((slug for _, slug in city_targets if slug), "iran") if kind == "real_estate" else "iran"
+    links = {"دیوار": f"https://divar.ir/s/{town}?q={q}", "شیپور": f"https://www.sheypoor.com/s/iran?q={q}"}
     if kind == "vehicle":
         links.update({"باما (از گوگل)": google + "bama.ir", "خودرو۴۵ (از گوگل)": google + "khodro45.com",
                       "کارنامه (از گوگل)": google + "karnama.ir"})

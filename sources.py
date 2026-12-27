@@ -426,11 +426,17 @@ def divar_property_category(transaction, kind):
     return None
 
 
+MAX_PAGE_BYTES = 5 * 1024 * 1024
+
+
 def _fetch_page(url):
     req = urllib.request.Request(url, headers={"User-Agent": UA, "Accept": "text/html",
                                                "Accept-Language": "fa-IR,fa;q=0.9"})
     with _open(req, timeout=20) as response:
-        return response.read().decode("utf-8", "replace")
+        body = response.read(MAX_PAGE_BYTES + 1)
+    if len(body) > MAX_PAGE_BYTES:
+        raise RuntimeError("حجم صفحه دیوار بیش از حد مجاز است.")
+    return body.decode("utf-8", "replace")
 
 
 def divar_web(q, city=None, category=None):
@@ -464,14 +470,26 @@ def divar_web(q, city=None, category=None):
     return offers
 
 
-def divar(q, city=None, category=None):
+# نام دسته‌های صفحه وب در API رسمی کنار
+_KENAR_CATEGORIES = {"car": "light", "buy-apartment": "apartment-sell", "rent-apartment": "apartment-rent",
+                     "buy-villa": "house-villa-sell", "rent-villa": "house-villa-rent", "buy-old-house": "plot-old"}
+
+
+def divar(q, city=None, category=None, query=None):
     """دیوار: با DIVAR_API_KEY از API رسمی کنار، وگرنه از صفحه عمومی سایت."""
     api_key = os.getenv("DIVAR_API_KEY", "").strip()
     if not api_key:
         return divar_web(q, city=city, category=category)
     url = "https://open-api.divar.ir/v2/open-platform/finder/post"
     city_slug = (city or os.getenv("DIVAR_CITY", "")).strip().lower()
-    body = {"query_text": q[:128]}
+    # دسته و فیلتر ساختاریافته (برند و مدل) دقیق‌تر از متن آزادند
+    body = {}
+    if category:
+        body["category"] = _KENAR_CATEGORIES.get(category, category)
+    if query:
+        body["query"] = query
+    if not category and not query:
+        body["query_text"] = q[:128]
     if city_slug and city_slug.isascii():  # API فقط شناسه انگلیسی شهر را می‌شناسد
         body["city"] = city_slug
     req = urllib.request.Request(

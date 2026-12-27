@@ -902,6 +902,21 @@ class Test(unittest.TestCase):
         self.assertEqual(opened.call_args.args[0].full_url, "https://divar.ir/s/babol/buy-apartment")
         self.assertEqual([o["price"] for o in result["results"]], [5_600_000_000, 0])
 
+    def test_divar_official_api_gets_category_and_brand_filter(self):
+        response = mock.MagicMock()
+        response.__enter__.return_value.read.return_value = json.dumps(
+            {"posts": [{"token": "car123", "title": "پژو 206 تیپ 2", "city": "tehran",
+                        "price": {"value": "500000000"}}]}, ensure_ascii=False).encode()
+        with mock.patch.dict("os.environ", {"DIVAR_API_KEY": "test-key"}, clear=True), \
+             mock.patch.object(sources, "_open", return_value=response) as opened, \
+             mock.patch.object(sources, "sheypoor", return_value=[]):
+            result = agent.search("", use_ai=False, search_kind="vehicle", include_divar=True,
+                                  vehicle_make="پژو", vehicle_model="206")
+        self.assertEqual(json.loads(opened.call_args.args[0].data),
+                         {"category": "light", "query": {"brand_model": ["پژو 206"]}})
+        self.assertEqual(len(result["results"]), 1)
+        self.assertTrue(result["links"]["دیوار"].startswith("https://divar.ir/s/iran?q="))
+
     def test_divar_unreadable_page_is_reported(self):
         response = mock.MagicMock()
         response.__enter__.return_value.read.return_value = b"<html>blocked</html>"
