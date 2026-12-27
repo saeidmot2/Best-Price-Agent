@@ -773,6 +773,9 @@ async function runSearch(q, stage=null, searchOptions={}){
       warning.setAttribute('role','alert'); out.append(warning);
     }
 
+    const slow=Object.entries(d.timings||{}).sort((a,b)=>b[1]-a[1]);
+    if(d.cached) out.append(el('p','⚡ نتیجه همین چند دقیقه پیش','mut'));
+    else if(slow.length) out.append(el('p','⏱ زمان منابع (ثانیه): '+slow.map(([n,t])=>n+' '+fa(t)).join(' · '),'mut'));
     if(d.notice){ const note=el('div',d.notice,'card'); note.style.whiteSpace='pre-line'; out.append(note); }
 
     if(d.discovery_type==='brand'){

@@ -1,5 +1,5 @@
 """رابط وب: python server.py (برای دسترسی از گوشی در همان وای‌فای: python server.py --lan)"""
-import difflib, errno, hashlib, json, os, re, sys, traceback, urllib.parse
+import difflib, errno, hashlib, json, os, re, sys, time, traceback, urllib.parse
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
@@ -290,7 +290,7 @@ class Handler(BaseHTTPRequestHandler):
             if not q and params.get("search_kind", ["product"])[0] == "product":
                 return self.json_reply({"error": "عبارت جستجو خالی است"}, 400)
             try:
-                result = agent.search(q, params.get("mode", ["name"])[0],
+                result = cached_search(q, params.get("mode", ["name"])[0],
                                       params.get("ai", ["1"])[0] == "1",
                                       params.get("stage", [None])[0],
                                       params.get("divar", ["0"])[0] == "1",
@@ -313,6 +313,7 @@ class Handler(BaseHTTPRequestHandler):
             self.send_error(404)
 
     def do_POST(self):
+        _SEARCH_CACHE.clear()
         size = int(self.headers.get("Content-Length") or 0)
         host = (self.headers.get("Host") or "").split(":")[0]
         if self.path not in ("/api/config", "/api/report", "/api/report-status", "/api/report-delete", "/api/providers", "/api/providers/activate", "/api/providers/delete", "/api/providers/test", "/api/providers/models") or self.client_address[0] != "127.0.0.1" \
@@ -371,6 +372,25 @@ if __name__ == "__main__":
     server.serve_forever()
 
 
+_SEARCH_CACHE = {}
+CACHE_SECONDS = 180
+
+
+def cached_search(*args, **kwargs):
+    """همان جستجو تا سه دقیقه دوباره از منابع گرفته نمی‌شود."""
+    key = json.dumps([args, kwargs], ensure_ascii=False, sort_keys=True)
+    saved = _SEARCH_CACHE.get(key)
+    if saved and time.monotonic() - saved[0] < CACHE_SECONDS:
+        return dict(json.loads(saved[1]), cached=True)
+    result = agent.search(*args, **kwargs)
+    late = any("منتظر نماندیم" in str(v) for v in (result.get("errors") or {}).values())
+    if result.get("results") and not late:
+        if len(_SEARCH_CACHE) >= 20:
+            _SEARCH_CACHE.clear()
+        _SEARCH_CACHE[key] = (time.monotonic(), json.dumps(result, ensure_ascii=False))
+    return result
+
+
 def api_call(method, request_path, body=""):
     """اجرای مستقیم API داخلی برای نسخه اندروید؛ بدون HTTP و بدون بازکردن پورت."""
     parsed = urllib.parse.urlparse(request_path)
@@ -390,7 +410,7 @@ def api_call(method, request_path, body=""):
             search_kind = params.get("search_kind", ["product"])[0]
             if not q and search_kind == "product":
                 return {"error": "عبارت جستجو خالی است"}, 400
-            result = agent.search(q, params.get("mode", ["name"])[0],
+            result = cached_search(q, params.get("mode", ["name"])[0],
                                  params.get("ai", ["1"])[0] == "1",
                                  params.get("stage", [None])[0],
                                  params.get("divar", ["0"])[0] == "1",
@@ -406,6 +426,7 @@ def api_call(method, request_path, body=""):
                                  area=params.get("area", [""])[0][:80])
             return filter_manual_suspicious(result), 200
         if method == "POST":
+            _SEARCH_CACHE.clear()
             data = json.loads(body or "{}")
             if path == "/api/report":
                 count = save_manual_report(data)

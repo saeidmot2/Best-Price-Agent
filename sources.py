@@ -44,14 +44,15 @@ def get_json(url, params=None, tag="raw", headers=None):
     last_error = None
     for attempt in (1, 2):
         try:
-            with _open(req, timeout=12) as r:
+            with _open(req, timeout=10) as r:
                 body = r.read().decode("utf-8", "replace")
             break
         except urllib.error.HTTPError:
             raise
         except (OSError, urllib.error.URLError) as exc:
             last_error = exc
-            if attempt == 2:
+            slow = isinstance(getattr(exc, "reason", exc), TimeoutError)
+            if attempt == 2 or slow:
                 raise
     if os.getenv("DEBUG"):
         with open(f"debug_{tag}.json", "w", encoding="utf-8") as f:
@@ -227,7 +228,7 @@ def torob_city_sellers(products):
             return product, list_type, [], exc
 
     jobs = [(p, kind) for p in products for kind in ("products_info", "products_in_store_info")]
-    with ThreadPoolExecutor(max_workers=4) as pool:
+    with ThreadPoolExecutor(max_workers=8) as pool:
         replies = list(pool.map(fetch, jobs))
     failures = [exc for *_, exc in replies if exc]
     if failures and len(failures) == len(replies):
@@ -710,12 +711,16 @@ def _divar_more(url, page, offers, label, keep_unpriced):
         return offers
     low, mid, high = (prices[len(prices) * n // 4] for n in (1, 2, 3))
     found = {o["url"]: o for o in offers}
-    for band in (f"-{low}", f"{low}-{mid}", f"{mid}-{high}", f"{high}-"):
-        time.sleep(0.5)  # به سرور دیوار فشار نیاوریم
+    def fetch(band):
         try:
-            extra = _fetch_page(url + ("&" if "?" in url else "?") + f"price={band}")
+            return _fetch_page(url + ("&" if "?" in url else "?") + f"price={band}")
         except (OSError, RuntimeError):
-            break  # نتایج گرفته‌شده را نگه می‌داریم
+            return None  # نتایج گرفته‌شده را نگه می‌داریم
+
+    # فقط دو درخواست هم‌زمان، تا به سرور دیوار فشار نیاوریم
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        pages = list(pool.map(fetch, (f"-{low}", f"{low}-{mid}", f"{mid}-{high}", f"{high}-")))
+    for extra in filter(None, pages):
         for o in parse_divar_page(extra, label, keep_unpriced=keep_unpriced)[0]:
             found.setdefault(o["url"], o)
     return list(found.values())

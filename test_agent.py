@@ -1,7 +1,7 @@
 import urllib.parse
 import re
 """تست آفلاین با پاسخ‌های ساختگی: python test_agent.py"""
-import json
+import json, threading
 import unittest
 from unittest import mock
 from pathlib import Path
@@ -22,6 +22,7 @@ FAKE = {
 
 class Test(unittest.TestCase):
     def setUp(self):
+        server._SEARCH_CACHE.clear()
         patcher = mock.patch.object(agent, "backend", lambda: None)
         patcher.start()
         self.addCleanup(patcher.stop)
@@ -1015,6 +1016,34 @@ class Test(unittest.TestCase):
         self.assertEqual(store["title"], "مبل راحتی هفت نفره")
         self.assertEqual(store["url"], "https://torob.com/p/k1/#shop-3")
         self.assertEqual(store["info"][0]["value"], "بابل، خیابان مدرس")
+
+    def test_slow_source_does_not_hold_the_search(self):
+        fast = sources.offer("باسلام", "مبل راحتی", 5000000, "https://basalam.com/p/1")
+        release = threading.Event()
+
+        def slow(q):
+            release.wait(5)
+            return []
+
+        try:
+            with mock.patch.dict(sources.SOURCES, {"ترب": slow, "باسلام": lambda q: [fast]}, clear=True), \
+                    mock.patch.object(agent, "SEARCH_DEADLINE", 0.3):
+                found = agent.search("مبل راحتی", use_ai=False)
+        finally:
+            release.set()
+        self.assertEqual(len(found["results"]), 1)
+        self.assertIn("منتظر نماندیم", found["errors"]["ترب"])
+        self.assertFalse(found["vpn_warning"])
+        self.assertEqual(found["timings"]["ترب"], 0.3)
+
+    def test_repeated_search_is_answered_from_memory(self):
+        reply = {"results": [{"url": "x", "title": "مبل", "price": 1}], "errors": {}}
+        with mock.patch.object(agent, "search", return_value=reply) as searched:
+            first = server.cached_search("مبل", use=1)
+            second = server.cached_search("مبل", use=1)
+        self.assertEqual(searched.call_count, 1)
+        self.assertNotIn("cached", first)
+        self.assertTrue(second["cached"])
 
     def test_divar_detail_reads_ad_page(self):
         def widget(kind, data):

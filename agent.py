@@ -1,6 +1,6 @@
 """مغز ایجنت: شرح کالا -> عبارت جستجو -> جستجوی همزمان -> فیلتر و رتبه‌بندی -> خلاصه."""
-import json, os, re, statistics, sys, urllib.error, urllib.parse, urllib.request
-from concurrent.futures import ThreadPoolExecutor
+import json, os, re, statistics, sys, time, urllib.error, urllib.parse, urllib.request
+from concurrent.futures import ThreadPoolExecutor, wait
 from pathlib import Path
 
 import describe
@@ -16,6 +16,46 @@ SYNONYMS = {"سامسونگ": "samsung", "مینی سنگ": "mini angle grinder"
 # نبودن این کلمات در عنوان مهم نیست
 GENERIC = set("گوشی موبایل تلفن همراه دستگاه اصل جدید samsung galaxy apple xiaomi".split())
 ACCESSORY = ["گارد", "کاور", "قاب", "گلس", "محافظ", "برچسب", "کیف", "بند", "لوازم", "یدکی", "پایه", "هولدر"]
+
+
+SEARCH_DEADLINE = float(os.getenv("BESTPRICE_DEADLINE", "25"))  # ثانیه
+
+
+def _run_parallel(jobs):
+    """کارها را هم‌زمان اجرا می‌کند و بیشتر از مهلت منتظر منبع کند نمی‌ماند.
+
+    jobs: فهرست (نام منبع، تابع، آرگومان، گزینه‌ها). خروجی: نتایج به همان ترتیب و زمان هر منبع.
+    """
+    timings = {}
+
+    def timed(name, fn, argument, options):
+        start = time.monotonic()
+        try:
+            return fn(argument, **options)
+        finally:
+            timings[name] = max(timings.get(name, 0), round(time.monotonic() - start, 1))
+
+    pool = ThreadPoolExecutor(max_workers=max(1, min(12, len(jobs))))
+    futures = [pool.submit(timed, *job) for job in jobs]
+    done, _ = wait(futures, timeout=SEARCH_DEADLINE)
+    pool.shutdown(wait=False)
+    replies = []
+    for job, future in zip(jobs, futures):
+        if future not in done:
+            future.cancel()
+            replies.append((None, TimeoutError("پاسخ این منبع دیر شد و منتظر نماندیم")))
+            timings[job[0]] = SEARCH_DEADLINE
+            continue
+        try:
+            replies.append((future.result(), None))
+        except Exception as exc:
+            replies.append((None, exc))
+    return replies, dict(timings)
+
+
+def _late(error):
+    """مهلت خود برنامه؛ نشانه قطع اینترنت یا فیلترشکن نیست."""
+    return isinstance(error, TimeoutError) and "منتظر نماندیم" in str(error)
 
 
 def _torob_in_cities(query):
@@ -999,44 +1039,45 @@ def classified_search(kind, text, use_ai, include_divar, include_sheypoor, city,
     active = dict(chosen or [("دیوار", sources.divar), ("شیپور", sources.sheypoor)])
     targets = city_targets or [("", None)]
     offers, errors, offline, blocked, found_in = [], {}, set(), set(), set()
-    with ThreadPoolExecutor(max_workers=12) as pool:
-        jobs = []
-        for label, slug in targets:
-            city_query = f"{query} {label}" if label and not slug else query
-            for name, fn in active.items():
-                extra, text_query = {}, city_query
-                if name in ("دیوار", "شیپور"):
-                    category = ("car" if kind == "vehicle"
-                                else sources.divar_property_category(transaction_type, property_type))
-                    if category:
-                        extra = {"category": category}
-                        if name == "دیوار" and kind == "vehicle" and make and os.getenv("DIVAR_API_KEY", "").strip():
-                            extra["query"] = {"brand_model": [f"{make} {model}".strip()]}
-                        if kind == "real_estate":
-                            # دسته خودش نوع و معامله را دارد؛ فقط واژه‌های آزاد کاربر جستجو می‌شود
-                            text_query = " ".join(words + ([area] if area else []) +
-                                                  ([label] if label and not slug else []))
-                town = slug or (None if label else city or None)
-                if name in ("دیوار", "شیپور") and label and not slug:
-                    town = label  # هر دو منبع نام فارسی شهر را هم می‌پذیرند
-                if kind == "vehicle" and query == "خودرو":
-                    text_query = label if label and not slug else ""
-                jobs.append((name, label, slug, pool.submit(fn, text_query, city=town, **extra)))
-        for name, label, slug, job in jobs:
-            try:
-                found = job.result()
-                if found:
-                    found_in.add(name)
-                if label:
-                    found = [o for o in found if _city_location_matches(o.get("location"), label, slug)]
-                offers += found
-            except Exception as e:
-                if isinstance(e, OSError) and not hasattr(e, "code"):
-                    offline.add(name)
-                if (isinstance(e, OSError) and getattr(e, "code", None) in (None, 403, 451)) \
-                        or isinstance(e, json.JSONDecodeError):
-                    blocked.add(name)
-                errors[name] = f"{type(e).__name__}: {e}"[:150]
+    jobs = []
+    for label, slug in targets:
+        city_query = f"{query} {label}" if label and not slug else query
+        for name, fn in active.items():
+            extra, text_query = {}, city_query
+            if name in ("دیوار", "شیپور"):
+                category = ("car" if kind == "vehicle"
+                            else sources.divar_property_category(transaction_type, property_type))
+                if category:
+                    extra = {"category": category}
+                    if name == "دیوار" and kind == "vehicle" and make and os.getenv("DIVAR_API_KEY", "").strip():
+                        extra["query"] = {"brand_model": [f"{make} {model}".strip()]}
+                    if kind == "real_estate":
+                        # دسته خودش نوع و معامله را دارد؛ فقط واژه‌های آزاد کاربر جستجو می‌شود
+                        text_query = " ".join(words + ([area] if area else []) +
+                                              ([label] if label and not slug else []))
+            town = slug or (None if label else city or None)
+            if name in ("دیوار", "شیپور") and label and not slug:
+                town = label  # هر دو منبع نام فارسی شهر را هم می‌پذیرند
+            if kind == "vehicle" and query == "خودرو":
+                text_query = label if label and not slug else ""
+            jobs.append((name, label, slug, (name, fn, text_query, dict(extra, city=town))))
+    replies, timings = _run_parallel([job for *_, job in jobs])
+    for (name, label, slug, _), (found, error) in zip(jobs, replies):
+        try:
+            if error:
+                raise error
+            if found:
+                found_in.add(name)
+            if label:
+                found = [o for o in found if _city_location_matches(o.get("location"), label, slug)]
+            offers += found
+        except Exception as e:
+            if isinstance(e, OSError) and not hasattr(e, "code") and not _late(e):
+                offline.add(name)
+            if (isinstance(e, OSError) and not _late(e) and getattr(e, "code", None) in (None, 403, 451)) \
+                    or isinstance(e, json.JSONDecodeError):
+                blocked.add(name)
+            errors[name] = f"{type(e).__name__}: {e}"[:150]
     for name in active:
         if name not in found_in:
             errors.setdefault(name, "نتیجه‌ای برنگشت")
@@ -1099,7 +1140,7 @@ def classified_search(kind, text, use_ai, include_divar, include_sheypoor, city,
         links.update({"کیلید (از گوگل)": google + "kilid.com", "ملک‌رادار (از گوگل)": google + "melkradar.com",
                       "ایران‌فایل (از گوگل)": google + "iranfile.ir"})
     return {"query": query, "results": results, "ai_note": ai_note, "errors": errors, "links": links,
-            "notice": notice, "offline": len(offline) == len(active),
+            "notice": notice, "offline": len(offline) == len(active), "timings": timings,
             "vpn_warning": not offers and bool(blocked) and len(blocked) * 2 >= len(active),
             "suggestions": [], "requested_brand": None, "model_suggestions": [],
             "discovery_type": "results", "brand_categories": [], "search_kind": kind, "selected_city": city}
@@ -1248,25 +1289,25 @@ def search(description, mode="name", use_ai=True, stage=None, include_divar=Fals
                 if name == "دیوار" and index == 0 and search_kind == "product":
                     options["more"] = True  # آگهی بیشتر فقط برای عبارت اصلی، تا درخواست‌ها زیاد نشود
                 jobs_to_run.append((name, fn, core, options, [(label, slug)] if label else None))
-    with ThreadPoolExecutor(max_workers=max(1, min(12, len(jobs_to_run)))) as pool:
-        futures = [(name, where, pool.submit(fn, query_text, **options))
-                   for name, fn, query_text, options, where in jobs_to_run]
-        for name, where, job in futures:
-            try:
-                found = job.result()
-                if where:
-                    found = [o for o in found
-                             if any(_city_location_matches(o.get("location"), *place) for place in where)]
-                offers += found
-                if found:
-                    found_in.add(name)
-            except Exception as e:
-                if isinstance(e, OSError) and not hasattr(e, "code"):
-                    offline.add(name)
-                if (isinstance(e, OSError) and getattr(e, "code", None) in (None, 403, 451)) \
-                        or isinstance(e, json.JSONDecodeError):
-                    blocked.add(name)
-                failed[name] = f"{type(e).__name__}: {e}"[:150]
+    replies, timings = _run_parallel([(name, fn, text, options)
+                                      for name, fn, text, options, _ in jobs_to_run])
+    for (name, *_, where), (found, error) in zip(jobs_to_run, replies):
+        try:
+            if error:
+                raise error
+            if where:
+                found = [o for o in found
+                         if any(_city_location_matches(o.get("location"), *place) for place in where)]
+            offers += found
+            if found:
+                found_in.add(name)
+        except Exception as e:
+            if isinstance(e, OSError) and not hasattr(e, "code") and not _late(e):
+                offline.add(name)
+            if (isinstance(e, OSError) and not _late(e) and getattr(e, "code", None) in (None, 403, 451)) \
+                    or isinstance(e, json.JSONDecodeError):
+                blocked.add(name)
+            failed[name] = f"{type(e).__name__}: {e}"[:150]
     for name in active_sources:
         if name not in found_in:
             errors[name] = failed.get(name, "نتیجه‌ای برنگشت")
@@ -1336,7 +1377,8 @@ def search(description, mode="name", use_ai=True, stage=None, include_divar=Fals
             "requested_brand": requested_brand,
             "model_suggestions": model_suggestions,
             "discovery_type": "results", "brand_categories": [], "search_kind": search_kind, "selected_city": city,
-            "notice": "\n".join(x for x in (city_note, _divar_notice(errors)) if x) or None}
+            "notice": "\n".join(x for x in (city_note, _divar_notice(errors)) if x) or None,
+            "timings": timings}
 
 
 if __name__ == "__main__":
