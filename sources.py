@@ -403,15 +403,27 @@ def parse_divar_page(page, city_label=None):
     return list(out.values()), len(parser.cards)
 
 
-_DIVAR_CITY_NAMES = {"tehran": "تهران", "mashhad": "مشهد", "isfahan": "اصفهان", "karaj": "کرج",
-                     "shiraz": "شیراز", "tabriz": "تبریز", "qom": "قم", "ahvaz": "اهواز"}
+_DIVAR_CITY_NAMES = {
+    "tehran": "تهران", "mashhad": "مشهد", "isfahan": "اصفهان", "karaj": "کرج", "shiraz": "شیراز",
+    "tabriz": "تبریز", "qom": "قم", "ahvaz": "اهواز", "kermanshah": "کرمانشاه", "urmia": "ارومیه",
+    "rasht": "رشت", "zahedan": "زاهدان", "kerman": "کرمان", "yazd": "یزد", "arak": "اراک",
+    "bandar-abbas": "بندرعباس", "sanandaj": "سنندج", "hamedan": "همدان", "sari": "ساری",
+    "gorgan": "گرگان", "birjand": "بیرجند", "bojnurd": "بجنورد", "bushehr": "بوشهر", "ilam": "ایلام",
+    "shahrekord": "شهرکرد", "yasuj": "یاسوج", "zanjan": "زنجان", "qazvin": "قزوین", "semnan": "سمنان",
+    "khorramabad": "خرم‌آباد", "ardabil": "اردبیل", "babol": "بابل", "amol": "آمل",
+}
 
 
 def divar_web(q, city=None, category=None):
     """جستجوی صفحه عمومی دیوار، بدون کلید و ورود؛ فقط صفحه اول نتایج."""
-    slug = (city or os.getenv("DIVAR_CITY", "")).strip().lower()
+    wanted = (city or os.getenv("DIVAR_CITY", "")).strip()
+    slugs = {name: slug for slug, name in _DIVAR_CITY_NAMES.items()}
+    slug = slugs.get(wanted, wanted.lower())
+    other_city = None  # شهری که نشانی اختصاصی‌اش را نمی‌دانیم
     if not re.fullmatch(r"[a-z-]+", slug):
-        slug = "iran"
+        other_city, slug = wanted or None, "iran"
+    elif slug in _DIVAR_CITY_NAMES:
+        q = q.replace(_DIVAR_CITY_NAMES[slug], " ").strip()  # نام شهر در نشانی هست
     path = f"/s/{slug}" + (f"/{category}" if category else "")
     url = f"https://divar.ir{path}?" + urllib.parse.urlencode({"q": q[:128]})
     req = urllib.request.Request(url, headers={"User-Agent": UA, "Accept": "text/html",
@@ -420,6 +432,12 @@ def divar_web(q, city=None, category=None):
         page = response.read().decode("utf-8", "replace")
     label = None if slug == "iran" else _DIVAR_CITY_NAMES.get(slug, slug)
     offers, cards = parse_divar_page(page, label)
+    if other_city:
+        # در جستجوی سراسری فقط آگهی‌ای را از آن شهر می‌دانیم که نامش را آورده باشد
+        mention = re.compile(rf"(?<![آ-ی]){re.escape(other_city)}(?![آ-ی])")
+        for o in offers:
+            if mention.search(f"{o['title']} {o['description']}"):
+                o["location"] = other_city
     if not cards and "kt-post-card" not in page:
         raise RuntimeError("آگهی‌ای در صفحه دیوار خوانده نشد (شاید ساختار صفحه تغییر کرده یا دسترسی محدود است).")
     return offers
@@ -433,7 +451,7 @@ def divar(q, city=None, category=None):
     url = "https://open-api.divar.ir/v2/open-platform/finder/post"
     city_slug = (city or os.getenv("DIVAR_CITY", "")).strip().lower()
     body = {"query_text": q[:128]}
-    if city_slug:
+    if city_slug and city_slug.isascii():  # API فقط شناسه انگلیسی شهر را می‌شناسد
         body["city"] = city_slug
     req = urllib.request.Request(
         url, data=json.dumps(body, ensure_ascii=False).encode("utf-8"), method="POST",

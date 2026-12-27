@@ -356,7 +356,7 @@ class Test(unittest.TestCase):
                 result = agent.search("", use_ai=False, search_kind="real_estate",
                                       cities=["tehran", "mashhad", "tehran", "شهر دستی"])
         self.assertEqual(len(result["results"]), 2)
-        self.assertEqual({call.kwargs.get("city") for call in divar_search.call_args_list}, {"tehran", "mashhad", None})
+        self.assertEqual({call.kwargs.get("city") for call in divar_search.call_args_list}, {"tehran", "mashhad", "شهر دستی"})
         self.assertEqual({call.kwargs.get("city") for call in sheypoor_search.call_args_list}, {"tehran", "mashhad", None})
         self.assertTrue(any("شهر دستی" in call.args[0] for call in divar_search.call_args_list))
         self.assertTrue(any("شهر دستی" in call.args[0] for call in sheypoor_search.call_args_list))
@@ -872,6 +872,20 @@ class Test(unittest.TestCase):
         self.assertTrue(offers[0]["used"])
         self.assertEqual(offers[0]["location"], "تهران")
         self.assertIn("کیلومتر", offers[0]["description"])
+
+    def test_divar_city_search_keeps_local_ads(self):
+        page = ('<a href="/v/a/AAA"><h2 class="kt-post-card__title">{}</h2>'
+                '<div class="kt-post-card__description">۳,۰۰۰,۰۰۰,۰۰۰ تومان</div></a>')
+        response = mock.MagicMock()
+        for city, title, path in (("بابل", "آپارتمان ۹۰ متری", "/s/babol?"),
+                                  ("نوشهر", "آپارتمان ۹۰ متری نوشهر", "/s/iran?")):
+            response.__enter__.return_value.read.return_value = page.format(title).encode()
+            with mock.patch.dict("os.environ", {}, clear=True), \
+                 mock.patch.object(sources, "_open", return_value=response) as opened, \
+                 mock.patch.object(sources, "sheypoor", return_value=[]):
+                result = agent.search("", use_ai=False, search_kind="real_estate", cities=[city], include_divar=True)
+            self.assertIn("divar.ir" + path, opened.call_args.args[0].full_url)
+            self.assertEqual([o["location"] for o in result["results"]], [city])
 
     def test_divar_unreadable_page_is_reported(self):
         response = mock.MagicMock()

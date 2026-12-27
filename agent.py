@@ -993,6 +993,8 @@ def classified_search(kind, text, use_ai, include_divar, include_sheypoor, city,
             for name, fn in active.items():
                 extra = {"category": "car"} if kind == "vehicle" and name == "دیوار" else {}
                 town = slug or (None if label else city or None)
+                if name == "دیوار" and label and not slug:
+                    town = label  # دیوار نام فارسی شهر را هم می‌پذیرد
                 jobs.append((name, label, slug, pool.submit(fn, city_query, city=town, **extra)))
         for name, label, slug, job in jobs:
             try:
