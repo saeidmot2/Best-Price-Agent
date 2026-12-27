@@ -1050,7 +1050,7 @@ def classified_search(kind, text, use_ai, include_divar, include_sheypoor, city,
             o["category"] = property_type
             o["transaction_type"], o["property_type"] = transaction_type, property_type
         results.append(o)
-    results = sorted(results, key=lambda o: (not o["price"], o["price"]))[:150]  # بی‌قیمت‌ها آخر
+    results = sorted(results, key=lambda o: (not o["price"], o["price"]))[:300]  # بی‌قیمت‌ها آخر
 
     ai_note = None
     if results and use_ai:

@@ -3,7 +3,7 @@ import difflib, errno, hashlib, json, os, re, sys, traceback, urllib.parse
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
-import agent, providers
+import agent, providers, sources
 
 DATA_DIR = Path(os.getenv("BESTPRICE_DATA_DIR", str(Path(__file__).resolve().parent)))
 PAGE = DATA_DIR / "index.html"
@@ -276,6 +276,14 @@ class Handler(BaseHTTPRequestHandler):
             if self.client_address[0] != "127.0.0.1" or host not in ("127.0.0.1", "localhost"):
                 return self.send_error(403)
             self.json_reply({"reports": list_manual_reports()})
+        elif url.path == "/api/divar-detail":
+            token = urllib.parse.parse_qs(url.query).get("token", [""])[0]
+            try:
+                self.json_reply(sources.divar_detail(token))
+            except ValueError as exc:
+                self.json_reply({"error": str(exc)}, 400)
+            except (OSError, RuntimeError) as exc:
+                self.json_reply({"error": f"{type(exc).__name__}: {exc}"}, 502)
         elif url.path == "/api/search":
             params = urllib.parse.parse_qs(url.query)
             q = params.get("q", [""])[0].strip()
@@ -374,6 +382,8 @@ def api_call(method, request_path, body=""):
             return providers.list_all(), 200
         if method == "GET" and path == "/api/reports":
             return {"reports": list_manual_reports()}, 200
+        if method == "GET" and path == "/api/divar-detail":
+            return sources.divar_detail(params.get("token", [""])[0]), 200
         if method == "GET" and path == "/api/search":
             q = params.get("q", [""])[0].strip()
             search_kind = params.get("search_kind", ["product"])[0]

@@ -1,5 +1,6 @@
 """اتصال به فروشگاه‌ها. همه قیمت‌ها به «تومان» برگردانده می‌شوند.
 این APIها رسمی و مستند نیستند و ممکن است تغییر کنند؛ با DEBUG=1 پاسخ خام ذخیره می‌شود."""
+import time
 import html.parser, http.cookiejar, json, os, re, urllib.error, urllib.parse, urllib.request
 
 UA = "Mozilla/5.0 (Linux; Android 13) AppleWebKit/537.36 Chrome/124 Mobile Safari/537.36"
@@ -471,6 +472,85 @@ def _fetch_page(url):
     return body.decode("utf-8", "replace")
 
 
+def _divar_more(url, page, offers, label, keep_unpriced):
+    """صفحه عمومی فقط حدود ۲۴ آگهی دارد و page= اثری ندارد؛ با چند بازه قیمت آگهی‌های بیشتری می‌گیریم."""
+    prices = sorted(o["price"] for o in offers if o["price"])
+    if not re.search(r'"has_next_page"\s*:\s*true', page) or len(prices) < 8:
+        return offers
+    low, mid, high = (prices[len(prices) * n // 4] for n in (1, 2, 3))
+    found = {o["url"]: o for o in offers}
+    for band in (f"-{low}", f"{low}-{mid}", f"{mid}-{high}", f"{high}-"):
+        time.sleep(0.5)  # به سرور دیوار فشار نیاوریم
+        try:
+            extra = _fetch_page(url + ("&" if "?" in url else "?") + f"price={band}")
+        except (OSError, RuntimeError):
+            break  # نتایج گرفته‌شده را نگه می‌داریم
+        for o in parse_divar_page(extra, label, keep_unpriced=keep_unpriced)[0]:
+            found.setdefault(o["url"], o)
+    return list(found.values())
+
+
+def _divar_widgets(page, kind):
+    """داده همه ویجت‌های یک نوع در صفحه آگهی."""
+    decoder = json.JSONDecoder()
+    for match in re.finditer(r'"widget_type"\s*:\s*"%s"\s*,\s*"data"\s*:\s*' % kind, page):
+        try:
+            data, _ = decoder.raw_decode(page, match.end())
+        except ValueError:
+            continue
+        if isinstance(data, dict):
+            yield data
+
+
+def parse_divar_detail(page):
+    text = lambda value: value.strip() if isinstance(value, str) else ""
+    info, features, texts, published, posted, district = {}, [], [], "", "", ""
+    for data in _divar_widgets(page, "GROUP_INFO_ROW"):
+        for item in data.get("items") or []:
+            if isinstance(item, dict) and text(item.get("title")) and text(item.get("value")):
+                info[text(item["title"])] = text(item["value"])
+    for data in _divar_widgets(page, "UNEXPANDABLE_ROW"):
+        title, value = text(data.get("title")), text(data.get("value"))
+        if title and value and "تصویر" not in title:
+            info[title] = value
+    for data in _divar_widgets(page, "GROUP_FEATURE_ROW"):
+        features += [text(i.get("title")) for i in data.get("items") or []
+                     if isinstance(i, dict) and text(i.get("title"))]
+    for data in _divar_widgets(page, "DESCRIPTION_ROW"):
+        value = text(data.get("text"))
+        if value.startswith("انتشار آگهی"):
+            published = value
+        elif value:
+            texts.append(value)
+    for kind, key in (("EXPANDABLE_SECTION", "title"), ("LEGEND_TITLE_ROW", "subtitle")):
+        for data in _divar_widgets(page, kind):
+            if not posted and re.search(r"(پیش|دیروز|امروز).* در ", text(data.get(key))):
+                posted = text(data[key])
+    match = re.search(r'"district_persian"\s*:\s*("(?:[^"\\]|\\.)*")', page)
+    if match:
+        district = text(json.loads(match.group(1)))
+    return {"info": [{"title": k, "value": v} for k, v in info.items()],
+            "features": list(dict.fromkeys(features)), "description": max(texts, key=len, default="")[:3000],
+            "published": published, "posted": posted, "district": district}
+
+
+_DIVAR_DETAILS = {}
+
+
+def divar_detail(token):
+    """جزئیات یک آگهی از صفحه عمومی آن (بدون اطلاعات تماس)."""
+    if not re.fullmatch(r"[A-Za-z0-9_-]{4,20}", token or ""):
+        raise ValueError("شناسه آگهی معتبر نیست")
+    if token not in _DIVAR_DETAILS:
+        detail = parse_divar_detail(_fetch_page(f"https://divar.ir/v/{token}"))
+        if not any(detail.values()):
+            raise RuntimeError("جزئیاتی در صفحه آگهی خوانده نشد.")
+        if len(_DIVAR_DETAILS) >= 500:
+            _DIVAR_DETAILS.clear()
+        _DIVAR_DETAILS[token] = detail
+    return _DIVAR_DETAILS[token]
+
+
 def divar_web(q, city=None, category=None):
     """جستجوی صفحه عمومی دیوار، بدون کلید و ورود؛ فقط صفحه اول نتایج."""
     wanted = (city or os.getenv("DIVAR_CITY", "")).strip()
@@ -488,6 +568,8 @@ def divar_web(q, city=None, category=None):
     label = None if slug == "iran" else _DIVAR_CITY_NAMES.get(slug, slug)
     property_page = bool(category) and category != "car"
     offers, cards = parse_divar_page(page, label, keep_unpriced=property_page)
+    if category and not category.startswith("rent-"):
+        offers = _divar_more(url, page, offers, label, property_page)
     if property_page:
         for o in offers:
             o["verified_kind"] = True  # نوع ملک و معامله را خود دسته دیوار تعیین کرده است

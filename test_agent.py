@@ -899,6 +899,40 @@ class Test(unittest.TestCase):
         self.assertIsNone(offers[1]["posted_at"])
         self.assertIn("فروش واحد ۱۱۵ متری", json.dumps(result, ensure_ascii=False))
 
+    def test_divar_detail_reads_ad_page(self):
+        def widget(kind, data):
+            return json.dumps({"widget_type": kind, "data": data}, ensure_ascii=False, separators=(",", ":"))
+        page = ",".join([
+            widget("GROUP_INFO_ROW", {"items": [{"title": "متراژ", "value": "۱۹۵"}, {"title": "اتاق", "value": "۲"}]}),
+            widget("UNEXPANDABLE_ROW", {"title": "قیمت کل", "value": "۴۰,۰۰۰,۰۰۰,۰۰۰ تومان"}),
+            widget("EXPANDABLE_SECTION", {"title": "۲ هفته پیش در بابل", "widget_list": []}),
+            widget("DESCRIPTION_ROW", {"text": "انتشار آگهی: ۱۷ آذر ۱۴۰۵"}),
+            widget("DESCRIPTION_ROW", {"text": "واحد نورگیر در امیرکبیر"}),
+            '"webInfo":{"district_persian":"امیرکبیر"}'])
+        sources._DIVAR_DETAILS.clear()
+        with mock.patch.object(sources, "_fetch_page", return_value=page) as fetched:
+            detail, status = server.api_call("GET", "/api/divar-detail?token=waXUrK9a")
+            server.api_call("GET", "/api/divar-detail?token=waXUrK9a")
+        self.assertEqual(status, 200)
+        fetched.assert_called_once_with("https://divar.ir/v/waXUrK9a")
+        self.assertEqual(detail["info"][0], {"title": "متراژ", "value": "۱۹۵"})
+        self.assertEqual((detail["district"], detail["posted"]), ("امیرکبیر", "۲ هفته پیش در بابل"))
+        self.assertEqual(detail["description"], "واحد نورگیر در امیرکبیر")
+        self.assertEqual(server.api_call("GET", "/api/divar-detail?token=../x")[1], 400)
+
+    def test_divar_category_search_adds_price_bands(self):
+        def page(prefix, more):
+            rows = [json.dumps({"widget_type": "POST_ROW", "data": {
+                "title": "آپارتمان", "action": {"payload": {"token": f"{prefix}{i}"}},
+                "middle_description_text": f"{i + 1},۰۰۰,۰۰۰,۰۰۰ تومان"}}, ensure_ascii=False) for i in range(8)]
+            return ",".join(rows) + more
+        pages = [page("first", '"has_next_page":true')] + [page(f"band{n}x", "") for n in range(4)]
+        with mock.patch.dict("os.environ", {"DIVAR_API_KEY": ""}), mock.patch("time.sleep"), \
+             mock.patch.object(sources, "_fetch_page", side_effect=pages) as fetched:
+            offers = sources.divar("", city="بابل", category="buy-apartment")
+        self.assertEqual(len(offers), 40)
+        self.assertIn("?price=-", fetched.call_args_list[1].args[0])
+
     def test_divar_city_search_keeps_local_ads(self):
         page = ('<a href="/v/a/AAA"><h2 class="kt-post-card__title">{}</h2>'
                 '<div class="kt-post-card__description">۳,۰۰۰,۰۰۰,۰۰۰ تومان</div></a>')

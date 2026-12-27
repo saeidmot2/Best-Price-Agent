@@ -344,6 +344,60 @@ $('count').oninput = () => { try{ localStorage.setItem('count', $('count').value
 // عدد فارسی، عربی یا انگلیسی با جداکننده
 const num = id => Number($(id).value.replace(/[۰-۹٠-٩]/g, d => d.charCodeAt(0) & 15).replace(/[^0-9]/g,''));
 
+// جزئیات آگهی دیوار: یکی‌یکی و با فاصله خوانده می‌شود
+const divarDetails = new Map(), detailQueue = [];
+let detailBusy = false, detailAuto = 20;
+function showDetail(box, d){
+  const rows = [];
+  if(d.district) rows.push(el('div','محله: '+d.district,'mut'));
+  if(d.posted) rows.push(el('div',d.posted,'mut'));
+  if(d.info.length) rows.push(el('div',d.info.map(x=>x.title+': '+x.value).join(' · '),'mut'));
+  if(d.features.length) rows.push(el('div',d.features.join(' · '),'mut'));
+  if(d.published){ const p=el('div',d.published,'mut'); p.style.whiteSpace='pre-line'; rows.push(p); }
+  if(d.description){
+    const more=el('details'), p=el('div',d.description,'mut'); p.style.whiteSpace='pre-line';
+    more.append(el('summary','توضیحات آگهی'), p); rows.push(more);
+  }
+  box.replaceChildren(...rows);
+}
+async function pumpDetails(){
+  if(detailBusy) return;
+  detailBusy = true;
+  while(detailQueue.length){
+    const {token, box, manual} = detailQueue.shift();
+    if(!box.isConnected) continue;
+    if(divarDetails.has(token)){ showDetail(box, divarDetails.get(token)); continue; }
+    if(!manual && detailAuto<=0) continue;
+    if(!manual) detailAuto--;
+    try{
+      const r = await fetch('/api/divar-detail?token='+encodeURIComponent(token)), d = await r.json();
+      if(!r.ok) throw new Error(d.error||'خطا');
+      divarDetails.set(token, d); showDetail(box, d);
+    }catch(e){
+      detailAuto = 0;  // شاید دیوار محدود کرده؛ خودکار ادامه نمی‌دهیم
+      if(manual) box.querySelector('button').textContent='دریافت نشد؛ دوباره';
+    }
+    await new Promise(done=>setTimeout(done,1000));
+  }
+  detailBusy = false;
+}
+const detailWatch = window.IntersectionObserver && new IntersectionObserver(entries=>{
+  entries.filter(e=>e.isIntersecting).forEach(e=>{
+    detailWatch.unobserve(e.target);
+    detailQueue.push({token:e.target.dataset.token, box:e.target});
+  });
+  pumpDetails();
+});
+function detailBox(token){
+  const box = el('div'); box.className='detail'; box.dataset.token=token;
+  if(divarDetails.has(token)){ showDetail(box, divarDetails.get(token)); return box; }
+  const button = el('button','جزئیات آگهی'); button.type='button';
+  button.onclick=()=>{ detailQueue.unshift({token, box, manual:true}); pumpDetails(); };
+  box.append(button);
+  if(detailWatch) detailWatch.observe(box);
+  return box;
+}
+
 function card(o){
   const c = el('div',null,'card item'), body = el('div');
   if(/^https:\/\//.test(o.image||'')){
@@ -370,6 +424,8 @@ function card(o){
   if(o.needs_review) body.append(el('span','قابل بررسی بیشتر','review-badge'));
   if((o.needs_review||o.suspicious) && o.review_base) body.append(el('div','قیمت مبنا: '+fa(o.review_base)+' تومان','mut'));
   if(o.approx) body.append(el('div','نتیجه تقریبی؛ مدل را بررسی کنید.','mut'));
+  const ad = /^https:\/\/divar\.ir\/v\/(?:[^?#]*\/)?([A-Za-z0-9_-]{4,20})\/?(?:[?#]|$)/.exec(o.url||'');
+  if(ad) body.append(detailBox(ad[1]));
   body.append(link('مشاهده و خرید ←',o.url)); c.append(body);
   c.dataset.offerTitle=o.title||''; c.dataset.offerUrl=o.url||'';
   c.addEventListener('contextmenu',e=>{e.preventDefault();openReportMenu(c,o,e.clientX,e.clientY)});
@@ -429,8 +485,13 @@ function render(){
               dear:(a,b)=>safe(a,b) || b.price-a.price,
               match:(a,b)=>safe(a,b) || b.score-a.score || a.price-b.price,
               rate:(a,b)=>safe(a,b) || (b.rating||0)-(a.rating||0)};
-  const n = Math.max(1, Math.min(50, Number($('count').value)||10));
+  const n = Math.max(1, Math.min(300, Number($('count').value)||10));
   list.replaceChildren(...found.sort(by[sort]).slice(0,n).map(card));
+  if(found.length>n){
+    const more=el('button','نمایش بیشتر ('+fa(found.length-n)+' آگهی دیگر)'); more.type='button';
+    more.onclick=()=>{ $('count').value=Math.min(300,n+20); render(); };
+    list.append(more);
+  }
   const hidden = genericFilters && $('clean').checked ? results.filter(o=>o.suspicious||o.approx).length : 0;
   if(hidden) list.prepend(el('p', fa(hidden)+' آگهی مشکوک یا تقریبی پنهان شده است؛ برای دیدن، در فیلترها تیک حذف آن‌ها را بردارید.','mut'));
   if(results.length && !found.length) list.append(el('p','فیلترهای انتخاب‌شده همه نتایج را پنهان کرده‌اند.','mut'));

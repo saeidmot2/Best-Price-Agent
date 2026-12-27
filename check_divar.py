@@ -20,3 +20,10 @@ print("حجم صفحه:", len(page), "| لینک آگهی:", page.count('href="/
       "| کارت:", cards, "| آگهی خوانده‌شده:", len(offers), "| قیمت‌دار:", sum(bool(o["price"]) for o in offers))
 for o in offers[:5]:
     print("-", o["title"], "|", o["price"] or "بدون قیمت")
+
+# صفحه‌های بازه قیمت و جزئیات یک آگهی
+everything = sources.divar_web("", city=city, category="buy-apartment")
+print("با بازه‌های قیمت:", len(everything), "آگهی")
+if everything:
+    detail = sources.divar_detail(everything[0]["url"].rsplit("/", 1)[-1])
+    print("جزئیات:", detail["info"][:4], "| محله:", detail["district"] or "-", "|", detail["posted"] or "-")
