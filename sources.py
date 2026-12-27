@@ -417,8 +417,11 @@ def parse_divar_page(page, city_label=None, keep_unpriced=False):
     cards = {}
     for card in parser.cards + _divar_embedded_cards(page):
         cards.setdefault(card["href"].split("?")[0].rstrip("/").rsplit("/", 1)[-1], card)
+    # زمان انتشار (یا آخرین نردبان) هر آگهی، به میکروثانیه در داده صفحه
+    dates = {token: int(stamp) // 1_000_000 for token, stamp in
+             re.findall(r'"token"\s*:\s*"([\w-]+)"\s*,\s*"sort_date"\s*:\s*"(\d{16})"', page)}
     out = {}
-    for card in cards.values():
+    for token, card in cards.items():
         title, price = card["title"].strip(), _divar_price(card["lines"])
         if not title or not (price or keep_unpriced):
             continue
@@ -427,7 +430,8 @@ def parse_divar_page(page, city_label=None, keep_unpriced=False):
         used = bool(re.search(r"کارکرده|کارکرد|در حد نو|دست دوم|[1-9][\d,٬]*\s*کیلومتر",
                               f"{title} {details}".translate(_FA_DIGITS)))
         out[url] = offer("دیوار", title, price or 0, url, description=details, image=card["image"],  # صفر: بدون قیمت
-                         condition="used" if used else None, location=city_label)
+                         condition="used" if used else None, location=city_label,
+                         posted_at=dates.get(token), date_label="تاریخ انتشار یا نردبان")
     return list(out.values()), len(cards)
 
 

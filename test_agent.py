@@ -885,7 +885,8 @@ class Test(unittest.TestCase):
         page = "<script>window.__PRELOADED_STATE__ = [%s];</script>" % ",".join([
             row("wawkbgKF", "فروش واحد ۱۱۵ متری", "۱۲,۵۰۰,۰۰۰,۰۰۰ تومان"),
             row("wawkbgKF", "فروش واحد ۱۱۵ متری", "۱۲,۵۰۰,۰۰۰,۰۰۰ تومان"),
-            row("wavEo8m7", "آپارتمان ۹۰ متری", "توافقی")])
+            row("wavEo8m7", "آپارتمان ۹۰ متری", "توافقی"),
+            '{"token":"wawkbgKF","sort_date":"1798356233047303"}'])
         with mock.patch.dict("os.environ", {"DIVAR_API_KEY": ""}), \
              mock.patch.object(sources, "_fetch_page", return_value=page):
             offers = sources.divar("", city="بابل", category="buy-apartment")
@@ -894,6 +895,8 @@ class Test(unittest.TestCase):
         self.assertEqual([o["price"] for o in offers], [12500000000, 0])
         self.assertEqual(offers[0]["url"], "https://divar.ir/v/wawkbgKF")
         self.assertEqual(offers[0]["image"], "https://s100.divarcdn.com/a.webp")
+        self.assertEqual(offers[0]["posted_at"], 1798356233)
+        self.assertIsNone(offers[1]["posted_at"])
         self.assertIn("فروش واحد ۱۱۵ متری", json.dumps(result, ensure_ascii=False))
 
     def test_divar_city_search_keeps_local_ads(self):
