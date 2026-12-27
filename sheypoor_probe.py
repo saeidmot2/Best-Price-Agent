@@ -1,5 +1,4 @@
-"""گزارش قالب صفحه‌های شیپور برای توسعه: python sheypoor_probe.py babol
-فقط چند صفحه عمومی را می‌خواند و نتیجه کوتاه را در sheypoor_probe.txt می‌نویسد."""
+"""گزارش ساختار کارت‌های آگهی شیپور: python sheypoor_probe.py babol"""
 import re, sys, time
 
 import sources
@@ -13,49 +12,41 @@ def add(title, text=""):
 
 
 def fetch(url):
-    time.sleep(2)  # فاصله بین درخواست‌ها
+    time.sleep(2)
     try:
-        page = sources._fetch_page(url)
+        return sources._fetch_page(url)
     except Exception as exc:
         add(url, f"خطا: {type(exc).__name__}: {exc}"[:200])
         return ""
-    add(url, f"حجم: {len(page)}")
-    return page
 
 
-def around(page, word, before=150, size=500):
-    i = page.find(word)
-    add(f"{word} (تعداد {page.count(word)})", page[max(0, i - before):i + size] if i >= 0 else "")
+def short(text):
+    # نشانی‌های بلند و مسیرهای svg گزارش را شلوغ می‌کنند
+    text = re.sub(r"(%[0-9A-F]{2}){6,}", "…", text)
+    return re.sub(r'\b(d|srcset|srcSet)="[^"]{60,}"', r'\1="…"', text)
 
 
-def links(page):
-    found = re.findall(r'href="((?:https://www\.sheypoor\.com)?/v/[^"]+)"', page)
-    return list(dict.fromkeys(found))
+def cards(page):
+    return [m.start() for m in re.finditer(r'href="/v/', page)]
 
 
-try:  # روش فعلی برنامه
-    rows = sources.sheypoor("آپارتمان", city=slug)
-    add("API فعلی", f"آگهی: {len(rows)} | " + str([(r['title'], r['price'], r['location']) for r in rows[:2]])[:400])
-except Exception as exc:
-    add("API فعلی", f"خطا: {type(exc).__name__}: {exc}"[:200])
+page = fetch(f"https://www.sheypoor.com/s/{slug}/real-estate")
+spots = cards(page)
+if spots:
+    add("کارت اول", short(page[max(0, spots[0] - 700):spots[0] + 6000])[:3200])
+if len(spots) > 3:
+    add("کارت چهارم", short(page[spots[3] - 200:spots[3] + 5000])[:1800])
+    ad_id = re.search(r"-(\d{6,})\.html", page[spots[0]:spots[0] + 2000])
+    start = page.find("self.__next_f")
+    where = page.find(ad_id.group(1), start) if ad_id and start >= 0 else -1
+    add("داده صفحه", short(page[where - 600:where + 2500])[:2000] if where >= 0 else "یافت نشد")
 
-base = f"https://www.sheypoor.com/s/{slug}/real-estate"
-first = fetch(base)
-ads = links(first)
-add("لینک آگهی", f"{len(ads)} | {ads[:2]}")
-add("نشانه‌ها", str({w: first.count(w) for w in
-                     ["__NEXT_DATA__", "self.__next_f", "ld+json", "<article", "تومان", "floorSize"]}))
-around(first, "<article", 0, 1800)
-around(first, "application/ld+json", 0, 600)
-second = links(fetch(base + "?page=2"))
-add("صفحه ۲", f"لینک: {len(second)} | جدید: {len(set(second) - set(ads))}")
-fetch(f"https://www.sheypoor.com/s/{slug}/vehicles")
-if ads:
-    url = ads[0] if ads[0].startswith("http") else "https://www.sheypoor.com" + ads[0]
-    ad = fetch(url)
-    around(ad, "application/ld+json", 0, 900)
-    around(ad, "متراژ", 300, 700)
+page = fetch(f"https://www.sheypoor.com/s/{slug}/vehicles")
+spots = cards(page)
+add("خودرو", f"لینک: {len(spots)}")
+if spots:
+    add("کارت خودرو", short(page[spots[0] - 200:spots[0] + 5000])[:1500])
 
 with open("sheypoor_probe.txt", "w", encoding="utf-8") as f:
     f.write("\n".join(report))
-print("\n".join(report)[:9000])
+print("\n".join(report))
