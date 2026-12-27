@@ -98,6 +98,9 @@ dialog input,dialog select{background:var(--bg);margin-top:6px}
 <div class="row"><label>نوع معامله<select id="property-transaction"><option value="خرید">خرید</option><option value="اجاره">اجاره / رهن</option></select></label><label>نوع ملک<select id="property-type"><option>آپارتمان</option><option>زمین</option><option>ویلا</option><option>منزل ویلایی</option></select></label></div>
 <div class="row"><label>متراژ از (متر)<input id="property-min-area" inputmode="numeric" placeholder="حداقل متراژ"></label><label>متراژ تا (متر)<input id="property-max-area" inputmode="numeric" placeholder="حداکثر متراژ"></label></div>
 <div class="row"><label>سال ساخت از<input id="property-min-year" inputmode="numeric" placeholder="مثلاً ۱۳۹۵"></label><label>سال ساخت تا<input id="property-max-year" inputmode="numeric" placeholder="مثلاً ۱۴۰۴"></label></div>
+<label>محله یا خیابان (اختیاری)<input id="property-area-name" maxlength="80" placeholder="مثلاً: کمربندی غربی، شریعتی"></label>
+</div>
+<div id="city-block" hidden>
 <div class="check-filter">
 <label>جستجوی شهر<input id="city-search" type="search" placeholder="بخشی از نام شهر را بنویسید…" autocomplete="off"></label>
 <div id="city-options" class="check-list" aria-label="فهرست شهرها"></div>
@@ -317,7 +320,7 @@ const vehicleModels={
 };
 function updateSpecialSearch(){
   const kind=$kind.value, goods=kind==='product';
-  $product.hidden=!goods; $vehicle.hidden=kind!=='vehicle'; $real.hidden=kind!=='real_estate';
+  $product.hidden=!goods; $vehicle.hidden=kind!=='vehicle'; $real.hidden=kind!=='real_estate'; $('city-block').hidden=goods;
   for(const id of ['universal-product-identifiers','universal-product-help','generic-product-filters','source','clean-row']) $(id).hidden=!goods;
   $('vehicle-model-wrap').hidden=!$('vehicle-make').value;
   const make=$('vehicle-make').value, model=$('vehicle-model'), selected=model.value;
@@ -423,6 +426,7 @@ function card(o){
   if(o.suspicious) body.append(el('span','مشکوک','suspicious-badge'));
   if(o.needs_review) body.append(el('span','قابل بررسی بیشتر','review-badge'));
   if((o.needs_review||o.suspicious) && o.review_base) body.append(el('div','قیمت مبنا: '+fa(o.review_base)+' تومان','mut'));
+  if(o.area_match===false) body.append(el('div','نام محله در عنوان آگهی نیامده؛ جزئیات را بررسی کنید.','mut'));
   if(o.approx) body.append(el('div','نتیجه تقریبی؛ مدل را بررسی کنید.','mut'));
   const ad = /^https:\/\/divar\.ir\/v\/(?:[^?#]*\/)?([A-Za-z0-9_-]{4,20})\/?(?:[?#]|$)/.exec(o.url||'');
   if(ad) body.append(detailBox(ad[1]));
@@ -480,7 +484,7 @@ function render(){
     && (!vehicle||rangePass(metricValue(o,'year'),'vehicle-min-year','vehicle-max-year'))
     && (!vehicle||rangePass(metricValue(o,'km'),'vehicle-min-km','vehicle-max-km'))
     && (!genericFilters||!src || o.source===src) && (!genericFilters||!$('clean').checked || (!o.approx && !o.suspicious)));
-  const safe = (a,b) => Number(!!a.suspicious)-Number(!!b.suspicious);
+  const safe = (a,b) => Number(!!a.suspicious)-Number(!!b.suspicious) || Number(a.area_match===false)-Number(b.area_match===false);
   const by = {cheap:(a,b)=>safe(a,b) || !a.price-!b.price || a.price-b.price,
               dear:(a,b)=>safe(a,b) || b.price-a.price,
               match:(a,b)=>safe(a,b) || b.score-a.score || a.price-b.price,
@@ -718,7 +722,7 @@ $('provider-save').onclick=async()=>{
 };
 $('provider-refresh').onclick=async()=>{try{const r=await fetch('/api/providers');const d=await r.json();if(!d.active_id)throw new Error('ابتدا یک سرویس را فعال کنید');const x=await providerAction('/api/providers/models',d.active_id,true);$('provider-msg').textContent=x.models?.length?'مدل‌های موجود: '+x.models.join('، '):'فهرست مدل خالی بود'}catch(e){$('provider-msg').textContent='خطا: '+e.message}};
 for(const id of ['min','max','source','sort','clean','property-min-area','property-max-area','property-min-year','property-max-year','vehicle-min-year','vehicle-max-year','vehicle-min-km','vehicle-max-km']) $(id).oninput = render;
-$('reset').onclick = () => { picked.clear(); for(const id of ['brand-search','min','max','source','property-min-area','property-max-area','property-min-year','property-max-year','vehicle-min-year','vehicle-max-year','vehicle-min-km','vehicle-max-km']) $(id).value=''; $('product-main-category').value=''; $('product-category').value=''; populateProductCategories(); $('sort').value='cheap'; buildFilters(); render() };
+$('reset').onclick = () => { picked.clear(); for(const id of ['brand-search','min','max','source','property-min-area','property-max-area','property-min-year','property-max-year','vehicle-min-year','vehicle-max-year','vehicle-min-km','vehicle-max-km']) $(id).value=''; $('product-main-category').value=''; $('product-category').value=''; $('property-area-name').value=''; populateProductCategories(); $('sort').value='cheap'; buildFilters(); render() };
 
 async function runSearch(q, stage=null, searchOptions={}){
   if(!q && !searchOptions.search_kind) return;
@@ -731,7 +735,7 @@ async function runSearch(q, stage=null, searchOptions={}){
     const params=new URLSearchParams({q,mode:'name',ai:$('ai').checked?'1':'0',divar:$('search-divar').checked?'1':'0',sheypoor:$('search-sheypoor').checked?'1':'0',
       search_kind:searchOptions.search_kind||'product',city:searchOptions.city||'',cities:JSON.stringify(searchOptions.cities||[]),transaction_type:searchOptions.transaction_type||'خرید',
       property_type:searchOptions.property_type||'آپارتمان',vehicle_make:searchOptions.vehicle_make||'',
-      vehicle_model:searchOptions.vehicle_model||'',vehicle_part:searchOptions.vehicle_part||''});
+      vehicle_model:searchOptions.vehicle_model||'',vehicle_part:searchOptions.vehicle_part||'',area:searchOptions.area||''});
     if(stage) params.set('stage',stage);
     const response=await fetch('/api/search?'+params.toString());
     if(!response.ok) throw new Error('خطای سرور: '+response.status);
@@ -865,7 +869,7 @@ btn.onclick = () => {
   const queryBrand=$('query-brand').value.trim();
   const queryModel=$('query-model').value.trim();
   const searchKind=$('search-kind').value;
-  const options={search_kind:searchKind,city:'',cities:searchKind==='real_estate'?getSelectedCities():[],transaction_type:$('property-transaction').value,
+  const options={search_kind:searchKind,city:'',cities:searchKind!=='product'?getSelectedCities():[],area:searchKind==='real_estate'?$('property-area-name').value.trim():'',transaction_type:$('property-transaction').value,
     property_type:$('property-type').value,vehicle_make:searchKind==='vehicle'?$('vehicle-make').value:'',
     vehicle_model:searchKind==='vehicle'&&$('vehicle-make').value?$('vehicle-model').value:''};
   if(searchKind!=='product'){ runSearch(baseQuery,null,options); return; }

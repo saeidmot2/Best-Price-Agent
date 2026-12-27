@@ -966,7 +966,7 @@ _CAR_FILLER = set("خودرو ماشین اتومبیل سواری فروش فر
 
 
 def classified_search(kind, text, use_ai, include_divar, include_sheypoor, city, city_targets,
-                      transaction_type, property_type, make, model):
+                      transaction_type, property_type, make, model, area=""):
     """جستجوی آگهی خودرو یا ملک: منبع، شهر و فیلتر دقیق خودش را دارد و رتبه‌بندی کالا را ندارد."""
     free = categories.plain(text)
     if kind == "vehicle":
@@ -982,9 +982,14 @@ def classified_search(kind, text, use_ai, include_divar, include_sheypoor, city,
         words = [w for w in free.split() if w not in known]
         query = " ".join((["اجاره"] if transaction_type == "اجاره" else []) + [property_type] + words)
 
+    area = categories.plain(area) if kind == "real_estate" else ""
+    area_words = [w for w in area.split() if w not in ("خیابان", "محله", "کوچه", "بلوار", "منطقه")] or area.split()
+    if area:
+        query = f"{query} {area}"
+
     chosen = [("دیوار", sources.divar)] * include_divar + [("شیپور", sources.sheypoor)] * include_sheypoor
     active = dict(chosen or [("دیوار", sources.divar), ("شیپور", sources.sheypoor)])
-    targets = (city_targets or [("", None)]) if kind == "real_estate" else [("", None)]
+    targets = city_targets or [("", None)]
     offers, errors, offline, blocked, found_in = [], {}, set(), set(), set()
     with ThreadPoolExecutor(max_workers=12) as pool:
         jobs = []
@@ -1001,7 +1006,8 @@ def classified_search(kind, text, use_ai, include_divar, include_sheypoor, city,
                             extra["query"] = {"brand_model": [f"{make} {model}".strip()]}
                         if kind == "real_estate":
                             # دسته خودش نوع و معامله را دارد؛ فقط واژه‌های آزاد کاربر جستجو می‌شود
-                            text_query = " ".join(words + ([label] if label and not slug else []))
+                            text_query = " ".join(words + ([area] if area else []) +
+                                                  ([label] if label and not slug else []))
                 town = slug or (None if label else city or None)
                 if name == "دیوار" and label and not slug:
                     town = label  # دیوار نام فارسی شهر را هم می‌پذیرد
@@ -1040,6 +1046,11 @@ def classified_search(kind, text, use_ai, include_divar, include_sheypoor, city,
         haystack = categories.plain(f"{o['title']} {body} {o.get('location') or ''}")
         if not all(word in haystack for word in words):
             continue
+        if area:
+            o["area_match"] = all(word in haystack for word in area_words)
+            # دیوار متن توضیحات را هم می‌گردد ولی در فهرست نمی‌آورد؛ حذفش نمی‌کنیم، نشان می‌زنیم
+            if not o["area_match"] and o["source"] != "دیوار":
+                continue
         o.update(score=1.0, suspicious=False, brand="", model="", classified=kind)
         if kind == "vehicle":
             o["category"] = "خودرو"
@@ -1050,7 +1061,7 @@ def classified_search(kind, text, use_ai, include_divar, include_sheypoor, city,
             o["category"] = property_type
             o["transaction_type"], o["property_type"] = transaction_type, property_type
         results.append(o)
-    results = sorted(results, key=lambda o: (not o["price"], o["price"]))[:300]  # بی‌قیمت‌ها آخر
+    results = sorted(results, key=lambda o: (o.get("area_match") is False, not o["price"], o["price"]))[:300]  # بی‌قیمت‌ها آخر
 
     ai_note = None
     if results and use_ai:
@@ -1063,7 +1074,7 @@ def classified_search(kind, text, use_ai, include_divar, include_sheypoor, city,
 
     q = urllib.parse.quote(query)
     google = "https://www.google.com/search?q=" + q + "+site%3A"
-    town = next((slug for _, slug in city_targets if slug), "iran") if kind == "real_estate" else "iran"
+    town = next((slug for _, slug in city_targets if slug), "iran")
     links = {"دیوار": f"https://divar.ir/s/{town}?q={q}", "شیپور": f"https://www.sheypoor.com/s/iran?q={q}"}
     if kind == "vehicle":
         links.update({"باما (از گوگل)": google + "bama.ir", "خودرو۴۵ (از گوگل)": google + "khodro45.com",
@@ -1080,7 +1091,7 @@ def classified_search(kind, text, use_ai, include_divar, include_sheypoor, city,
 
 def search(description, mode="name", use_ai=True, stage=None, include_divar=False, include_sheypoor=False,
            search_kind="product", city="", cities=None, transaction_type="خرید", property_type="آپارتمان",
-           vehicle_make="", vehicle_model="", vehicle_part=""):
+           vehicle_make="", vehicle_model="", vehicle_part="", area=""):
     description = description.strip()[:500]
     by_need = mode == "desc"
     search_kind = search_kind if search_kind in ("product", "vehicle", "vehicle_parts", "real_estate") else "product"
@@ -1111,7 +1122,7 @@ def search(description, mode="name", use_ai=True, stage=None, include_divar=Fals
                     for value in selected_cities]
     if search_kind in ("vehicle", "real_estate"):
         return classified_search(search_kind, description, use_ai, include_divar, include_sheypoor, city,
-                                 city_targets, transaction_type, property_type, vehicle_make, vehicle_model)
+                                 city_targets, transaction_type, property_type, vehicle_make, vehicle_model, area)
     if search_kind == "vehicle_parts":
         description = " ".join(x for x in (vehicle_part, vehicle_make, vehicle_model, description) if x).strip()
         include_divar = include_sheypoor = True

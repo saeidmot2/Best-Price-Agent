@@ -899,6 +899,26 @@ class Test(unittest.TestCase):
         self.assertIsNone(offers[1]["posted_at"])
         self.assertIn("فروش واحد ۱۱۵ متری", json.dumps(result, ensure_ascii=False))
 
+    def test_vehicle_search_uses_selected_city(self):
+        with mock.patch.object(sources, "divar", return_value=[]) as divar_search:
+            agent.search("پژو 206", use_ai=False, search_kind="vehicle", cities=["mashhad"], include_divar=True)
+        self.assertEqual(divar_search.call_args.kwargs["city"], "mashhad")
+
+    def test_real_estate_neighborhood_search(self):
+        rows = [sources.offer("دیوار", "آپارتمان ۹۰ متری", 1000000000, "https://example.com/1",
+                              location="بابل"),
+                sources.offer("دیوار", "آپارتمان در شریعتی", 2000000000, "https://example.com/2",
+                              location="بابل"),
+                sources.offer("شیپور", "آپارتمان فروشی", 900000000, "https://example.com/3", location="بابل")]
+        for row in rows:
+            row["verified_kind"] = True
+        with mock.patch.object(sources, "divar", return_value=rows[:2]) as divar_search, \
+             mock.patch.object(sources, "sheypoor", return_value=rows[2:]):
+            result = agent.search("", use_ai=False, search_kind="real_estate", cities=["بابل"],
+                                  include_divar=True, include_sheypoor=True, area="خیابان شریعتی")
+        self.assertIn("شریعتی", divar_search.call_args.args[0])
+        self.assertEqual([(o["url"][-1], o["area_match"]) for o in result["results"]], [("2", True), ("1", False)])
+
     def test_divar_detail_reads_ad_page(self):
         def widget(kind, data):
             return json.dumps({"widget_type": kind, "data": data}, ensure_ascii=False, separators=(",", ":"))

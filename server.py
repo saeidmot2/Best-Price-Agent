@@ -302,7 +302,8 @@ class Handler(BaseHTTPRequestHandler):
                                       property_type=params.get("property_type", ["آپارتمان"])[0],
                                       vehicle_make=params.get("vehicle_make", [""])[0],
                                       vehicle_model=params.get("vehicle_model", [""])[0],
-                                      vehicle_part=params.get("vehicle_part", [""])[0])
+                                      vehicle_part=params.get("vehicle_part", [""])[0],
+                                      area=params.get("area", [""])[0][:80])
                 self.json_reply(filter_manual_suspicious(result))
             except Exception as exc:
                 traceback.print_exc()
@@ -401,7 +402,8 @@ def api_call(method, request_path, body=""):
                                  property_type=params.get("property_type", ["آپارتمان"])[0],
                                  vehicle_make=params.get("vehicle_make", [""])[0],
                                  vehicle_model=params.get("vehicle_model", [""])[0],
-                                 vehicle_part=params.get("vehicle_part", [""])[0])
+                                 vehicle_part=params.get("vehicle_part", [""])[0],
+                                 area=params.get("area", [""])[0][:80])
             return filter_manual_suspicious(result), 200
         if method == "POST":
             data = json.loads(body or "{}")
