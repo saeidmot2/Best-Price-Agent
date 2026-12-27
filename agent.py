@@ -1118,7 +1118,7 @@ def search(description, mode="name", use_ai=True, stage=None, include_divar=Fals
         raw_cities = [city]
     seen_cities = set()
     for raw_city in raw_cities:
-        value = str(raw_city or "").strip()
+        value = sources.known_city(str(raw_city or "").strip())
         if not value:
             continue
         key = value.casefold()

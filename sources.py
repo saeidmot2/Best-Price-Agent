@@ -765,6 +765,12 @@ def _plain_city(name):
     return str(name or "").replace("\u200c", "").replace(" ", "").replace("ي", "ی")
 
 
+def known_city(name):
+    """نام ثبت‌شده شهر، حتی اگر دستی با فاصله، سرهم یا حروف عربی نوشته شده باشد."""
+    wanted = _plain_city(name).replace("ك", "ک")
+    return next((n for n in _DIVAR_CITY_NAMES.values() if _plain_city(n) == wanted), name)
+
+
 def _wrong_city(names, slug):
     """آیا صفحه‌ای که با این نشانی باز شد برای شهر دیگری است؟"""
     names = {_plain_city(n) for n in names if n}

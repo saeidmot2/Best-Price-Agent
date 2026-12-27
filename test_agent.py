@@ -973,6 +973,12 @@ class Test(unittest.TestCase):
         self.assertEqual(sources._city_slugs("qaemshahr", "شیپور")[0], "qaem-shahr")
         self.assertEqual(sources._city_slugs("qaemshahr", "دیوار"), ["qaemshahr"])
 
+    def test_manually_typed_city_name_is_recognised(self):
+        for typed in ("قائم شهر", "قائمشهر", "قائم‌شهر"):
+            with mock.patch.object(sources, "divar", return_value=[]) as divar_search:
+                agent.search("", use_ai=False, search_kind="real_estate", cities=[typed], include_divar=True)
+            self.assertEqual(divar_search.call_args.kwargs["city"], "قائم‌شهر")
+
     def test_divar_detail_reads_ad_page(self):
         def widget(kind, data):
             return json.dumps({"widget_type": kind, "data": data}, ensure_ascii=False, separators=(",", ":"))
