@@ -1076,8 +1076,14 @@ def classified_search(kind, text, use_ai, include_divar, include_sheypoor, city,
 
     q = urllib.parse.quote(query)
     google = "https://www.google.com/search?q=" + q + "+site%3A"
-    town = next((slug for _, slug in city_targets if slug), "iran")
-    links = {"دیوار": f"https://divar.ir/s/{town}?q={q}", "شیپور": f"https://www.sheypoor.com/s/iran?q={q}"}
+    town = next((slug for _, slug in city_targets if slug), None)
+    if not town:
+        names = {name: slug for slug, name in sources._DIVAR_CITY_NAMES.items()}
+        town = next((names[label] for label, _ in city_targets if label in names), "iran")
+    section = "vehicles" if kind == "vehicle" else "real-estate"
+    sheypoor_q = "" if query == "خودرو" else f"?q={q}"
+    links = {"دیوار": f"https://divar.ir/s/{town}?q={q}",
+             "شیپور": f"https://www.sheypoor.com/s/{town}/{section}{sheypoor_q}"}
     if kind == "vehicle":
         links.update({"باما (از گوگل)": google + "bama.ir", "خودرو۴۵ (از گوگل)": google + "khodro45.com",
                       "کارنامه (از گوگل)": google + "karnama.ir"})
