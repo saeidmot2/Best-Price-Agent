@@ -979,6 +979,20 @@ class Test(unittest.TestCase):
                 agent.search("", use_ai=False, search_kind="real_estate", cities=[typed], include_divar=True)
             self.assertEqual(divar_search.call_args.kwargs["city"], "قائم‌شهر")
 
+    def test_goods_city_search_keeps_only_local_sellers(self):
+        near = sources.offer("باسلام", "مبل راحتی", 5000000, "https://basalam.com/p/1", location="بابل")
+        far = sources.offer("باسلام", "مبل راحتی", 4000000, "https://basalam.com/p/2", location="تهران")
+        unknown = sources.offer("باسلام", "مبل راحتی", 3000000, "https://basalam.com/p/3")
+        digikala = mock.Mock(return_value=[])
+        with mock.patch.dict(sources.SOURCES, {"دیجی‌کالا": digikala, "باسلام": lambda q: [near, far, unknown]},
+                             clear=True):
+            local = agent.search("مبل", use_ai=False, cities=["بابل"])
+            digikala.assert_not_called()
+            everywhere = agent.search("مبل", use_ai=False)
+        self.assertEqual([o["url"] for o in local["results"]], ["https://basalam.com/p/1"])
+        self.assertEqual(len(everywhere["results"]), 3)
+        self.assertEqual(sources._seller_city({"owner": {"city": {"title": "بابل"}}}), "بابل")
+
     def test_divar_detail_reads_ad_page(self):
         def widget(kind, data):
             return json.dumps({"widget_type": kind, "data": data}, ensure_ascii=False, separators=(",", ":"))

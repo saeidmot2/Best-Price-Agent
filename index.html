@@ -120,14 +120,14 @@ dialog input,dialog select{background:var(--bg);margin-top:6px}
 <label>محله یا خیابان (اختیاری)<input id="property-area-name" maxlength="80" placeholder="مثلاً: کمربندی غربی، شریعتی"></label>
 </div>
 <div id="city-block">
-<p id="city-note" class="mut">انتخاب شهر فقط روی دیوار و شیپور اثر دارد (حداکثر ۵ شهر)؛ فروشگاه‌های اینترنتی سراسری‌اند.</p>
-<div class="check-filter">
+<details class="check-filter"><summary>📍 شهر: <span id="city-summary">کل کشور</span></summary>
+<p id="city-note" class="mut">بدون انتخاب، کل کشور جستجو می‌شود. با انتخاب شهر (حداکثر ۵) فقط فروشنده‌های همان شهر می‌آیند.</p>
 <label>جستجوی شهر<input id="city-search" type="search" placeholder="بخشی از نام شهر را بنویسید…" autocomplete="off"></label>
 <div id="city-options" class="check-list" aria-label="فهرست شهرها"></div>
 <div class="row"><input id="city-manual" type="text" placeholder="افزودن شهر خارج از فهرست"><button type="button" id="city-add" class="chip">افزودن</button></div>
 <div id="city-selected" class="filter-actions" aria-live="polite"></div>
 
-</div></div>
+</details></div>
 
 </div>
 
@@ -272,6 +272,7 @@ function renderCityOptions(){
 }
 function renderSelectedCities(){
   const box=$('city-selected'); box.replaceChildren();
+  $('city-summary').textContent=[...selectedCities.values()].join('، ')||'کل کشور';
   for(const [value,label] of selectedCities){
     const chip=el('button',label+' ×','chip'); chip.type='button'; chip.onclick=()=>{selectedCities.delete(value);renderCityOptions();renderSelectedCities()}; box.append(chip);
   }
@@ -772,7 +773,7 @@ async function runSearch(q, stage=null, searchOptions={}){
       warning.setAttribute('role','alert'); out.append(warning);
     }
 
-    if(d.notice) out.append(el('div',d.notice,'card'));
+    if(d.notice){ const note=el('div',d.notice,'card'); note.style.whiteSpace='pre-line'; out.append(note); }
 
     if(d.discovery_type==='brand'){
       const box=el('div',null,'card');

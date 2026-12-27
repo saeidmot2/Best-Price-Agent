@@ -214,6 +214,17 @@ def torob_sellers(prk, title):
     return out
 
 
+def _seller_city(vendor):
+    """شهر غرفه، اگر در داده فروشگاه آمده باشد."""
+    owner = vendor.get("owner") if isinstance(vendor.get("owner"), dict) else {}
+    for value in (vendor.get("city"), owner.get("city")):
+        if isinstance(value, dict):
+            value = value.get("title") or value.get("name")
+        if isinstance(value, str) and value.strip():
+            return value.strip()
+    return None
+
+
 def basalam(q):
     data = get_json("https://search.basalam.com/ai-engine/api/v2.0/product/search",
                     {"q": q, "rows": 20, "start": 0}, "basalam")
@@ -227,6 +238,7 @@ def basalam(q):
         out.append(offer("باسلام", title, price // 10,  # ریال -> تومان
                          f"https://basalam.com/p/{p['id']}",
                          seller=vendor.get("name"), rating=rating.get("average"),
+                         location=_seller_city(vendor),
                          votes=rating.get("count"), image=image_of(p.get("photo"))))
     return out
 

@@ -1196,7 +1196,7 @@ def search(description, mode="name", use_ai=True, stage=None, include_divar=Fals
         # برای عبارت‌هایی مانند «اپل آیفون» یا «سامسونگ گوشی»، دسته از نام مترادف هم بازیابی شود.
         if not category and brand and category_key in BRAND_CATEGORIES.get(brand, []):
             category = category_key
-        if brand and category and not (city_targets and (include_divar or include_sheypoor)):
+        if brand and category and not city_targets:
             return {**discover_category(brand, category, include_divar, include_sheypoor), "ai_note": None, "errors": {},
                     "offline": False, "suggestions": [], "requested_brand": brand,
                     "model_suggestions": [], "discovery_type": "category", "brand_categories": []}
@@ -1214,6 +1214,13 @@ def search(description, mode="name", use_ai=True, stage=None, include_divar=Fals
                           if name not in ("دیوار", "شیپور") or
                           (name == "دیوار" and include_divar) or
                           (name == "شیپور" and include_sheypoor)}
+    city_note = None
+    if city_targets:
+        # با انتخاب شهر فقط فروشنده‌هایی که نشانی‌شان معلوم است و در همان شهرند
+        for name in ("دیجی‌کالا", "ترب"):
+            active_sources.pop(name, None)
+        city_note = ("فقط فروشنده‌های شهر انتخابی نمایش داده می‌شوند (دیوار، شیپور و غرفه‌های باسلام). "
+                     "دیجی‌کالا سراسری است و ترب هنوز شهر فروشگاه را به برنامه نمی‌دهد.")
     offers, errors, offline, failed, found_in = [], {}, set(), {}, set()
     blocked = set()  # فروشگاه‌هایی که اتصال را قطع یا رد کرده‌اند (نشانه فیلترشکن)
     # دیوار و شیپور برای هر شهر انتخابی جدا جستجو می‌شوند؛ فروشگاه‌ها شهر ندارند
@@ -1222,13 +1229,14 @@ def search(description, mode="name", use_ai=True, stage=None, include_divar=Fals
     for index, (core, _) in enumerate(queries):
         for name, fn in active_sources.items():
             if name not in ("دیوار", "شیپور"):
-                jobs_to_run.append((name, fn, core, {}, None))
+                # فروشگاه اینترنتی: یک بار جستجو، سپس فیلتر با شهر غرفه
+                jobs_to_run.append((name, fn, core, {}, city_targets or None))
                 continue
             for label, slug in targets:
                 options = {"city": slug or label}
                 if name == "دیوار" and index == 0 and search_kind == "product":
                     options["more"] = True  # آگهی بیشتر فقط برای عبارت اصلی، تا درخواست‌ها زیاد نشود
-                jobs_to_run.append((name, fn, core, options, (label, slug) if label else None))
+                jobs_to_run.append((name, fn, core, options, [(label, slug)] if label else None))
     with ThreadPoolExecutor(max_workers=max(1, min(12, len(jobs_to_run)))) as pool:
         futures = [(name, where, pool.submit(fn, query_text, **options))
                    for name, fn, query_text, options, where in jobs_to_run]
@@ -1236,7 +1244,8 @@ def search(description, mode="name", use_ai=True, stage=None, include_divar=Fals
             try:
                 found = job.result()
                 if where:
-                    found = [o for o in found if _city_location_matches(o.get("location"), *where)]
+                    found = [o for o in found
+                             if any(_city_location_matches(o.get("location"), *place) for place in where)]
                 offers += found
                 if found:
                     found_in.add(name)
@@ -1316,7 +1325,7 @@ def search(description, mode="name", use_ai=True, stage=None, include_divar=Fals
             "requested_brand": requested_brand,
             "model_suggestions": model_suggestions,
             "discovery_type": "results", "brand_categories": [], "search_kind": search_kind, "selected_city": city,
-            "notice": _divar_notice(errors)}
+            "notice": "\n".join(x for x in (city_note, _divar_notice(errors)) if x) or None}
 
 
 if __name__ == "__main__":
