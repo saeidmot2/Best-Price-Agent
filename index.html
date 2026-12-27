@@ -119,7 +119,8 @@ dialog input,dialog select{background:var(--bg);margin-top:6px}
 <div class="row"><label>سال ساخت از<input id="property-min-year" inputmode="numeric" placeholder="مثلاً ۱۳۹۵"></label><label>سال ساخت تا<input id="property-max-year" inputmode="numeric" placeholder="مثلاً ۱۴۰۴"></label></div>
 <label>محله یا خیابان (اختیاری)<input id="property-area-name" maxlength="80" placeholder="مثلاً: کمربندی غربی، شریعتی"></label>
 </div>
-<div id="city-block" hidden>
+<div id="city-block">
+<p id="city-note" class="mut">انتخاب شهر فقط روی دیوار و شیپور اثر دارد (حداکثر ۵ شهر)؛ فروشگاه‌های اینترنتی سراسری‌اند.</p>
 <div class="check-filter">
 <label>جستجوی شهر<input id="city-search" type="search" placeholder="بخشی از نام شهر را بنویسید…" autocomplete="off"></label>
 <div id="city-options" class="check-list" aria-label="فهرست شهرها"></div>
@@ -325,7 +326,7 @@ const vehicleModels={
 };
 function updateSpecialSearch(){
   const kind=$kind.value, goods=kind==='product';
-  $product.hidden=!goods; $vehicle.hidden=kind!=='vehicle'; $real.hidden=kind!=='real_estate'; $('city-block').hidden=goods; $('q').hidden=kind==='real_estate';
+  $product.hidden=!goods; $vehicle.hidden=kind!=='vehicle'; $real.hidden=kind!=='real_estate'; $('city-block').hidden=false; $('city-note').hidden=!goods; $('q').hidden=kind==='real_estate';
   for(const id of ['universal-product-identifiers','generic-product-filters','source','clean-row']) $(id).hidden=!goods;
   $('vehicle-model-wrap').hidden=!$('vehicle-make').value;
   const make=$('vehicle-make').value, model=$('vehicle-model'), selected=model.value;
@@ -416,22 +417,15 @@ function card(o){
   if(/^https:\/\//.test(o.image||'')){
     const i = el('img'); i.loading='lazy'; i.referrerPolicy='no-referrer'; i.alt=''; i.onerror=()=>i.remove(); i.src=o.image; c.append(i);
   }
-  const compact = !!o.classified;
   const price = el('div',o.price?fa(o.price)+' تومان':'قیمت در آگهی','price');
   const where = o.location && (typeof o.location==='string'?o.location:JSON.stringify(o.location));
-  let meta=null, facts=null, more=body;
-  if(compact){
-    c.classList.add('compact');
-    meta=el('div',[o.source,where,o.area_match===false&&'محله در عنوان نیست'].filter(Boolean).join(' · '),'mut one-line');
-    facts=el('div',factText(o.info)||o.posted_label||'','mut one-line');
-    more=el('div'); more.className='more'; more.hidden=true;
-    body.append(el('div',o.title,'clamp2'), price, meta, facts);
-  }else{
-    body.append(el('div',o.title), price);
-    if(o.old_price) body.append(el('s',fa(o.old_price),'mut'));
-    body.append(el('div',[o.source,o.seller,o.brand,o.rating&&('امتیاز '+fa(o.rating))].filter(Boolean).join(' · '),'mut'));
-    if(where) body.append(el('div','موقعیت: '+where,'mut'));
-  }
+  const source = [o.source,o.seller,o.brand].filter(Boolean).join(' · ');
+  c.classList.add('compact');
+  if(o.old_price) price.append(' ',el('s',fa(o.old_price),'mut'));
+  const meta = el('div',[source,where,o.area_match===false&&'محله در عنوان نیست'].filter(Boolean).join(' · '),'mut one-line');
+  const facts = el('div',null,'mut one-line'), factsText = el('span',factText(o.info)||(o.rating?'امتیاز '+fa(o.rating):'')||o.posted_label||'');
+  const more = el('div'); more.className='more'; more.hidden=true;
+  body.append(el('div',o.title,'clamp2'), price, meta, facts);
   if(o.posted_at){
     let dt=o.posted_at;
     if(typeof dt==='number') dt=new Date(dt<1000000000000?dt*1000:dt);
@@ -444,25 +438,24 @@ function card(o){
   if(o.vehicle_make||o.vehicle_model) more.append(el('div','خودرو: '+[o.vehicle_make,o.vehicle_model].filter(Boolean).join(' '),'mut'));
   const usedText = /(?:دست\s*دوم|در\s*حد\s*نو|کارکرده|کارکرد|استوک|استعمال\s*شده|used|pre[- ]?owned|second[- ]?hand)/i.test([o.title,o.description,o.condition,o.status].filter(Boolean).join(' '));
   if(o.classified!=='real_estate' && (o.condition==='used' || o.used===true || usedText)){
-    const badge=el('span','دست دوم','used-badge'); more.append(badge);
+    facts.append(el('span','دست دوم','used-badge'));
   }
-  if(o.unregistered) more.append(el('span','بدون رجیستری','unreg-badge'));
-  if(o.suspicious) more.append(el('span','مشکوک','suspicious-badge'));
-  if(o.needs_review) more.append(el('span','قابل بررسی بیشتر','review-badge'));
+  if(o.unregistered) facts.append(el('span','بدون رجیستری','unreg-badge'));
+  if(o.suspicious) facts.append(el('span','مشکوک','suspicious-badge'));
+  if(o.needs_review) facts.append(el('span','قابل بررسی بیشتر','review-badge'));
   if((o.needs_review||o.suspicious) && o.review_base) more.append(el('div','قیمت مبنا: '+fa(o.review_base)+' تومان','mut'));
   if(o.area_match===false) more.append(el('div','نام محله در عنوان آگهی نیامده؛ جزئیات را بررسی کنید.','mut'));
   if(o.approx) more.append(el('div','نتیجه تقریبی؛ مدل را بررسی کنید.','mut'));
+  facts.append(factsText);
   const ad = /^https:\/\/divar\.ir\/v\/(?:[^?#]*\/)?([A-Za-z0-9_-]{4,20})\/?(?:[?#]|$)/.exec(o.url||'');
-  if(ad) more.append(detailBox(ad[1], compact?c:null, compact?d=>{
-    facts.textContent=factText(d.info)||d.posted||facts.textContent;
-    if(d.district) meta.textContent=[o.source,where,d.district].filter(Boolean).join(' · ');
-  }:null));
-  if(compact){
-    const toggle=el('button','▼'); toggle.type='button'; toggle.setAttribute('aria-label','بقیه توضیحات'); toggle.setAttribute('aria-expanded','false');
-    toggle.onclick=()=>{ more.hidden=!more.hidden; toggle.textContent=more.hidden?'▼':'▲'; toggle.setAttribute('aria-expanded',String(!more.hidden)); };
-    const bar=el('div'); bar.className='card-bar'; bar.append(link('مشاهده و خرید ←',o.url), toggle);
-    body.append(bar, more);
-  }else body.append(link('مشاهده و خرید ←',o.url));
+  if(ad) more.append(detailBox(ad[1], c, d=>{
+    factsText.textContent=factText(d.info)||d.posted||factsText.textContent;
+    if(d.district) meta.textContent=[source,where,d.district].filter(Boolean).join(' · ');
+  }));
+  const toggle=el('button','▼'); toggle.type='button'; toggle.setAttribute('aria-label','بقیه توضیحات'); toggle.setAttribute('aria-expanded','false');
+  toggle.onclick=()=>{ more.hidden=!more.hidden; toggle.textContent=more.hidden?'▼':'▲'; toggle.setAttribute('aria-expanded',String(!more.hidden)); };
+  const bar=el('div'); bar.className='card-bar'; bar.append(link('مشاهده و خرید ←',o.url), toggle);
+  body.append(bar, more);
   c.append(body);
   c.dataset.offerTitle=o.title||''; c.dataset.offerUrl=o.url||'';
   c.addEventListener('contextmenu',e=>{e.preventDefault();openReportMenu(c,o,e.clientX,e.clientY)});
@@ -766,7 +759,7 @@ async function runSearch(q, stage=null, searchOptions={}){
   out.replaceChildren();
   try{
     const params=new URLSearchParams({q,mode:'name',ai:$('ai').checked?'1':'0',divar:$('search-divar').checked?'1':'0',sheypoor:$('search-sheypoor').checked?'1':'0',
-      search_kind:searchOptions.search_kind||'product',city:searchOptions.city||'',cities:JSON.stringify(searchOptions.cities||[]),transaction_type:searchOptions.transaction_type||'خرید',
+      search_kind:searchOptions.search_kind||'product',city:searchOptions.city||'',cities:JSON.stringify(searchOptions.cities||getSelectedCities()),transaction_type:searchOptions.transaction_type||'خرید',
       property_type:searchOptions.property_type||'آپارتمان',vehicle_make:searchOptions.vehicle_make||'',
       vehicle_model:searchOptions.vehicle_model||'',vehicle_part:searchOptions.vehicle_part||'',area:searchOptions.area||''});
     if(stage) params.set('stage',stage);
@@ -899,7 +892,7 @@ btn.onclick = () => {
   const queryBrand=$('query-brand').value.trim();
   const queryModel=$('query-model').value.trim();
   const searchKind=$('search-kind').value;
-  const options={search_kind:searchKind,city:'',cities:searchKind!=='product'?getSelectedCities():[],area:searchKind==='real_estate'?$('property-area-name').value.trim():'',transaction_type:$('property-transaction').value,
+  const options={search_kind:searchKind,city:'',cities:getSelectedCities(),area:searchKind==='real_estate'?$('property-area-name').value.trim():'',transaction_type:$('property-transaction').value,
     property_type:$('property-type').value,vehicle_make:searchKind==='vehicle'?$('vehicle-make').value:'',
     vehicle_model:searchKind==='vehicle'&&$('vehicle-make').value?$('vehicle-model').value:''};
   if(searchKind!=='product'){ runSearch(baseQuery,null,options); return; }

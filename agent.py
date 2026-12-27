@@ -1196,7 +1196,7 @@ def search(description, mode="name", use_ai=True, stage=None, include_divar=Fals
         # برای عبارت‌هایی مانند «اپل آیفون» یا «سامسونگ گوشی»، دسته از نام مترادف هم بازیابی شود.
         if not category and brand and category_key in BRAND_CATEGORIES.get(brand, []):
             category = category_key
-        if brand and category:
+        if brand and category and not (city_targets and (include_divar or include_sheypoor)):
             return {**discover_category(brand, category, include_divar, include_sheypoor), "ai_note": None, "errors": {},
                     "offline": False, "suggestions": [], "requested_brand": brand,
                     "model_suggestions": [], "discovery_type": "category", "brand_categories": []}
@@ -1216,18 +1216,27 @@ def search(description, mode="name", use_ai=True, stage=None, include_divar=Fals
                           (name == "شیپور" and include_sheypoor)}
     offers, errors, offline, failed, found_in = [], {}, set(), {}, set()
     blocked = set()  # فروشگاه‌هایی که اتصال را قطع یا رد کرده‌اند (نشانه فیلترشکن)
-    jobs_to_run = [(name, fn, core, city or None, "") for core, _ in queries for name, fn in active_sources.items()]
+    # دیوار و شیپور برای هر شهر انتخابی جدا جستجو می‌شوند؛ فروشگاه‌ها شهر ندارند
+    targets = city_targets[:5] or [(None, None)]
+    jobs_to_run = []
+    for index, (core, _) in enumerate(queries):
+        for name, fn in active_sources.items():
+            if name not in ("دیوار", "شیپور"):
+                jobs_to_run.append((name, fn, core, {}, None))
+                continue
+            for label, slug in targets:
+                options = {"city": slug or label}
+                if name == "دیوار" and index == 0 and search_kind == "product":
+                    options["more"] = True  # آگهی بیشتر فقط برای عبارت اصلی، تا درخواست‌ها زیاد نشود
+                jobs_to_run.append((name, fn, core, options, (label, slug) if label else None))
     with ThreadPoolExecutor(max_workers=max(1, min(12, len(jobs_to_run)))) as pool:
-        futures = []
-        for name, fn, query_text, city_filter, _ in jobs_to_run:
-            if name in ("دیوار", "شیپور"):
-                future = pool.submit(fn, query_text, city=city_filter)
-            else:
-                future = pool.submit(fn, query_text)
-            futures.append((name, future))
-        for name, job in futures:
+        futures = [(name, where, pool.submit(fn, query_text, **options))
+                   for name, fn, query_text, options, where in jobs_to_run]
+        for name, where, job in futures:
             try:
                 found = job.result()
+                if where:
+                    found = [o for o in found if _city_location_matches(o.get("location"), *where)]
                 offers += found
                 if found:
                     found_in.add(name)

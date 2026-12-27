@@ -1,3 +1,5 @@
+import urllib.parse
+import re
 """تست آفلاین با پاسخ‌های ساختگی: python test_agent.py"""
 import json
 import unittest
@@ -509,7 +511,7 @@ class Test(unittest.TestCase):
         self.assertIn('id="city-search"', page)
         self.assertIn('id="city-options"', page)
         self.assertIn('id="city-manual"', page)
-        self.assertIn('cities:JSON.stringify(searchOptions.cities||[])', page)
+        self.assertIn('cities:JSON.stringify(searchOptions.cities||getSelectedCities())', page)
         self.assertNotIn('id="search-city"', page)
         self.assertIn('id="product-main-category"', page)
         self.assertIn("CATEGORY_TREE_UI", page)
@@ -935,6 +937,33 @@ class Test(unittest.TestCase):
                                   include_divar=True, include_sheypoor=True, area="خیابان شریعتی")
         self.assertIn("شریعتی", divar_search.call_args.args[0])
         self.assertEqual([(o["url"][-1], o["area_match"]) for o in result["results"]], [("2", True), ("1", False)])
+
+    def test_goods_search_uses_selected_cities_for_classifieds(self):
+        row = sources.offer("دیوار", "مبل راحتی", 5000000, "https://divar.ir/v/aaaa1111", location="بابل")
+        with mock.patch.object(sources, "divar", return_value=[row]) as divar_search, \
+             mock.patch.dict(sources.SOURCES, {"دیوار": sources.divar}, clear=True):
+            sources.SOURCES["دیوار"] = divar_search
+            result = agent.search("مبل", use_ai=False, include_divar=True, cities=["بابل"])
+        self.assertEqual(divar_search.call_args_list[0].kwargs, {"city": "بابل", "more": True})
+        self.assertEqual(len(result["results"]), 1)
+
+    def test_every_listed_city_has_a_page_slug(self):
+        page = (Path(__file__).parent / "index.html").read_text(encoding="utf-8")
+        start = page.index("const CITY_OPTIONS=[")
+        listed = set(re.findall(r'"([آ-ی\u200c ]+)"', page[start:page.index("const CITY_OPTIONS_UNIQUE", start)]))
+        self.assertEqual(listed - set(sources._DIVAR_CITY_NAMES.values()), set())
+
+    def test_wrong_city_page_falls_back_to_national_search(self):
+        def page(city):
+            return json.dumps({"widget_type": "POST_ROW", "data": {
+                "title": "مبل", "action": {"payload": {"token": "abcd", "web_info": {"city_persian": city}}},
+                "middle_description_text": "۵,۰۰۰,۰۰۰ تومان"}}, ensure_ascii=False)
+        with mock.patch.dict("os.environ", {"DIVAR_API_KEY": ""}), \
+             mock.patch.object(sources, "_fetch_page", side_effect=[page("تهران"), page("لار")]) as fetched:
+            sources.divar("مبل دلار", city="لار")
+        self.assertIn("/s/lar?", fetched.call_args_list[0].args[0])
+        self.assertIn("/s/iran?", fetched.call_args_list[1].args[0])
+        self.assertIn(urllib.parse.quote_plus("دلار"), fetched.call_args_list[1].args[0])
 
     def test_divar_detail_reads_ad_page(self):
         def widget(kind, data):

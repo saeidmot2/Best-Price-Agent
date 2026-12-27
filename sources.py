@@ -321,14 +321,25 @@ def sheypoor(q, city=None, category=None):
             q = f"{q} {wanted}"
         slug = "iran"
     elif slug in _DIVAR_CITY_NAMES:
-        q = q.replace(_DIVAR_CITY_NAMES[slug], " ").strip()
+        q = _drop_city(q, _DIVAR_CITY_NAMES[slug])
     section = ("/vehicles" if category == "car"
                else "/houses-apartments-for-sale" if category in ("buy-apartment", "buy-villa")
                else "/real-estate" if category else "")
     url = f"https://www.sheypoor.com/s/{slug}{section}"
     if q.strip():
         url += "?" + urllib.parse.urlencode({"q": q.strip()[:128]})
-    offers, seen = parse_sheypoor_page(_fetch_page(url), keep_unpriced=bool(category) and category != "car")
+    keep = bool(category) and category != "car"
+    try:
+        offers, seen = parse_sheypoor_page(_fetch_page(url), keep_unpriced=keep)
+    except urllib.error.HTTPError as exc:
+        if exc.code != 404 or slug == "iran":
+            raise
+        offers, seen = [], 0
+    if slug != "iran" and slug in _DIVAR_CITY_NAMES and (not seen or _wrong_city(
+            [str(o["location"] or "").split("،")[0].strip() for o in offers], slug)):
+        query = f"{q} {_DIVAR_CITY_NAMES[slug]}".strip()
+        url = f"https://www.sheypoor.com/s/iran{section}?" + urllib.parse.urlencode({"q": query[:128]})
+        offers, seen = parse_sheypoor_page(_fetch_page(url), keep_unpriced=keep)
     if not seen:
         raise RuntimeError("آگهی‌ای در صفحه شیپور خوانده نشد (شاید نتیجه‌ای نیست یا ساختار صفحه تغییر کرده).")
     kinds = {"buy-apartment": "آپارتمان", "buy-villa": "ویلا"}
@@ -478,6 +489,150 @@ _DIVAR_CITY_NAMES = {
     "gorgan": "گرگان", "birjand": "بیرجند", "bojnurd": "بجنورد", "bushehr": "بوشهر", "ilam": "ایلام",
     "shahrekord": "شهرکرد", "yasuj": "یاسوج", "zanjan": "زنجان", "qazvin": "قزوین", "semnan": "سمنان",
     "khorramabad": "خرم‌آباد", "ardabil": "اردبیل", "babol": "بابل", "amol": "آمل",
+    # بقیه شهرهای فهرست برنامه؛ اگر نشانی‌ای درست نباشد، جستجوی سراسری جایگزین می‌شود
+    "abadan": "آبادان",
+    "eslamshahr": "اسلام‌شهر",
+    "andisheh": "اندیشه",
+    "andimeshk": "اندیمشک",
+    "ahar": "اهر",
+    "izeh": "ایذه",
+    "iranshahr": "ایرانشهر",
+    "baneh": "بانه",
+    "borazjan": "برازجان",
+    "borujerd": "بروجرد",
+    "bam": "بم",
+    "bandar-anzali": "بندر انزلی",
+    "mahshahr": "بندرماهشهر",
+    "bukan": "بوکان",
+    "behbahan": "بهبهان",
+    "pakdasht": "پاکدشت",
+    "torbat-jam": "تربت جام",
+    "torbat-heydarieh": "تربت حیدریه",
+    "jahrom": "جهرم",
+    "jiroft": "جیرفت",
+    "chabahar": "چابهار",
+    "khorramshahr": "خرمشهر",
+    "khomeyni-shahr": "خمینی‌شهر",
+    "khoy": "خوی",
+    "dezful": "دزفول",
+    "dorud": "دورود",
+    "robat-karim": "رباط کریم",
+    "rafsanjan": "رفسنجان",
+    "zabol": "زابل",
+    "saveh": "ساوه",
+    "sabzevar": "سبزوار",
+    "saqqez": "سقز",
+    "sirjan": "سیرجان",
+    "shahroud": "شاهرود",
+    "shahin-shahr": "شاهین‌شهر",
+    "shushtar": "شوشتر",
+    "shahreza": "شهرضا",
+    "shahriar": "شهریار",
+    "fardis": "فردیس",
+    "fasa": "فسا",
+    "ghaemshahr": "قائم‌شهر",
+    "qods": "قدس",
+    "qarchak": "قرچک",
+    "quchan": "قوچان",
+    "kashan": "کاشان",
+    "kamal-shahr": "کمال‌شهر",
+    "kashmar": "کاشمر",
+    "golestan": "گلستان",
+    "gonbad-kavus": "گنبد کاووس",
+    "lahijan": "لاهیجان",
+    "mohammadshahr": "محمدشهر",
+    "maragheh": "مراغه",
+    "marand": "مرند",
+    "marvdasht": "مرودشت",
+    "marivan": "مریوان",
+    "masjed-soleyman": "مسجدسلیمان",
+    "malard": "ملارد",
+    "malayer": "ملایر",
+    "mahabad": "مهاباد",
+    "miandoab": "میاندوآب",
+    "najafabad": "نجف‌آباد",
+    "nasimshahr": "نسیم‌شهر",
+    "nazarabad": "نظرآباد",
+    "neyshabur": "نیشابور",
+    "varamin": "ورامین",
+    "abhar": "ابهر",
+    "mianeh": "میانه",
+    "parand": "پرند",
+    "gachsaran": "دوگنبدان",
+    "kazerun": "کازرون",
+    "behshahr": "بهشهر",
+    "alvand": "الوند",
+    "parsabad": "پارس‌آباد",
+    "salmas": "سلماس",
+    "sadra": "صدرا",
+    "bandar-imam-khomeini": "بندر امام خمینی",
+    "qorveh": "قروه",
+    "shush": "شوش",
+    "eslamabad-gharb": "اسلام‌آباد غرب",
+    "mohammadieh": "محمدیه",
+    "aligudarz": "الیگودرز",
+    "kuhdasht": "کوهدشت",
+    "fuladshahr": "فولادشهر",
+    "bonab": "بناب",
+    "baghestan": "باغستان",
+    "shirvan": "شیروان",
+    "sahand": "سهند",
+    "naqadeh": "نقده",
+    "meybod": "میبد",
+    "takestan": "تاکستان",
+    "langarud": "لنگرود",
+    "bumehen": "بومهن",
+    "baharestan": "بهارستان",
+    "pardis": "پردیس",
+    "minab": "میناب",
+    "khomein": "خمین",
+    "darab": "داراب",
+    "mobarakeh": "مبارکه",
+    "omidiyeh": "امیدیه",
+    "firuzabad": "فیروزآباد",
+    "aran-va-bidgol": "آران و بیدگل",
+    "baghershahr": "باقرشهر",
+    "chalus": "چالوس",
+    "mahdasht": "ماهدشت",
+    "lar": "لار",
+    "meshkin-dasht": "مشکین‌دشت",
+    "neka": "نکا",
+    "zarand": "زرند",
+    "kangan": "بندر کنگان",
+    "kut-abdollah": "کوت عبدالله",
+    "abyek": "آبیک",
+    "saravan": "سراوان",
+    "babolsar": "بابلسر",
+    "esfarayen": "اسفراین",
+    "pishva": "پیشوا",
+    "abadeh": "آباده",
+    "damghan": "دامغان",
+    "golpayegan": "گلپایگان",
+    "salehieh": "صالحیه",
+    "kamyaran": "کامیاران",
+    "borujen": "بروجن",
+    "dehdasht": "دهدشت",
+    "khash": "خاش",
+    "taybad": "تایباد",
+    "zarrin-shahr": "زرین‌شهر",
+    "asadabad": "اسدآباد",
+    "hashtgerd": "هشتگرد",
+    "tonekabon": "تنکابن",
+    "khorramdarreh": "خرمدره",
+    "eqbaliyeh": "اقبالیه",
+    "javanrud": "جوانرود",
+    "hashtpar": "هشتپر",
+    "sabashahr": "صباشهر",
+    "bandar-torkaman": "بندر ترکمن",
+    "aliabad-katul": "علی‌آباد کتول",
+    "kahnuj": "کهنوج",
+    "hamidia": "حمیدیا",
+    "shahr-babak": "شهربابک",
+    "nahavand": "نهاوند",
+    "ardakan": "اردکان",
+    "ramhormoz": "رامهرمز",
+    "meshgin-shahr": "مشگین‌شهر",
+    "ganaveh": "بندر گناوه",
 }
 
 
@@ -585,7 +740,22 @@ def divar_detail(token):
     return _DIVAR_DETAILS[token]
 
 
-def divar_web(q, city=None, category=None):
+def _drop_city(q, name):
+    """نام شهر را فقط به‌صورت واژه کامل حذف کن (مثلاً «لار» در «دلار» دست نخورد)."""
+    return " ".join(re.sub(rf"(?<![آ-ی]){re.escape(name)}(?![آ-ی])", " ", q).split())
+
+
+def _plain_city(name):
+    return str(name or "").replace("\u200c", "").replace(" ", "").replace("ي", "ی")
+
+
+def _wrong_city(names, slug):
+    """آیا صفحه‌ای که با این نشانی باز شد برای شهر دیگری است؟"""
+    names = {_plain_city(n) for n in names if n}
+    return bool(names) and _plain_city(_DIVAR_CITY_NAMES.get(slug)) not in names
+
+
+def divar_web(q, city=None, category=None, more=False):
     """جستجوی صفحه عمومی دیوار، بدون کلید و ورود؛ فقط صفحه اول نتایج."""
     wanted = (city or os.getenv("DIVAR_CITY", "")).strip()
     slugs = {name: slug for slug, name in _DIVAR_CITY_NAMES.items()}
@@ -594,15 +764,28 @@ def divar_web(q, city=None, category=None):
     if not re.fullmatch(r"[a-z-]+", slug):
         other_city, slug = wanted or None, "iran"
     elif slug in _DIVAR_CITY_NAMES:
-        q = q.replace(_DIVAR_CITY_NAMES[slug], " ").strip()  # نام شهر در نشانی هست
+        q = _drop_city(q, _DIVAR_CITY_NAMES[slug])  # نام شهر در نشانی هست
     path = f"/s/{slug}" + (f"/{category}" if category else "")
     query = f"{q} {other_city}" if other_city and other_city not in q else q
     url = f"https://divar.ir{path}" + ("?" + urllib.parse.urlencode({"q": query[:128]}) if query else "")
-    page = _fetch_page(url)
+    try:
+        page = _fetch_page(url)
+    except urllib.error.HTTPError as exc:
+        if exc.code != 404 or slug == "iran":
+            raise
+        page = None
+    if slug in _DIVAR_CITY_NAMES and slug != "iran" and (page is None or _wrong_city(
+            re.findall(r'"city_persian"\s*:\s*"([^"\\]+)"', page), slug)):
+        other_city, slug = _DIVAR_CITY_NAMES[slug], "iran"
+        query = q if other_city in q else f"{q} {other_city}".strip()
+        url = f"https://divar.ir/s/iran" + (f"/{category}" if category else "") + "?" + urllib.parse.urlencode({"q": query[:128]})
+        page = _fetch_page(url)
+    if page is None:
+        raise RuntimeError("صفحه شهر در دیوار پیدا نشد.")
     label = None if slug == "iran" else _DIVAR_CITY_NAMES.get(slug, slug)
     property_page = bool(category) and category != "car"
     offers, cards = parse_divar_page(page, label, keep_unpriced=property_page)
-    if category and not category.startswith("rent-"):
+    if more or (category and not category.startswith("rent-")):
         offers = _divar_more(url, page, offers, label, property_page)
     if property_page:
         for o in offers:
@@ -623,11 +806,11 @@ _KENAR_CATEGORIES = {"car": "light", "buy-apartment": "apartment-sell", "rent-ap
                      "buy-villa": "house-villa-sell", "rent-villa": "house-villa-rent", "buy-old-house": "plot-old"}
 
 
-def divar(q, city=None, category=None, query=None):
+def divar(q, city=None, category=None, query=None, more=False):
     """دیوار: با DIVAR_API_KEY از API رسمی کنار، وگرنه از صفحه عمومی سایت."""
     api_key = os.getenv("DIVAR_API_KEY", "").strip()
     if not api_key:
-        return divar_web(q, city=city, category=category)
+        return divar_web(q, city=city, category=category, more=more)
     url = "https://open-api.divar.ir/v2/open-platform/finder/post"
     city_slug = (city or os.getenv("DIVAR_CITY", "")).strip().lower()
     # دسته و فیلتر ساختاریافته (برند و مدل) دقیق‌تر از متن آزادند
